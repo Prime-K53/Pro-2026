@@ -774,6 +774,12 @@ export const AllDocumentsView: React.FC = () => {
   const handleFileSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const MAX_BYTES = 10 * 1024 * 1024;
+    if (file.size > MAX_BYTES) {
+      setErrorMsg(`File is too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Max 10 MB.`);
+      e.target.value = '';
+      return;
+    }
     setUploadFileName(file.name);
     setUploadContentType(file.type || 'application/octet-stream');
     const reader = new FileReader();

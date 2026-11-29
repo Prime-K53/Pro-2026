@@ -50,6 +50,7 @@ import {
 } from 'lucide-react';
 import { InventoryItemDrawer } from '../inventory/InventoryItemDrawer';
 import { NewItemModal } from '../modals/NewItemModal';
+import { ModalHeader, ModalShell } from '../common/ui';
 
 type DrawerTabId =
   | 'overview'
@@ -891,29 +892,17 @@ export const InventoryView: React.FC = () => {
 
       {/* Adjust Inventory Stock Modal (Raw Materials & Stationary Items only) */}
       {itemToAdjust && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <div role="dialog" aria-modal="true" aria-label="Item action" className="modal-themed flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]">
-            <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
-              <div className="flex min-w-0 items-start gap-3">
-                <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
-                  <Boxes className="h-5 w-5" strokeWidth={1.8} />
-                </span>
-                <div className="min-w-0">
-                  <h2 id="stock-adjust-title" className="text-[22px] leading-tight tracking-[0.2px]">Adjust Stock Quantity</h2>
-                  <p className="mt-0.5 text-caption leading-relaxed opacity-80">Post a counted correction to the stock ledger</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setItemToAdjust(null)}
-                aria-label="Close"
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white transition-colors"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
+        <ModalShell open onClose={() => setItemToAdjust(null)} titleId="stock-adjust-title" size="md">
+          <ModalHeader
+            titleId="stock-adjust-title"
+            title="Adjust Stock Quantity"
+            subtitle="Post a counted correction to the stock ledger"
+            icon={<Boxes className="h-5 w-5" />}
+            tone="brand"
+            onClose={() => setItemToAdjust(null)}
+          />
 
-            <form onSubmit={handleApplyAdjustment} className="space-y-4 p-5 text-body">
+            <form onSubmit={handleApplyAdjustment} className="min-h-0 flex-1 overflow-y-auto space-y-4 p-5 text-body">
               <div className="modal-paper space-y-1 p-3">
                 <div className="font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">
                   {itemToAdjust.name}
@@ -1004,37 +993,21 @@ export const InventoryView: React.FC = () => {
                 </div>
               </div>
             </form>
-          </div>
-        </div>
+        </ModalShell>
       )}
 
       {/* Raw Material Cost & Unit Conversion Editor Modal */}
       {rawEditItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <div role="dialog" aria-modal="true" aria-label="Item action" className="modal-themed flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]">
-            <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
-              <div className="flex min-w-0 items-start gap-3">
-                <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
-                  <Calculator className="h-5 w-5" strokeWidth={1.8} />
-                </span>
-                <div className="min-w-0">
-                  <h2 className="text-[22px] leading-tight tracking-[0.2px]">Raw Material Units</h2>
-                  <p className="mt-0.5 text-caption leading-relaxed opacity-80">
-                    Update unit conversion and cost for {rawEditItem.sku}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setRawEditItem(null)}
-                aria-label="Close"
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white transition-colors"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveRawEdit} className="space-y-4 p-5 text-body">
+        <ModalShell open onClose={() => setRawEditItem(null)} titleId="raw-edit-title" size="md">
+          <ModalHeader
+            titleId="raw-edit-title"
+            title="Raw Material Units"
+            subtitle={`Update unit conversion and cost for ${rawEditItem.sku}`}
+            icon={<Calculator className="h-5 w-5" />}
+            tone="brand"
+            onClose={() => setRawEditItem(null)}
+          />
+            <form onSubmit={handleSaveRawEdit} className="min-h-0 flex-1 overflow-y-auto space-y-4 p-5 text-body">
               <div className="font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">
                 {rawEditItem.name}
               </div>
@@ -1126,36 +1099,20 @@ export const InventoryView: React.FC = () => {
                 </div>
               </div>
             </form>
-          </div>
-        </div>
+        </ModalShell>
       )}
 
       {/* Bill of Materials & Selling Price Editor Modal (Printed Products & Printing Services) */}
       {bomEditItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <div role="dialog" aria-modal="true" aria-label="Item details" className="modal-themed flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]">
-            <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
-              <div className="flex min-w-0 items-start gap-3">
-                <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
-                  <Layers className="h-5 w-5" strokeWidth={1.8} />
-                </span>
-                <div className="min-w-0">
-                  <h2 className="text-[22px] leading-tight tracking-[0.2px]">BOM &amp; Selling Price</h2>
-                  <p className="mt-0.5 text-caption leading-relaxed opacity-80">
-                    Set the material build-up and price for {bomEditItem.sku}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setBomEditItem(null)}
-                aria-label="Close"
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white transition-colors"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-
+        <ModalShell open onClose={() => setBomEditItem(null)} titleId="bom-edit-title" size="xl">
+          <ModalHeader
+            titleId="bom-edit-title"
+            title="BOM & Selling Price"
+            subtitle={`Set the material build-up and price for ${bomEditItem.sku}`}
+            icon={<Layers className="h-5 w-5" />}
+            tone="brand"
+            onClose={() => setBomEditItem(null)}
+          />
             <form onSubmit={handleSaveBom} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 text-body">
               <div className="modal-paper p-3">
                 <div className="font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">
@@ -1304,36 +1261,20 @@ export const InventoryView: React.FC = () => {
                 </div>
               </div>
             </form>
-          </div>
-        </div>
+        </ModalShell>
       )}
 
       {/* Manage Variants Modal (for Stationery & Printed Products) */}
       {variantEditItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <div role="dialog" aria-modal="true" aria-label="Item dialog" className="modal-themed flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]">
-            <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
-              <div className="flex min-w-0 items-start gap-3">
-                <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
-                  <Tags className="h-5 w-5" strokeWidth={1.8} />
-                </span>
-                <div className="min-w-0">
-                  <h2 className="text-[22px] leading-tight tracking-[0.2px]">Manage Variants</h2>
-                  <p className="mt-0.5 text-caption leading-relaxed opacity-80">
-                    {variantEditItem.name} · {variantEditItem.sku}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setVariantEditItem(null)}
-                aria-label="Close"
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white transition-colors"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-
+        <ModalShell open onClose={() => setVariantEditItem(null)} titleId="variant-edit-title" size="2xl">
+          <ModalHeader
+            titleId="variant-edit-title"
+            title="Manage Variants"
+            subtitle={`${variantEditItem.name} · ${variantEditItem.sku}`}
+            icon={<Tags className="h-5 w-5" />}
+            tone="brand"
+            onClose={() => setVariantEditItem(null)}
+          />
             <form onSubmit={handleSaveVariants} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 text-body">
               <div className="flex items-center justify-between">
                 <div className="text-2xs text-slate-500">
@@ -1518,8 +1459,7 @@ export const InventoryView: React.FC = () => {
                 </div>
               </div>
             </form>
-          </div>
-        </div>
+        </ModalShell>
       )}
 
       {/* Advanced inventory operations */}

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ServerCompanyRole, useAuth } from '../../context/AuthContext';
 import { requestJsonRaw } from '../../services/http';
 import { TwoFactorSetup } from '../auth/TwoFactorSetup';
+import { Tabs } from '../common/ui';
 import {
   Building2,
   CheckCircle2,
@@ -255,26 +256,18 @@ export const AccessControlView: React.FC = () => {
         </div>
 
         {/* Section Tabs */}
-        <div className="flex items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-800 rounded-md self-start">
-          {[
-            { id: 'members', label: 'Members & Invites' },
-            { id: 'companies', label: 'Companies' },
-            { id: 'matrix', label: 'Permission Matrix' },
-            { id: 'audit', label: 'Security Audit Log' },
-            { id: 'security', label: 'My 2FA' },
-          ].map(item => (
-            <button
-              key={item.id}
-              onClick={() => setTab(item.id as SectionTab)}
-              className={`px-3 py-1.5 text-xs font-semibold rounded transition-colors whitespace-nowrap shrink-0 ${
-                tab === item.id
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+        <div className="flex items-center gap-1 self-start">
+          <Tabs
+            tabs={[
+              { id: 'members', label: 'Members & Invites' },
+              { id: 'companies', label: 'Companies' },
+              { id: 'matrix', label: 'Permission Matrix' },
+              { id: 'audit', label: 'Security Audit Log' },
+              { id: 'security', label: 'My 2FA' },
+            ]}
+            value={tab}
+            onChange={id => setTab(id as SectionTab)}
+          />
           <button
             onClick={loadData}
             title="Refresh server security state"

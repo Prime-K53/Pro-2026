@@ -118,6 +118,7 @@ export const LotsView: React.FC = () => {
                   <th className="text-right">Qty on hand</th>
                   <th className="text-left">Received</th>
                   <th className="text-left">Expires</th>
+                  <th className="text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -128,6 +129,44 @@ export const LotsView: React.FC = () => {
                     <td className="text-right font-mono tabular-nums">{Number(l.quantity_on_hand ?? 0)}</td>
                     <td className="font-mono">{String(l.receipt_date || '').slice(0, 10) || '—'}</td>
                     <td className="font-mono">{String(l.expiry_date || '').slice(0, 10) || '—'}</td>
+                    <td className="text-right">
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={async () => {
+                            const ln = window.prompt('Lot number', l.lot_number || l.lotNumber || '');
+                            if (ln == null) return;
+                            const q = window.prompt('Quantity on hand', String(l.quantity_on_hand ?? 0));
+                            try {
+                              await commercialApi.updateInventoryLot(l.id, { lotNumber: ln, quantityOnHand: q === null ? undefined : Number(q) });
+                              triggerShortcutNotice('Lot updated');
+                              await load();
+                            } catch (e: any) {
+                              triggerShortcutNotice(e?.message || 'Update failed', 'error');
+                            }
+                          }}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm text-rose-600"
+                          onClick={async () => {
+                            if (!window.confirm('Void this lot? Only empty lots (qty 0) can be voided.')) return;
+                            try {
+                              await commercialApi.voidInventoryLot(l.id);
+                              triggerShortcutNotice('Lot voided');
+                              await load();
+                            } catch (e: any) {
+                              triggerShortcutNotice(e?.message || 'Void failed', 'error');
+                            }
+                          }}
+                        >
+                          Void
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>

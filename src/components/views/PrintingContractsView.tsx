@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { ContractAssessmentMilestone, PrintingContract } from '../../types/accounting';
 import { documentsApi } from '../../services/documentsApi';
 import { printingApi } from '../../services/printingApi';
+import { appDialog } from '../../design-system';
 import {
   mapApiPreviewToModel,
   mapContractToPreviewModel,
@@ -542,20 +543,31 @@ export const PrintingContractsView: React.FC = () => {
     setExamBatchNote('');
   };
 
-  const handleSaveAssessmentEdit = (e: React.FormEvent) => {
+  const handleSaveAssessmentEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editTarget) return;
-    updateContractAssessment(editTarget.contractId, editTarget.assessmentNumber, {
+    const ctr = printingContracts.find(c => c.id === editTarget.contractId);
+    const backendId = Number(ctr?.backendId ?? editTarget.contractId);
+    const payload = {
       label: editTarget.label,
       scheduledDate: editTarget.scheduledDate,
-      rawPaperItemId: editTarget.rawPaperItemId || undefined,
-      rawTonerItemId: editTarget.rawTonerItemId || undefined,
+      rawPaperItemId: editTarget.rawPaperItemId ? Number(editTarget.rawPaperItemId) : undefined,
+      rawTonerItemId: editTarget.rawTonerItemId ? Number(editTarget.rawTonerItemId) : undefined,
       estimatedSheets: editTarget.estimatedSheets,
       estimatedImpressions: editTarget.estimatedImpressions,
-    });
-    triggerShortcutNotice(
-      `Updated Assessment #${editTarget.assessmentNumber} date & paper/toner profit calculation`
-    );
+    };
+    try {
+      if (Number.isInteger(backendId) && backendId > 0) {
+        await printingApi.updateContractAssessment(backendId, editTarget.assessmentNumber, payload);
+      }
+      // Mirror into local state (server is authoritative; local reflects it).
+      updateContractAssessment(editTarget.contractId, editTarget.assessmentNumber, payload as any);
+      triggerShortcutNotice(
+        `Updated Assessment #${editTarget.assessmentNumber} date & paper/toner profit calculation`
+      );
+    } catch (err: any) {
+      triggerShortcutNotice(err?.message || 'Failed to update assessment', 'error');
+    }
     setEditTarget(null);
   };
 
@@ -962,9 +974,9 @@ export const PrintingContractsView: React.FC = () => {
       requiredPermission: 'printing:contracts:manage',
       isVisible: () => ['active', 'draft'].includes(contract.status),
       execute: async () => {
-        const reason = window.prompt('Reason for the amendment?');
+        const reason = await appDialog.prompt({ title: 'Request Amendment', message: 'Reason for the amendment?', label: 'Reason', required: false });
         if (reason == null) return;
-        const changeType = window.prompt('Change type (terms / schedule / amount)', 'terms') || 'terms';
+        const changeType = (await appDialog.prompt({ title: 'Amendment Type', message: 'Change type (terms / schedule / amount)', label: 'Change type', required: false })) || 'terms';
         try {
           await printingApi.requestContractAmendment(Number(contract.backendId ?? contract.id), { changeType, reason });
           triggerShortcutNotice('Amendment request submitted for approval');
@@ -982,10 +994,10 @@ export const PrintingContractsView: React.FC = () => {
       requiredPermission: 'printing:contracts:manage',
       isVisible: () => ['active', 'draft'].includes(contract.status),
       execute: async () => {
-        const numRaw = window.prompt('Assessment number to change?');
+        const numRaw = await appDialog.prompt({ title: 'Assessment Change', message: 'Assessment number to change?', label: 'Assessment #', inputType: 'number', required: true });
         const num = Number(numRaw);
         if (!num) return;
-        const reason = window.prompt('Reason for the change?') || '';
+        const reason = (await appDialog.prompt({ title: 'Assessment Change', message: 'Reason for the change?', label: 'Reason', required: false })) || '';
         try {
           await printingApi.requestAssessmentChange(Number(contract.backendId ?? contract.id), { assessmentNumber: num, reason });
           triggerShortcutNotice('Assessment change requested for approval');

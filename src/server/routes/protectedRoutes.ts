@@ -13,6 +13,8 @@ import {
   replaceItemBom,
   replaceItemVariants,
   updateInventoryItem,
+  updateInventoryLot,
+  voidInventoryLot,
 } from '../services/inventoryService.ts';
 import {
   getBom,
@@ -281,6 +283,30 @@ export function createProtectedBusinessRouter(db: ServerDatabase): Router {
       const variants = Array.isArray(req.body?.variants) ? req.body.variants : [];
       const result = await db.withCompanyDb(auth.companyId, tx =>
         replaceItemVariants(tx, auth.companyId, toActor(req), id, variants)
+      );
+      return res.json(result);
+    } catch (err) {
+      return handleProtectedError(res, err);
+    }
+  });
+
+  router.put('/inventory/lots/:id', requirePermission('inventory:write'), async (req: Request, res: Response) => {
+    try {
+      const auth = req.auth!;
+      const result = await db.withCompanyDb(auth.companyId, tx =>
+        updateInventoryLot(tx, auth.companyId, toActor(req), Number(req.params.id), req.body || {})
+      );
+      return res.json({ lot: result });
+    } catch (err) {
+      return handleProtectedError(res, err);
+    }
+  });
+
+  router.delete('/inventory/lots/:id', requirePermission('inventory:write'), async (req: Request, res: Response) => {
+    try {
+      const auth = req.auth!;
+      const result = await db.withCompanyDb(auth.companyId, tx =>
+        voidInventoryLot(tx, auth.companyId, toActor(req), Number(req.params.id))
       );
       return res.json(result);
     } catch (err) {

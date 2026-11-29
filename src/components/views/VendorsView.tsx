@@ -19,6 +19,7 @@ import {
   ModalShell,
   PageHeader,
   PageShell,
+  Tabs,
 } from '../common/ui';
 import { AdvancedActionsMenu } from '../actions/AdvancedActionsMenu';
 import { resolveActions } from '../../actions/evaluateActions';
@@ -657,20 +658,16 @@ export const VendorsView: React.FC = () => {
               </div>
 
               <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
-                <div className="flex border-b border-slate-200 dark:border-slate-800">
-                  {(['overview', 'aging', 'statements'] as const).map(tab => (
-                    <button
-                      key={tab}
-                      onClick={() => setActiveTab(tab)}
-                      className={`px-4 py-2.5 text-xs font-bold capitalize border-b-2 -mb-px ${
-                        activeTab === tab
-                          ? 'border-amber-500 text-amber-700 dark:text-amber-400'
-                          : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-                      }`}
-                    >
-                      {tab}
-                    </button>
-                  ))}
+                <div className="border-b border-slate-200 dark:border-slate-800">
+                  <Tabs
+                    tabs={[
+                      { id: 'overview', label: 'Overview' },
+                      { id: 'aging', label: 'Aging' },
+                      { id: 'statements', label: 'Statements' },
+                    ]}
+                    value={activeTab}
+                    onChange={id => setActiveTab(id as any)}
+                  />
                 </div>
 
                 {activeTab === 'overview' && (

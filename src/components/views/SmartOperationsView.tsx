@@ -17,7 +17,7 @@ import {
 import { SmartOpsOverview, smartOpsApi } from '../../services/smartOpsApi';
 import { useAccounting } from '../../context/AccountingContext';
 import { formatCurrency } from '../../utils/currency';
-import { InlineAlert, PageHeader, PageShell, Panel, StatCard } from '../common/ui';
+import { InlineAlert, PageHeader, PageShell, Panel, StatCard, Tabs } from '../common/ui';
 import { MarketingMessagesTab } from './smart-ops/MarketingMessagesTab';
 import { PriceCardsTab } from './smart-ops/PriceCardsTab';
 import { ReferralsTab } from './smart-ops/ReferralsTab';
@@ -195,39 +195,14 @@ export const SmartOperationsView: React.FC = () => {
 
       {/* Top Module Switcher Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white p-2 shadow-card dark:border-white/[0.07] dark:bg-slate-900">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setActiveTab('hub')}
-            className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${
-              activeTab === 'hub'
-                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.06]'
-            }`}
-          >
-            {activeTab !== 'hub' && <ArrowLeft className="h-3.5 w-3.5" />}
-            Operations Hub
-          </button>
-          {hubModules.map(m => {
-            const Icon = m.icon;
-            const active = activeTab === m.id;
-            return (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setActiveTab(m.id)}
-                className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${
-                  active
-                    ? 'bg-brand-600 text-white shadow-glow dark:bg-brand-500'
-                    : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.06]'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                {m.title}
-              </button>
-            );
-          })}
-        </div>
+        <Tabs
+          tabs={[
+            { id: 'hub', label: 'Operations Hub' },
+            ...hubModules.map(m => ({ id: m.id, label: m.title, icon: m.icon ? React.createElement(m.icon, { className: 'h-3.5 w-3.5' }) : undefined })),
+          ]}
+          value={activeTab}
+          onChange={setActiveTab}
+        />
 
         <button
           type="button"

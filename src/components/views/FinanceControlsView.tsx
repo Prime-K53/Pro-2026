@@ -19,7 +19,7 @@ import {
   Trash2,
   XCircle,
 } from 'lucide-react';
-import { PageHeader } from '../common/ui';
+import { PageHeader, Tabs } from '../common/ui';
 import {
   ApprovalPolicy,
   ApprovalRequest,
@@ -864,23 +864,12 @@ export const FinanceControlsView: React.FC = () => {
         </div>
       </div>
 
-      <div className="mb-4 flex flex-wrap gap-1 border-b border-slate-200 pb-2 dark:border-slate-800">
-        {TABS.map(tab => {
-          const Icon = tab.icon;
-          return (
-            <button
-              key={tab.key}
-              className={`inline-flex items-center gap-1 rounded-t px-3 py-1.5 text-xs font-semibold ${
-                activeTab === tab.key
-                  ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-              }`}
-              onClick={() => setActiveTab(tab.key)}
-            >
-              <Icon size={14} /> {tab.label}
-            </button>
-          );
-        })}
+      <div className="mb-4">
+        <Tabs
+          tabs={TABS.map(t => ({ id: t.key, label: t.label, icon: t.icon ? React.createElement(t.icon, { size: 14 }) : undefined }))}
+          value={activeTab}
+          onChange={setActiveTab}
+        />
       </div>
 
       {error && (

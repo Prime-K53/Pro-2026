@@ -1284,6 +1284,16 @@ export const commercialApi = {
     emitAccountingUpdated();
     return d.lot;
   },
+  async updateInventoryLot(id: number, payload: { lotNumber?: string; quantityOnHand?: string | number | null; expiryDate?: string | null }) {
+    const d = await requestJson<{ lot: any }>(`/api/inventory/lots/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+    emitAccountingUpdated();
+    return d.lot;
+  },
+  async voidInventoryLot(id: number) {
+    const d = await requestJson<any>(`/api/inventory/lots/${id}`, { method: 'DELETE' });
+    emitAccountingUpdated();
+    return d;
+  },
 
   /** Move stock between storage locations. Stock-neutral, posts no journal. */
   async transferStock(payload: {

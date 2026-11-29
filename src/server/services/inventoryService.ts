@@ -727,3 +727,52 @@ export async function replaceItemVariants(
   return { itemId: id, variantCount: parsed.length };
 }
 
+export async function updateInventoryLot(
+  tx: Transaction,
+  companyId: number,
+  actor: ActorContext,
+  lotId: number,
+  input: { lotNumber?: string; quantityOnHand?: string | number | null; expiryDate?: string | null }
+): Promise<any> {
+  const id = Number(lotId);
+  if (!Number.isInteger(id) || id <= 0) throw new AccountingError(400, 'Invalid lot id', 'INVALID_LOT_ID');
+  const lotRes = await tx.query<{ id: number; lot_number: string }>(
+    `SELECT id, lot_number FROM inventory_lots WHERE company_id=$1 AND id=$2 FOR UPDATE`,
+    [companyId, id]
+  );
+  if (!lotRes.rows.length) throw new AccountingError(404, 'Lot not found', 'LOT_NOT_FOUND');
+  const lotNumber = input.lotNumber != null ? String(input.lotNumber).trim() : lotRes.rows[0].lot_number;
+  if (!lotNumber) throw new AccountingError(400, 'Lot number is required', 'LOT_NUMBER_REQUIRED');
+  const qty = input.quantityOnHand != null ? parseDecimal4(input.quantityOnHand) : null;
+  if (qty != null && qty < 0n) throw new AccountingError(400, 'Quantity on hand cannot be negative', 'NEGATIVE_LOT_QTY');
+  const r = await tx.query(
+    `UPDATE inventory_lots
+        SET lot_number = $3,
+            quantity_on_hand = COALESCE($4::NUMERIC(19,6), quantity_on_hand),
+            expiry_date = $5::DATE,
+            updated_at = now()
+      WHERE company_id=$1 AND id=$2
+      RETURNING id, lot_number, quantity_on_hand::text, expiry_date::text`,
+    [companyId, id, lotNumber, qty != null ? formatDecimal4(qty) : null, input.expiryDate ?? null]
+  );
+  await writeAuditLog(tx, { companyId, actorUserId: actor.userId, actorUsername: actor.username, action: 'INVENTORY_LOT_UPDATED', tableName: 'inventory_lots', recordId: id, newValues: { lotNumber } });
+  return r.rows[0];
+}
+
+export async function voidInventoryLot(
+  tx: Transaction,
+  companyId: number,
+  actor: ActorContext,
+  lotId: number
+): Promise<{ id: number }> {
+  const id = Number(lotId);
+  if (!Number.isInteger(id) || id <= 0) throw new AccountingError(400, 'Invalid lot id', 'INVALID_LOT_ID');
+  const del = await tx.query<{ id: number }>(
+    `DELETE FROM inventory_lots WHERE company_id=$1 AND id=$2 AND quantity_on_hand = 0 RETURNING id`,
+    [companyId, id]
+  );
+  if (!del.rows.length) throw new AccountingError(409, 'Only empty lots (quantity 0) can be voided', 'LOT_NOT_EMPTY');
+  await writeAuditLog(tx, { companyId, actorUserId: actor.userId, actorUsername: actor.username, action: 'INVENTORY_LOT_VOIDED', tableName: 'inventory_lots', recordId: id });
+  return { id };
+}
+

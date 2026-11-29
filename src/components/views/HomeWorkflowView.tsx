@@ -2,59 +2,182 @@ import React from 'react';
 import { useAccounting } from '../../context/AccountingContext';
 import { STOCKED_ITEM_TYPES } from '../../types/accounting';
 import { formatCurrency } from '../../utils/currency';
+import { Button, MetricTile, PageHeader, PageShell, Panel } from '../common/ui';
 import {
-  FileText,
-  DollarSign,
-  Receipt,
-  CreditCard,
-  Users,
-  Building2,
-  Package,
-  BookOpen,
-  Scale,
-  Landmark,
-  Sparkles,
-  ShieldCheck,
-  FileCheck2,
+  ArrowUpRight,
+  Banknote,
   BarChart3,
-  Clock,
-  CheckCircle2,
-  Printer,
-  FileSpreadsheet,
+  BookOpen,
+  Building2,
   Calculator,
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  DollarSign,
+  FileCheck2,
+  FileSpreadsheet,
+  FileText,
+  GitMerge,
+  Landmark,
+  Package,
+  PenLine,
+  Printer,
+  Receipt,
+  Scale,
+  Sparkles,
+  Users,
 } from 'lucide-react';
 
-const FlowConnector: React.FC<{ accent?: 'blue' | 'amber' | 'emerald' }> = ({ accent = 'blue' }) => {
-  const strokeColor =
-    accent === 'amber'
-      ? 'stroke-amber-400 dark:stroke-amber-700'
-      : accent === 'emerald'
-      ? 'stroke-emerald-400 dark:stroke-emerald-700'
-      : 'stroke-blue-400 dark:stroke-blue-700';
+/* ---------------------------------------------------------------------------
+   Flow primitives — shared node/connector/tile building blocks so every
+   stage of the navigator reads the same way (visual only, no logic).
+   --------------------------------------------------------------------------- */
 
-  const fillColor =
-    accent === 'amber'
-      ? 'fill-amber-500 dark:fill-amber-600'
-      : accent === 'emerald'
-      ? 'fill-emerald-500 dark:fill-emerald-600'
-      : 'fill-blue-500 dark:fill-blue-600';
+type FlowTone = 'brand' | 'cyan' | 'indigo' | 'emerald' | 'amber' | 'rose' | 'slate';
 
+const TONE_ICON: Record<FlowTone, string> = {
+  brand: 'bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300',
+  cyan: 'bg-cyan-50 text-cyan-600 dark:bg-cyan-500/15 dark:text-cyan-300',
+  indigo: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300',
+  emerald: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300',
+  amber: 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300',
+  rose: 'bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300',
+  slate: 'bg-slate-100 text-slate-600 dark:bg-white/[0.08] dark:text-slate-300',
+};
+
+const TONE_BORDER: Record<FlowTone, string> = {
+  brand: 'hover:border-brand-400 dark:hover:border-brand-500/60',
+  cyan: 'hover:border-cyan-400 dark:hover:border-cyan-500/60',
+  indigo: 'hover:border-indigo-400 dark:hover:border-indigo-500/60',
+  emerald: 'hover:border-emerald-400 dark:hover:border-emerald-500/60',
+  amber: 'hover:border-amber-400 dark:hover:border-amber-500/60',
+  rose: 'hover:border-rose-400 dark:hover:border-rose-500/60',
+  slate: 'hover:border-slate-400 dark:hover:border-white/25',
+};
+
+const TONE_FEATURED: Record<FlowTone, string> = {
+  brand: 'border-brand-500/70 bg-brand-50/60 ring-1 ring-brand-500/25 dark:bg-brand-500/[0.08] dark:ring-brand-500/30',
+  cyan: 'border-cyan-500/70 bg-cyan-50/60 ring-1 ring-cyan-500/25 dark:bg-cyan-500/[0.08] dark:ring-cyan-500/30',
+  indigo: 'border-indigo-500/70 bg-indigo-50/60 ring-1 ring-indigo-500/25 dark:bg-indigo-500/[0.08] dark:ring-indigo-500/30',
+  emerald: 'border-emerald-500/70 bg-emerald-50/60 ring-1 ring-emerald-500/25 dark:bg-emerald-500/[0.08] dark:ring-emerald-500/30',
+  amber: 'border-amber-500/70 bg-amber-50/60 ring-1 ring-amber-500/25 dark:bg-amber-500/[0.08] dark:ring-amber-500/30',
+  rose: 'border-rose-500/70 bg-rose-50/60 ring-1 ring-rose-500/25 dark:bg-rose-500/[0.08] dark:ring-rose-500/30',
+  slate: 'border-slate-400 bg-slate-100/70 ring-1 ring-slate-400/25 dark:bg-white/[0.06] dark:ring-white/15',
+};
+
+const FlowNode: React.FC<{
+  icon: React.ReactNode;
+  label: string;
+  meta: React.ReactNode;
+  onClick: () => void;
+  tone?: FlowTone;
+  featured?: boolean;
+  shortcut?: string;
+  alert?: boolean;
+}> = ({ icon, label, meta, onClick, tone = 'slate', featured = false, shortcut, alert = false }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className={`group flex min-h-[112px] min-w-[124px] flex-1 flex-col items-center justify-center gap-1.5 rounded-lg border px-3 py-3.5 text-center transition-all duration-150 hover:-translate-y-0.5 hover:shadow-card-hover active:scale-[0.98] ${
+      featured ? TONE_FEATURED[tone] : `border-slate-200 bg-white dark:border-white/10 dark:bg-slate-900 ${TONE_BORDER[tone]}`
+    }`}
+  >
+    <span
+      className={`flex h-10 w-10 items-center justify-center rounded-lg transition-transform duration-150 group-hover:scale-110 ${TONE_ICON[tone]}`}
+      aria-hidden="true"
+    >
+      {icon}
+    </span>
+    <span
+      className={`leading-tight ${
+        featured ? 'text-[13px] font-extrabold text-slate-900 dark:text-white' : 'text-[12.5px] font-bold text-slate-900 dark:text-white'
+      }`}
+    >
+      {label}
+    </span>
+    <span
+      className={`text-2xs font-mono ${
+        alert ? 'font-semibold text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'
+      }`}
+    >
+      {meta}
+    </span>
+    {shortcut && <kbd className="menu-kbd">{shortcut}</kbd>}
+  </button>
+);
+
+const CONNECTOR: Record<'brand' | 'amber' | 'emerald' | 'slate', { stroke: string; fill: string }> = {
+  brand: { stroke: 'stroke-brand-400 dark:stroke-brand-500', fill: 'fill-brand-500 dark:fill-brand-500' },
+  amber: { stroke: 'stroke-amber-400 dark:stroke-amber-500', fill: 'fill-amber-500 dark:fill-amber-500' },
+  emerald: { stroke: 'stroke-emerald-400 dark:stroke-emerald-500', fill: 'fill-emerald-500 dark:fill-emerald-500' },
+  slate: { stroke: 'stroke-slate-300 dark:stroke-slate-600', fill: 'fill-slate-400 dark:fill-slate-500' },
+};
+
+const FlowConnector: React.FC<{ tone?: keyof typeof CONNECTOR }> = ({ tone = 'brand' }) => {
+  const c = CONNECTOR[tone];
   return (
-    <div className="hidden md:flex items-center justify-center w-12 shrink-0 select-none" aria-hidden="true">
-      <svg width="48" height="20" viewBox="0 0 48 20" className="overflow-visible">
-        <line
-          x1="0"
-          y1="10"
-          x2="38"
-          y2="10"
-          strokeWidth="2"
-          className={`${strokeColor} flow-connector-animated`}
-        />
-        <polygon points="36,5 46,10 36,15" className={fillColor} />
+    <div className="flex shrink-0 items-center justify-center py-0.5 lg:w-10 lg:py-0" aria-hidden="true">
+      <svg className="hidden lg:block" width="40" height="16" viewBox="0 0 40 16" fill="none">
+        <path d="M1 8h27" strokeWidth="2" strokeLinecap="round" className={`${c.stroke} flow-connector-animated`} />
+        <path d="M27 3.5 36 8l-9 4.5z" className={c.fill} />
+      </svg>
+      <svg className="lg:hidden" width="14" height="18" viewBox="0 0 14 18" fill="none">
+        <path d="M7 1v11" strokeWidth="2" strokeLinecap="round" className={`${c.stroke} flow-connector-animated`} />
+        <path d="M2.5 10.5 7 16l4.5-5.5z" className={c.fill} />
       </svg>
     </div>
   );
 };
+
+const FlowCanvas: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <div className="bg-workbench-grid rounded-lg border border-slate-200/80 p-3 dark:border-white/[0.06] sm:p-4">
+    <div className="flex flex-col gap-1.5 lg:flex-row lg:items-center lg:gap-0">{children}</div>
+  </div>
+);
+
+const FlowTile: React.FC<{
+  icon: React.ReactNode;
+  title: string;
+  meta: React.ReactNode;
+  tone: FlowTone;
+  onClick: () => void;
+}> = ({ icon, title, meta, tone, onClick }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className={`group flex items-start gap-3 rounded-lg border border-slate-200 bg-white p-4 text-left transition-all duration-150 hover:-translate-y-0.5 hover:shadow-card-hover active:scale-[0.99] dark:border-white/10 dark:bg-slate-900 ${TONE_BORDER[tone]}`}
+  >
+    <span
+      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-transform duration-150 group-hover:scale-110 ${TONE_ICON[tone]}`}
+      aria-hidden="true"
+    >
+      {icon}
+    </span>
+    <span className="min-w-0 flex-1">
+      <span className="flex items-center gap-1 text-[13px] font-bold text-slate-900 dark:text-white">
+        {title}
+        <ArrowUpRight
+          className="h-3.5 w-3.5 shrink-0 text-slate-400 opacity-0 transition-opacity group-hover:opacity-100 dark:text-slate-500"
+          aria-hidden="true"
+        />
+      </span>
+      <span className="mt-1 block text-2xs leading-relaxed text-slate-500 dark:text-slate-400">{meta}</span>
+    </span>
+  </button>
+);
+
+const QUICK_KEYS: Array<{ label: string; key: string }> = [
+  { label: 'New invoice', key: 'Alt+N' },
+  { label: 'Enter bill', key: 'Alt+B' },
+  { label: 'Write check', key: 'Alt+W' },
+  { label: 'Payroll', key: 'Alt+P' },
+  { label: 'Reports', key: 'Alt+R' },
+  { label: 'Command palette', key: 'Ctrl+K' },
+];
+
+/* ---------------------------------------------------------------------------
+   Flow Navigator
+   --------------------------------------------------------------------------- */
 
 export const HomeWorkflowView: React.FC = () => {
   const {
@@ -66,7 +189,6 @@ export const HomeWorkflowView: React.FC = () => {
     setIsWriteCheckOpen,
     setIsOcrScannerOpen,
     invoices,
-    estimates,
     bills,
     accounts,
     employees,
@@ -94,395 +216,276 @@ export const HomeWorkflowView: React.FC = () => {
   const cashOnHand = operatingAccount ? operatingAccount.balance : 0;
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
-      {/* Top KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <button
-          onClick={() => setCurrentView('banking')}
-          className="surface surface-hover p-4 flex items-center justify-between text-left"
-        >
-          <div>
-            <div className="text-xs font-semibold text-slate-500">Operating Cash</div>
-            <div className="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 tabular-nums">
-              {formatCurrency(cashOnHand, currency)}
-            </div>
-            <div className="text-2xs text-emerald-600 dark:text-emerald-400 mt-1 font-medium">
-              Checking #1010 · Click to open register
-            </div>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-            <Landmark className="w-5 h-5" />
-          </div>
-        </button>
+    <PageShell>
+      <PageHeader
+        title="Flow Navigator"
+        subtitle="Follow the money from job intake to financial statements — jump into any stage to create transactions, move stock, or reconcile the books."
+        icon={<GitMerge className="h-4.5 w-4.5" />}
+        actions={
+          <>
+            <Button size="sm" variant="secondary" icon={<Sparkles className="h-3.5 w-3.5" />} onClick={() => setIsOcrScannerOpen(true)}>
+              Receipt Scanner
+            </Button>
+            <Button size="sm" variant="secondary" icon={<BarChart3 className="h-3.5 w-3.5" />} onClick={() => setCurrentView('reports')}>
+              Reports (Alt+R)
+            </Button>
+            <Button size="sm" variant="primary" icon={<FileText className="h-3.5 w-3.5" />} onClick={() => setIsNewInvoiceOpen(true)}>
+              New Invoice (Alt+N)
+            </Button>
+          </>
+        }
+      />
 
-        <button
-          onClick={() => setCurrentView('invoices')}
-          className="surface surface-hover p-4 flex items-center justify-between text-left"
-        >
-          <div>
-            <div className="text-xs font-semibold text-slate-500">Open Receivables (A/R)</div>
-            <div className="text-xl font-bold font-mono text-brand-600 dark:text-brand-400 mt-1 tabular-nums">
-              {formatCurrency(totalAr, currency)}
-            </div>
-            <div className="text-2xs text-slate-500 mt-1 font-medium">
-              {unpaidInvoices.length} unpaid customer invoices
-            </div>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-brand-50 dark:bg-brand-950/50 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
-            <FileText className="w-5 h-5" />
-          </div>
+      {/* KPI strip */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <button type="button" onClick={() => setCurrentView('banking')} className="text-left">
+          <MetricTile
+            label="Operating Cash"
+            value={formatCurrency(cashOnHand, currency)}
+            hint={operatingAccount ? `${operatingAccount.code} · ${operatingAccount.name}` : 'No default bank account'}
+            icon={<Landmark className="h-4.5 w-4.5" />}
+            tone="emerald"
+          />
         </button>
-
-        <button
-          onClick={() => setCurrentView('bills')}
-          className="surface surface-hover p-4 flex items-center justify-between text-left"
-        >
-          <div>
-            <div className="text-xs font-semibold text-slate-500">Open Payables (A/P)</div>
-            <div className="text-xl font-bold font-mono text-rose-600 dark:text-rose-400 mt-1 tabular-nums">
-              {formatCurrency(totalAp, currency)}
-            </div>
-            <div className="text-2xs text-slate-500 mt-1 font-medium">
-              {unpaidBills.length} pending supplier bills
-            </div>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-            <Receipt className="w-5 h-5" />
-          </div>
+        <button type="button" onClick={() => setCurrentView('invoices')} className="text-left">
+          <MetricTile
+            label="Open Receivables (A/R)"
+            value={formatCurrency(totalAr, currency)}
+            hint={`${unpaidInvoices.length} unpaid customer invoice${unpaidInvoices.length === 1 ? '' : 's'}`}
+            icon={<FileText className="h-4.5 w-4.5" />}
+            tone="blue"
+          />
         </button>
-
-        <div className="surface p-4 !border-transparent !bg-gradient-to-br !from-slate-900 !to-slate-800 text-white flex items-center justify-between shadow-pop">
-          <div>
-            <div className="text-xs font-semibold text-amber-300 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>AI Receipt OCR</span>
-            </div>
-            <div className="text-sm font-bold mt-1 text-slate-100">
-              835 Local Operations
-            </div>
-            <button
-              onClick={() => setIsOcrScannerOpen(true)}
-              className="mt-1 text-2xs font-semibold text-amber-300 hover:text-amber-200 underline text-left cursor-pointer"
-            >
-              Launch Receipt Scanner →
-            </button>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-white/10 text-amber-300 flex items-center justify-center shrink-0">
-            <ShieldCheck className="w-5 h-5" />
-          </div>
-        </div>
+        <button type="button" onClick={() => setCurrentView('bills')} className="text-left">
+          <MetricTile
+            label="Open Payables (A/P)"
+            value={formatCurrency(totalAp, currency)}
+            hint={`${unpaidBills.length} pending supplier bill${unpaidBills.length === 1 ? '' : 's'}`}
+            icon={<Receipt className="h-4.5 w-4.5" />}
+            tone="rose"
+          />
+        </button>
+        <button type="button" onClick={() => setCurrentView('examinations')} className="text-left">
+          <MetricTile
+            label="Ready to Bill"
+            value={readyExamsCount}
+            hint={`Exam papers completed · ${activeContractsCount} active contract${activeContractsCount === 1 ? '' : 's'}`}
+            icon={<FileCheck2 className="h-4.5 w-4.5" />}
+            tone="amber"
+          />
+        </button>
       </div>
 
-      {/* The Classic Flowchart Navigator Workbench */}
-      <div className="surface p-6 space-y-8">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
-          <div>
-            <h1 className="text-lg font-bold tracking-tight bg-gradient-to-r from-brand-700 to-brand-500 bg-clip-text text-transparent">
-              Company Accounting Flow Navigator
-            </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Interactive QuickBooks-heritage pipeline — select any stage to create transactions, manage stock, or reconcile ledgers.
-            </p>
-          </div>
-          <div className="flex items-center gap-2 text-xs font-mono text-slate-600 dark:text-slate-300">
-            <span>Server-backed ledger</span>
-            <span aria-hidden="true">·</span>
-            <span>{companyProfile.accountingMethod === 'accrual' ? 'Accrual Basis' : 'Cash Basis'}</span>
-          </div>
+      {/* 01. Customers & Accounts Receivable */}
+      <Panel
+        title="01 · Customers & Accounts Receivable"
+        description="Job intake → invoicing → cash application."
+        icon={<Users className="h-4 w-4 text-brand-600 dark:text-brand-400" />}
+        actions={
+          <Button size="sm" variant="secondary" icon={<Users className="h-3.5 w-3.5" />} onClick={() => setCurrentView('customers')}>
+            Customer Center
+          </Button>
+        }
+        bodyClassName="p-4"
+      >
+        <FlowCanvas>
+          <FlowNode
+            icon={<Calculator className="h-5 w-5" />}
+            label="Quick Print Desk"
+            meta={`${quickPrintJobs.length} jobs logged`}
+            tone="cyan"
+            onClick={() => setCurrentView('quick-print')}
+          />
+          <FlowConnector tone="brand" />
+          <FlowNode
+            icon={<Printer className="h-5 w-5" />}
+            label="Examination Print"
+            meta={`${readyExamsCount} ready to bill`}
+            tone="indigo"
+            onClick={() => setCurrentView('examinations')}
+          />
+          <FlowConnector tone="brand" />
+          <FlowNode
+            icon={<FileSpreadsheet className="h-5 w-5" />}
+            label="Printing Contracts"
+            meta={`${activeContractsCount} active retainers`}
+            tone="brand"
+            onClick={() => setCurrentView('contracts')}
+          />
+          <FlowConnector tone="brand" />
+          <FlowNode
+            icon={<FileText className="h-5 w-5" />}
+            label="Create Invoices"
+            meta={`${unpaidInvoices.length} open`}
+            tone="brand"
+            featured
+            shortcut="Alt+N"
+            onClick={() => setIsNewInvoiceOpen(true)}
+          />
+          <FlowConnector tone="brand" />
+          <FlowNode
+            icon={<DollarSign className="h-5 w-5" />}
+            label="Receive Payments"
+            meta="Apply to A/R"
+            tone="emerald"
+            onClick={() => setIsReceivePaymentOpen(true)}
+          />
+        </FlowCanvas>
+      </Panel>
+
+      {/* 02. Vendors, Inventory & Payables */}
+      <Panel
+        title="02 · Vendors, Perpetual Inventory & Payables"
+        description="Purchase stock → capture supplier bills → disburse cash."
+        icon={<Building2 className="h-4 w-4 text-amber-600 dark:text-amber-400" />}
+        actions={
+          <Button size="sm" variant="secondary" icon={<Building2 className="h-3.5 w-3.5" />} onClick={() => setCurrentView('vendors')}>
+            Vendor Center
+          </Button>
+        }
+        bodyClassName="p-4"
+      >
+        <FlowCanvas>
+          <FlowNode
+            icon={<Package className="h-5 w-5" />}
+            label="Receive Stock"
+            meta={lowStockCount > 0 ? `${lowStockCount} low stock` : `${inventoryItems.length} SKUs`}
+            tone="amber"
+            alert={lowStockCount > 0}
+            onClick={() => setCurrentView('inventory')}
+          />
+          <FlowConnector tone="amber" />
+          <FlowNode
+            icon={<Receipt className="h-5 w-5" />}
+            label="Enter Bills"
+            meta={`${unpaidBills.length} open`}
+            tone="amber"
+            featured
+            shortcut="Alt+B"
+            onClick={() => setIsEnterBillOpen(true)}
+          />
+          <FlowConnector tone="amber" />
+          <FlowNode
+            icon={<CreditCard className="h-5 w-5" />}
+            label="Pay Bills"
+            meta="Batch disbursement"
+            tone="rose"
+            onClick={() => setIsPayBillsOpen(true)}
+          />
+          <FlowConnector tone="amber" />
+          <FlowNode
+            icon={<PenLine className="h-5 w-5" />}
+            label="Write Checks"
+            meta="Manual disbursement"
+            tone="brand"
+            shortcut="Alt+W"
+            onClick={() => setIsWriteCheckOpen(true)}
+          />
+        </FlowCanvas>
+      </Panel>
+
+      {/* 03. Employees & US Payroll */}
+      <Panel
+        title="03 · Employees & US Payroll Engine"
+        description="Capture hours → run payroll → stay ahead of filings."
+        icon={<Banknote className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />}
+        actions={
+          <Button size="sm" variant="secondary" icon={<Banknote className="h-3.5 w-3.5" />} onClick={() => setCurrentView('payroll')}>
+            Payroll Center
+          </Button>
+        }
+        bodyClassName="p-4"
+      >
+        <FlowCanvas>
+          <FlowNode
+            icon={<Clock className="h-5 w-5" />}
+            label="Employee Hours"
+            meta={`${employees.length} active staff`}
+            tone="emerald"
+            onClick={() => setCurrentView('payroll')}
+          />
+          <FlowConnector tone="emerald" />
+          <FlowNode
+            icon={<DollarSign className="h-5 w-5" />}
+            label="Pay Employees"
+            meta="FIT · FICA · deductions"
+            tone="emerald"
+            featured
+            shortcut="Alt+P"
+            onClick={() => setCurrentView('payroll')}
+          />
+          <FlowConnector tone="emerald" />
+          <FlowNode
+            icon={<FileCheck2 className="h-5 w-5" />}
+            label="Tax Forms & Filings"
+            meta="941 · 940 · W-2 · 1099"
+            tone="indigo"
+            onClick={() => setCurrentView('tax-forms')}
+          />
+        </FlowCanvas>
+      </Panel>
+
+      {/* 04. Banking, GL & Statements */}
+      <Panel
+        title="04 · Banking, General Ledger & Statements"
+        description="Register, reconcile, and report — the books close here."
+        icon={<CheckCircle2 className="h-4 w-4 text-slate-600 dark:text-slate-400" />}
+        actions={
+          <Button size="sm" variant="secondary" icon={<BarChart3 className="h-3.5 w-3.5" />} onClick={() => setCurrentView('reports')}>
+            Report Center (Alt+R)
+          </Button>
+        }
+        bodyClassName="p-4"
+      >
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <FlowTile
+            icon={<BookOpen className="h-4.5 w-4.5" />}
+            title="Chart of Accounts"
+            meta={`${accounts.length} GAAP accounts & journal lines`}
+            tone="indigo"
+            onClick={() => setCurrentView('accounts')}
+          />
+          <FlowTile
+            icon={<Landmark className="h-4.5 w-4.5" />}
+            title="Check Register"
+            meta="Real-time cleared transaction register"
+            tone="brand"
+            onClick={() => setCurrentView('banking')}
+          />
+          <FlowTile
+            icon={<Scale className="h-4.5 w-4.5" />}
+            title="Reconcile Accounts"
+            meta={`Balance statement delta to ${formatCurrency(0, currency)}`}
+            tone="emerald"
+            onClick={() => setCurrentView('reconciliation')}
+          />
+          <FlowTile
+            icon={<BarChart3 className="h-4.5 w-4.5" />}
+            title="Financial Statements"
+            meta="Accrual & Cash P&L, Balance Sheet"
+            tone="amber"
+            onClick={() => setCurrentView('reports')}
+          />
         </div>
+      </Panel>
 
-        {/* 1. CUSTOMERS & RECEIVABLES PIPELINE */}
-        <section className="space-y-3">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-400">
-            <span className="flex items-center gap-2">
-              <Users className="w-4 h-4 text-brand-600" />
-              <span className="text-slate-900 dark:text-white font-bold">01. Customers & Accounts Receivable</span>
+      {/* Shortcut legend */}
+      <div className="surface flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          <span className="text-2xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Quick keys</span>
+          {QUICK_KEYS.map(k => (
+            <span key={k.label} className="inline-flex items-center gap-1.5 text-2xs text-slate-600 dark:text-slate-300">
+              {k.label}
+              <kbd className="menu-kbd">{k.key}</kbd>
             </span>
-            <button
-              onClick={() => setCurrentView('customers')}
-              className="text-brand-600 dark:text-brand-400 hover:underline font-semibold whitespace-nowrap"
-            >
-              Open Customer Center →
-            </button>
-          </div>
-
-          <div className="p-5 rounded-xl bg-slate-50/80 dark:bg-slate-850/80 bg-workbench-grid border border-slate-200 dark:border-slate-800 flex flex-wrap md:flex-nowrap items-center justify-between gap-3">
-            {/* Node 0: Quick Photocopy & Print */}
-            <button
-              onClick={() => setCurrentView('quick-print')}
-              className="flex-1 min-w-[130px] flex flex-col items-center gap-2 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-cyan-500 hover:shadow-sm transition-all active:scale-[0.98] group text-center"
-            >
-              <div className="w-11 h-11 rounded-lg bg-cyan-50 dark:bg-cyan-950/60 text-cyan-600 dark:text-cyan-400 flex items-center justify-center group-hover:bg-cyan-600 group-hover:text-white transition-colors">
-                <Calculator className="w-5 h-5" />
-              </div>
-              <div className="font-bold text-xs text-slate-900 dark:text-slate-100">Quick Print Desk</div>
-              <div className="text-2xs text-slate-500 font-mono">
-                {quickPrintJobs.length} jobs logged
-              </div>
-            </button>
-
-            <FlowConnector accent="blue" />
-
-            {/* Node 1: Examination Production */}
-            <button
-              onClick={() => setCurrentView('examinations')}
-              className="flex-1 min-w-[130px] flex flex-col items-center gap-2 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-indigo-500 hover:shadow-sm transition-all active:scale-[0.98] group text-center"
-            >
-              <div className="w-11 h-11 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center group-hover:bg-indigo-600 group-hover:text-white transition-colors">
-                <Printer className="w-5 h-5" />
-              </div>
-              <div className="font-bold text-xs text-slate-900 dark:text-slate-100">Examination Print</div>
-              <div className="text-2xs text-slate-500 font-mono">
-                {readyExamsCount} ready to bill
-              </div>
-            </button>
-
-            <FlowConnector accent="blue" />
-
-            {/* Node 2: Printing Contracts */}
-            <button
-              onClick={() => setCurrentView('contracts')}
-              className="flex-1 min-w-[130px] flex flex-col items-center gap-2 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-brand-500 hover:shadow-sm transition-all active:scale-[0.98] group text-center"
-            >
-              <div className="w-11 h-11 rounded-lg bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 flex items-center justify-center group-hover:bg-brand-600 group-hover:text-white transition-colors">
-                <FileSpreadsheet className="w-5 h-5" />
-              </div>
-              <div className="font-bold text-xs text-slate-900 dark:text-slate-100">Printing Contracts</div>
-              <div className="text-2xs text-slate-500 font-mono">
-                {activeContractsCount} active retainers
-              </div>
-            </button>
-
-            <FlowConnector accent="blue" />
-
-            {/* Node 3: Create Invoices (Primary) */}
-            <button
-              onClick={() => setIsNewInvoiceOpen(true)}
-              className="flex-1 min-w-[130px] flex flex-col items-center gap-2 p-3.5 rounded-xl bg-white dark:bg-slate-900 border-2 border-brand-500 hover:border-brand-600 hover:shadow-sm transition-all active:scale-[0.98] group text-center"
-            >
-              <div className="w-11 h-11 rounded-lg bg-gradient-to-br from-brand-500 to-brand-600 text-white flex items-center justify-center group-hover:scale-105 shadow-glow transition-transform">
-                <FileText className="w-5 h-5" />
-              </div>
-              <div className="font-bold text-xs text-brand-600 dark:text-brand-400">Create Invoices</div>
-              <div className="text-2xs text-slate-500 font-mono">
-                {unpaidInvoices.length} open · Alt+N
-              </div>
-            </button>
-
-            <FlowConnector accent="blue" />
-
-            {/* Node 4: Receive Payments */}
-            <button
-              onClick={() => setIsReceivePaymentOpen(true)}
-              className="flex-1 min-w-[130px] flex flex-col items-center gap-2 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 hover:shadow-sm transition-all active:scale-[0.98] group text-center"
-            >
-              <div className="w-11 h-11 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center group-hover:bg-emerald-600 group-hover:text-white transition-colors">
-                <DollarSign className="w-5 h-5" />
-              </div>
-              <div className="font-bold text-xs text-slate-900 dark:text-slate-100">Receive Payments</div>
-              <div className="text-2xs text-slate-500">Apply to A/R</div>
-            </button>
-          </div>
-        </section>
-
-        {/* 2. VENDORS & ACCOUNTS PAYABLE PIPELINE */}
-        <section className="space-y-3">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-400">
-            <span className="flex items-center gap-2">
-              <Building2 className="w-4 h-4 text-amber-600" />
-              <span className="text-slate-900 dark:text-white font-bold">02. Vendors, Perpetual Inventory & Payables</span>
-            </span>
-            <button
-              onClick={() => setCurrentView('vendors')}
-              className="text-amber-600 dark:text-amber-400 hover:underline font-semibold whitespace-nowrap"
-            >
-              Open Vendor Center →
-            </button>
-          </div>
-
-          <div className="p-5 rounded-xl bg-slate-50/80 dark:bg-slate-850/80 bg-workbench-grid border border-slate-200 dark:border-slate-800 flex flex-wrap md:flex-nowrap items-center justify-between gap-3">
-            {/* Node 1: Receive Stock */}
-            <button
-              onClick={() => setCurrentView('inventory')}
-              className="flex-1 min-w-[140px] flex flex-col items-center gap-2 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-amber-500 hover:shadow-sm transition-all active:scale-[0.98] group text-center"
-            >
-              <div className="w-11 h-11 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center group-hover:bg-amber-600 group-hover:text-white transition-colors">
-                <Package className="w-5 h-5" />
-              </div>
-              <div className="font-bold text-xs text-slate-900 dark:text-slate-100">Receive Stock</div>
-              <div className={`text-2xs font-mono ${lowStockCount > 0 ? 'text-rose-600 dark:text-rose-400 font-semibold' : 'text-slate-500'}`}>
-                {lowStockCount > 0 ? `${lowStockCount} low stock` : `${inventoryItems.length} SKUs`}
-              </div>
-            </button>
-
-            <FlowConnector accent="amber" />
-
-            {/* Node 2: Enter Bills */}
-            <button
-              onClick={() => setIsEnterBillOpen(true)}
-              className="flex-1 min-w-[140px] flex flex-col items-center gap-2 p-3.5 rounded-xl bg-white dark:bg-slate-900 border-2 border-amber-500 hover:border-amber-600 hover:shadow-sm transition-all active:scale-[0.98] group text-center"
-            >
-              <div className="w-11 h-11 rounded-lg bg-amber-500 text-slate-950 flex items-center justify-center group-hover:scale-105 transition-transform">
-                <Receipt className="w-5 h-5" />
-              </div>
-              <div className="font-bold text-xs text-amber-600 dark:text-amber-400">Enter Bills</div>
-              <div className="text-2xs text-slate-500 font-mono">
-                {unpaidBills.length} open · Alt+B
-              </div>
-            </button>
-
-            <FlowConnector accent="amber" />
-
-            {/* Node 3: Pay Bills */}
-            <button
-              onClick={() => setIsPayBillsOpen(true)}
-              className="flex-1 min-w-[140px] flex flex-col items-center gap-2 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-rose-500 hover:shadow-sm transition-all active:scale-[0.98] group text-center"
-            >
-              <div className="w-11 h-11 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center group-hover:bg-rose-600 group-hover:text-white transition-colors">
-                <CreditCard className="w-5 h-5" />
-              </div>
-              <div className="font-bold text-xs text-slate-900 dark:text-slate-100">Pay Bills</div>
-              <div className="text-2xs text-slate-500">Batch Disbursement</div>
-            </button>
-
-            <FlowConnector accent="amber" />
-
-            {/* Node 4: Write Checks */}
-            <button
-              onClick={() => setIsWriteCheckOpen(true)}
-              className="flex-1 min-w-[140px] flex flex-col items-center gap-2 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-brand-500 hover:shadow-sm transition-all active:scale-[0.98] group text-center"
-            >
-              <div className="w-11 h-11 rounded-lg bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 flex items-center justify-center group-hover:bg-brand-600 group-hover:text-white transition-colors">
-                <CreditCard className="w-5 h-5" />
-              </div>
-              <div className="font-bold text-xs text-slate-900 dark:text-slate-100">Write Checks</div>
-              <div className="text-2xs text-slate-500 font-mono">Alt+W</div>
-            </button>
-          </div>
-        </section>
-
-        {/* 3. EMPLOYEES & US PAYROLL PIPELINE */}
-        <section className="space-y-3">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-400">
-            <span className="flex items-center gap-2">
-              <Users className="w-4 h-4 text-emerald-600" />
-              <span className="text-slate-900 dark:text-white font-bold">03. Employees & US Payroll Engine</span>
-            </span>
-            <button
-              onClick={() => setCurrentView('payroll')}
-              className="text-emerald-600 dark:text-emerald-400 hover:underline font-semibold whitespace-nowrap"
-            >
-              Open Payroll Center →
-            </button>
-          </div>
-
-          <div className="p-5 rounded-xl bg-slate-50/80 dark:bg-slate-850/80 bg-workbench-grid border border-slate-200 dark:border-slate-800 flex flex-wrap md:flex-nowrap items-center justify-between gap-3">
-            {/* Node 1: Enter Time */}
-            <button
-              onClick={() => setCurrentView('payroll')}
-              className="flex-1 min-w-[160px] flex flex-col items-center gap-2 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 hover:shadow-sm transition-all active:scale-[0.98] group text-center"
-            >
-              <div className="w-11 h-11 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center group-hover:bg-emerald-600 group-hover:text-white transition-colors">
-                <Clock className="w-5 h-5" />
-              </div>
-              <div className="font-bold text-xs text-slate-900 dark:text-slate-100">Employee Hours</div>
-              <div className="text-2xs text-slate-500 font-mono">
-                {employees.length} active staff
-              </div>
-            </button>
-
-            <FlowConnector accent="emerald" />
-
-            {/* Node 2: Run Payroll */}
-            <button
-              onClick={() => setCurrentView('payroll')}
-              className="flex-1 min-w-[160px] flex flex-col items-center gap-2 p-3.5 rounded-xl bg-white dark:bg-slate-900 border-2 border-emerald-500 hover:border-emerald-600 hover:shadow-sm transition-all active:scale-[0.98] group text-center"
-            >
-              <div className="w-11 h-11 rounded-lg bg-emerald-600 text-white flex items-center justify-center group-hover:scale-105 transition-transform">
-                <DollarSign className="w-5 h-5" />
-              </div>
-              <div className="font-bold text-xs text-emerald-600 dark:text-emerald-400">Pay Employees</div>
-              <div className="text-2xs text-slate-500 font-mono">FIT · FICA · Alt+P</div>
-            </button>
-
-            <FlowConnector accent="emerald" />
-
-            {/* Node 3: Tax Liabilities & IRS Forms */}
-            <button
-              onClick={() => setCurrentView('tax-forms')}
-              className="flex-1 min-w-[160px] flex flex-col items-center gap-2 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-indigo-500 hover:shadow-sm transition-all active:scale-[0.98] group text-center"
-            >
-              <div className="w-11 h-11 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center group-hover:bg-indigo-600 group-hover:text-white transition-colors">
-                <FileCheck2 className="w-5 h-5" />
-              </div>
-              <div className="font-bold text-xs text-slate-900 dark:text-slate-100">Tax Forms & Filings</div>
-              <div className="text-2xs text-slate-500">941 · 940 · W-2 · 1099</div>
-            </button>
-          </div>
-        </section>
-
-        {/* 4. BANKING, GENERAL LEDGER & REPORTS */}
-        <section className="space-y-3">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-400">
-            <span className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-slate-600 dark:text-slate-400" />
-              <span className="text-slate-900 dark:text-white font-bold">04. Banking, General Ledger & Statements</span>
-            </span>
-            <button
-              onClick={() => setCurrentView('reports')}
-              className="text-slate-600 dark:text-slate-400 hover:underline font-semibold whitespace-nowrap"
-            >
-              Open Report Center (Alt+R) →
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <button
-              onClick={() => setCurrentView('accounts')}
-              className="p-4 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 hover:border-brand-500 hover:bg-white dark:hover:bg-slate-800 text-left transition-all group"
-            >
-              <BookOpen className="w-5 h-5 text-indigo-600 dark:text-indigo-400 mb-2.5 group-hover:scale-105 transition-transform" />
-              <div className="font-bold text-xs text-slate-900 dark:text-white">Chart of Accounts</div>
-              <div className="text-2xs text-slate-500 mt-1">
-                {accounts.length} GAAP accounts & journal lines
-              </div>
-            </button>
-
-            <button
-              onClick={() => setCurrentView('banking')}
-              className="p-4 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 hover:border-brand-500 hover:bg-white dark:hover:bg-slate-800 text-left transition-all group"
-            >
-              <Landmark className="w-5 h-5 text-brand-600 dark:text-brand-400 mb-2.5 group-hover:scale-105 transition-transform" />
-              <div className="font-bold text-xs text-slate-900 dark:text-white">Check Register</div>
-              <div className="text-2xs text-slate-500 mt-1">
-                Real-time cleared transaction register
-              </div>
-            </button>
-
-            <button
-              onClick={() => setCurrentView('reconciliation')}
-              className="p-4 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 hover:border-emerald-500 hover:bg-white dark:hover:bg-slate-800 text-left transition-all group"
-            >
-              <Scale className="w-5 h-5 text-emerald-600 dark:text-emerald-400 mb-2.5 group-hover:scale-105 transition-transform" />
-              <div className="font-bold text-xs text-slate-900 dark:text-white">Reconcile Accounts</div>
-              <div className="text-2xs text-slate-500 mt-1">
-                Balance statement delta to {formatCurrency(0, currency)}
-              </div>
-            </button>
-
-            <button
-              onClick={() => setCurrentView('reports')}
-              className="p-4 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 hover:border-amber-500 hover:bg-white dark:hover:bg-slate-800 text-left transition-all group"
-            >
-              <BarChart3 className="w-5 h-5 text-amber-600 dark:text-amber-400 mb-2.5 group-hover:scale-105 transition-transform" />
-              <div className="font-bold text-xs text-slate-900 dark:text-white">Financial Statements</div>
-              <div className="text-2xs text-slate-500 mt-1">
-                Accrual & Cash P&L, Balance Sheet
-              </div>
-            </button>
-          </div>
-        </section>
+          ))}
+        </div>
+        <div className="flex items-center gap-1.5 text-2xs font-mono text-slate-500 dark:text-slate-400">
+          <span>Server-backed ledger</span>
+          <span aria-hidden="true">·</span>
+          <span>{companyProfile.accountingMethod === 'accrual' ? 'Accrual basis' : 'Cash basis'}</span>
+        </div>
       </div>
-    </div>
+    </PageShell>
   );
 };

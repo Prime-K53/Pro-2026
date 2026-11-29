@@ -1322,7 +1322,7 @@ export const ExaminationView: React.FC = () => {
       {/* Add Multi-Class / Multi-Subject Examination Batch Modal */}
       {isAddModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md" onClick={() => setIsAddModalOpen(false)}>
-          <div role="dialog" aria-modal="true" aria-label="Add exam paper" className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-[#0d1828]" onClick={e => e.stopPropagation()}>
+          <div role="dialog" aria-modal="true" aria-label="Add exam paper" className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-[#0d1828]" onClick={e => e.stopPropagation()} onKeyDown={e => { if (e.key === 'Escape') setIsAddModalOpen(false); }}>
             <div className="flex items-start justify-between gap-4 border-b border-slate-200/80 bg-slate-950 px-6 py-5 text-white dark:border-white/10">
               <div>
                 <p className="text-2xs font-semibold uppercase tracking-[0.22em] text-teal-200/80">Schedule</p>
@@ -1448,7 +1448,7 @@ export const ExaminationView: React.FC = () => {
       {/* Consolidated School Invoice Modal */}
       {isInvoiceReviewOpen && activeConsolidatedSchool && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md" onClick={() => setIsInvoiceReviewOpen(false)}>
-          <div role="dialog" aria-modal="true" aria-label="Invoice review" className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-[#0d1828]" onClick={e => e.stopPropagation()}>
+          <div role="dialog" aria-modal="true" aria-label="Invoice review" className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-[#0d1828]" onClick={e => e.stopPropagation()} onKeyDown={e => { if (e.key === 'Escape') setIsInvoiceReviewOpen(false); }}>
             <div className="flex items-start justify-between gap-4 border-b border-slate-200/80 bg-slate-950 px-6 py-5 text-white dark:border-white/10">
               <div>
                 <p className="text-2xs font-semibold uppercase tracking-[0.22em] text-teal-200/80">Consolidated Invoice</p>
@@ -1525,33 +1525,13 @@ export const ExaminationView: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
-                      <div className="text-xs font-medium text-slate-600 dark:text-slate-300">Discount</div>
-                      <div className="mt-2 flex items-center gap-2">
-                        <div className="flex rounded-lg bg-slate-100 p-0.5 dark:bg-white/[0.06]">
-                          {(['K', '%'] as const).map(mode => (
-                            <button key={mode} type="button" onClick={() => setInvDiscountMode(mode)} className={`h-8 w-8 rounded-md text-xs font-semibold ${invDiscountMode === mode ? 'bg-slate-900 text-white dark:bg-teal-500 dark:text-slate-950' : 'text-slate-600 dark:text-slate-300'}`}>{mode}</button>
-                          ))}
-                        </div>
-                        <input type="number" min="0" step={invDiscountMode === '%' ? '0.1' : '0.01'} value={invDiscount} onChange={e => setInvDiscount(e.target.value)} placeholder="0" className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-mono dark:border-white/10 dark:bg-slate-950/40 dark:text-slate-100" />
-                      </div>
-                    </div>
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
-                      <div className="text-xs font-medium text-slate-600 dark:text-slate-300">Charge</div>
-                      <input type="number" min="0" step="0.01" value={invCharge} onChange={e => setInvCharge(e.target.value)} placeholder="0.00" className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-mono dark:border-white/10 dark:bg-slate-950/40 dark:text-slate-100" />
-                    </div>
-                  </div>
-
                   <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
                     <div className="space-y-2 text-sm">
                       <div className="flex justify-between text-slate-500 dark:text-slate-400"><span>Subtotal</span><span className="font-mono text-slate-900 dark:text-white">{formatCurrency(consolidatedSubtotal, currency)}</span></div>
-                      {invDiscountAmount > 0 && <div className="flex justify-between text-slate-500 dark:text-slate-400"><span>Discount{invDiscountMode === '%' ? ` (${invDiscount}%)` : ''}</span><span className="font-mono text-rose-600">−{formatCurrency(invDiscountAmount, currency)}</span></div>}
-                      {invChargeAmount > 0 && <div className="flex justify-between text-slate-500 dark:text-slate-400"><span>Charge</span><span className="font-mono text-slate-900 dark:text-white">+{formatCurrency(invChargeAmount, currency)}</span></div>}
                       <div className="flex justify-between text-slate-500 dark:text-slate-400"><span>Tax</span><span className="font-mono text-slate-900 dark:text-white">{formatCurrency(consolidatedTax, currency)}</span></div>
                       <div className="border-t border-slate-200 pt-3 dark:border-white/10 flex items-end justify-between">
                         <span className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">Total due</span>
-                        <span className="text-2xl font-semibold font-mono text-slate-900 dark:text-white">{formatCurrency(invPreviewTotal, currency)}</span>
+                        <span className="text-2xl font-semibold font-mono text-slate-900 dark:text-white">{formatCurrency(consolidatedSubtotal + consolidatedTax, currency)}</span>
                       </div>
                       <div className="text-right text-xs font-medium text-emerald-700 dark:text-emerald-300">Real profit: {formatCurrency(consolidatedProfit, currency)} ({consolidatedSubtotal > 0 ? ((consolidatedProfit / consolidatedSubtotal) * 100).toFixed(1) : '0.0'}%)</div>
                     </div>
@@ -1573,7 +1553,7 @@ export const ExaminationView: React.FC = () => {
       {/* Production Timeline & Audit Modal */}
       {timelinePaper && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md" onClick={() => setTimelinePaper(null)}>
-          <div role="dialog" aria-modal="true" aria-label="Exam dialog" className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-[#0d1828]" onClick={e => e.stopPropagation()}>
+          <div role="dialog" aria-modal="true" aria-label="Exam dialog" className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-[#0d1828]" onClick={e => e.stopPropagation()} onKeyDown={e => { if (e.key === "Escape") setTimelinePaper(null); }}>
             <div className="flex items-start justify-between gap-4 border-b border-slate-200/80 bg-slate-950 px-6 py-5 text-white dark:border-white/10">
               <div>
                 <p className="text-2xs font-semibold uppercase tracking-[0.22em] text-teal-200/80">Audit Trail</p>
@@ -1626,7 +1606,7 @@ export const ExaminationView: React.FC = () => {
       {/* Controlled Cancellation Modal */}
       {cancelTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md" onClick={() => setCancelTarget(null)}>
-          <form role="dialog" aria-modal="true" aria-label="Cancel exam paper" onSubmit={handleCancelExamPaper} className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-[#0d1828]" onClick={e => e.stopPropagation()}>
+          <form role="dialog" aria-modal="true" aria-label="Cancel exam paper" onSubmit={handleCancelExamPaper} onKeyDown={e => { if (e.key === 'Escape') setCancelTarget(null); }} className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-[#0d1828]" onClick={e => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-4 border-b border-rose-200/60 bg-rose-50 px-6 py-5 dark:border-rose-500/10 dark:bg-rose-500/10">
               <div>
                 <p className="text-2xs font-semibold uppercase tracking-[0.22em] text-rose-600 dark:text-rose-300">Sensitive Action</p>
@@ -1656,7 +1636,7 @@ export const ExaminationView: React.FC = () => {
       {/* Controlled Reprint Modal */}
       {reprintTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md" onClick={() => setReprintTarget(null)}>
-          <form role="dialog" aria-modal="true" aria-label="Reprint exam paper" onSubmit={handleReprintExamPaper} className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-[#0d1828]" onClick={e => e.stopPropagation()}>
+          <form role="dialog" aria-modal="true" aria-label="Reprint exam paper" onSubmit={handleReprintExamPaper} onKeyDown={e => { if (e.key === 'Escape') setReprintTarget(null); }} className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-[#0d1828]" onClick={e => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-4 border-b border-slate-200/80 bg-slate-950 px-6 py-5 text-white dark:border-white/10">
               <div>
                 <p className="text-2xs font-semibold uppercase tracking-[0.22em] text-teal-200/80">Controlled Reprint</p>
@@ -1690,7 +1670,7 @@ export const ExaminationView: React.FC = () => {
       {/* Examination Reconciliation Modal */}
       {reconciliationOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md" onClick={() => setReconciliationOpen(false)}>
-          <div role="dialog" aria-modal="true" aria-label="Exam dialog" className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-[#0d1828]" onClick={e => e.stopPropagation()}>
+          <div role="dialog" aria-modal="true" aria-label="Exam dialog" className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-[#0d1828]" onClick={e => e.stopPropagation()} onKeyDown={e => { if (e.key === "Escape") setReconciliationOpen(false); }}>
             <div className="flex items-start justify-between gap-4 border-b border-slate-200/80 bg-slate-950 px-6 py-5 text-white dark:border-white/10">
               <div>
                 <p className="text-2xs font-semibold uppercase tracking-[0.22em] text-teal-200/80">Read-only Checks</p>

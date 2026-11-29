@@ -28,6 +28,8 @@ export const VIEW_REQUIRED_PERMISSION: Record<string, string | null> = {
   contracts: 'printing:contracts:manage',
   inventory: 'inventory:read',
   'inventory-operations': 'inventory:read',
+  lots: 'inventory:read',
+  estimates: 'invoices:read',
   payroll: 'payroll:read',
   'salary-advances': 'payroll:read',
   'deduction-rules': 'payroll:read',

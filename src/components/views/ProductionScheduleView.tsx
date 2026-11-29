@@ -4,7 +4,7 @@ import { commercialApi } from '../../services/commercialApi';
 import { useAccounting } from '../../context/AccountingContext';
 import { formatCurrency } from '../../utils/currency';
 import { Loader2, Printer, Wrench, X, TrendingUp } from 'lucide-react';
-import { PageHeader } from '../common/ui';
+import { PageHeader, ModalHeader, ModalShell } from '../common/ui';
 import { appDialog } from '../../design-system';
 
 /** Preferred left-to-right column order; any other statuses append in alpha order. */
@@ -477,34 +477,16 @@ export const ProductionScheduleView: React.FC = () => {
 
       {/* Job detail / profitability drawer */}
       {selected && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm" onClick={() => setSelected(null)}>
-          <div
-            className="modal-themed w-full max-w-lg overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]"
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
-              <div className="flex min-w-0 items-start gap-3">
-                <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
-                  <Printer className="h-5 w-5" strokeWidth={1.8} />
-                </span>
-                <div className="min-w-0">
-                  <h2 className="text-[22px] leading-tight tracking-[0.2px]">{selected.title || '(Untitled job)'}</h2>
-                  <p className="mt-0.5 font-mono text-2xs opacity-80">
-                    {selected.jobNumber} · {selected.customerName || 'No customer'}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelected(null)}
-                aria-label="Close"
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white transition-colors"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="space-y-4 p-5 text-body">
+        <ModalShell open onClose={() => setSelected(null)} titleId="job-detail-title" size="lg">
+          <ModalHeader
+            titleId="job-detail-title"
+            title={selected.title || '(Untitled job)'}
+            subtitle={`${selected.jobNumber} · ${selected.customerName || 'No customer'}`}
+            icon={<Printer className="h-5 w-5" />}
+            tone="brand"
+            onClose={() => setSelected(null)}
+          />
+            <div className="min-h-0 flex-1 overflow-y-auto space-y-4 p-5 text-body">
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Status" value={STATUS_LABEL[selected.status] || selected.status} />
                 <Field label="Job type" value={selected.jobType} />
@@ -549,8 +531,7 @@ export const ProductionScheduleView: React.FC = () => {
                 Close
               </button>
             </div>
-          </div>
-        </div>
+        </ModalShell>
       )}
     </div>
   );

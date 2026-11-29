@@ -642,9 +642,7 @@ export const BankingRegisterView: React.FC = () => {
   const [xferMemo, setXferMemo] = useState('');
 
   // Import CSV/OFX form
-  const [importText, setImportText] = useState(
-    'date,payee,amount,memo,fitid\n2026-11-12,ZESCO Power Utility,-850.00,Monthly electricity,FIT-ZESCO-101\n2026-11-12,St. Mary School Deposit,4200.00,Invoice settlement,FIT-STMAY-102'
-  );
+  const [importText, setImportText] = useState('');
   const [importAutoApply, setImportAutoApply] = useState(true);
 
   // Rule form
@@ -721,10 +719,10 @@ export const BankingRegisterView: React.FC = () => {
     if (!searchQuery.trim()) return true;
     const q = searchQuery.toLowerCase();
     return (
-      tx.payee.toLowerCase().includes(q) ||
-      tx.memo.toLowerCase().includes(q) ||
-      tx.refNumber.toLowerCase().includes(q) ||
-      tx.category.toLowerCase().includes(q)
+      (tx.payee || '').toLowerCase().includes(q) ||
+      (tx.memo || '').toLowerCase().includes(q) ||
+      (tx.refNumber || '').toLowerCase().includes(q) ||
+      (tx.category || '').toLowerCase().includes(q)
     );
   });
 
