@@ -4,8 +4,8 @@ import { useAuth } from '../../context/AuthContext';
 import { commercialApi } from '../../services/commercialApi';
 import { AlertTriangle, Building2, Save, Users, X } from 'lucide-react';
 import { ModalShell } from '../common/ui';
+import { CURRENCY_CODES, DEFAULT_CURRENCY } from '../../utils/currency';
 
-const CURRENCIES = ['ZMW', 'USD', 'EUR', 'GBP', 'MWK', 'ZAR', 'NGN', 'KES'];
 const TERMS = ['Due on Receipt', 'Net 15', 'Net 30', 'Net 60'] as const;
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -18,11 +18,11 @@ export const NewVendorModal: React.FC = () => {
   const { hasPermission, companies, activeCompany } = useAuth();
   const canWriteVendors = hasPermission('vendors:write');
   const companyCurrency =
-    companies.find(c => c.id === activeCompany?.id)?.baseCurrency || 'ZMW';
-  const currencyOptions = Array.from(new Set([companyCurrency, ...CURRENCIES]));
+    companies.find(c => c.id === activeCompany?.id)?.baseCurrency || DEFAULT_CURRENCY;
+  const currencyOptions = Array.from(new Set([companyCurrency, ...CURRENCY_CODES]));
 
   const expenseAccounts = accounts.filter(a =>
-    ['Expense', 'CostOfGoodsSold', 'OtherExpense'].includes(a.type)
+    ['Expense', 'CostOfGoodsSold', 'OtherExpense'].includes((a as any).account_type || (a as any).type)
   );
 
   const [companyName, setCompanyName] = useState('');
@@ -118,7 +118,12 @@ export const NewVendorModal: React.FC = () => {
         bankBranch,
       });
 
-      triggerShortcutNotice(`Vendor ${created.companyName} saved to PostgreSQL`);
+      if ((created as any)?.approvalRequired) {
+        triggerShortcutNotice((created as any).message || 'Vendor requires approval before it is created.');
+        setIsNewVendorOpen(false);
+        return;
+      }
+      triggerShortcutNotice(`Vendor ${created?.companyName ?? ''} saved to PostgreSQL`);
       setIsNewVendorOpen(false);
       reset();
     } catch (err: any) {
@@ -139,25 +144,27 @@ export const NewVendorModal: React.FC = () => {
       className="!max-h-[min(73.6vh,568px)] !max-w-[728px]"
     >
       {/* Header */}
-      <div className="flex shrink-0 items-center gap-3 bg-gradient-to-r from-brand-800 via-brand-600 to-brand-500 px-5 py-3 text-white">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/15 text-lg ring-1 ring-inset ring-white/20">
-          <Building2 className="h-4 w-4" />
-        </span>
-        <div className="min-w-0">
-          <div id="new-vendor-title" className="text-[14.5px] font-semibold leading-tight">
-            Add New Vendor
-          </div>
-          <div className="text-[11.5px] text-white/80">
-            Create a vendor master record with remittance, tax, and opening balance details
+      <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
+            <Building2 className="h-5 w-5" strokeWidth={1.8} />
+          </span>
+          <div className="min-w-0">
+            <h2 id="new-vendor-title" className="text-[22px] leading-tight tracking-[0.2px]">
+              New Vendor
+            </h2>
+            <p className="mt-0.5 text-caption leading-relaxed opacity-80">
+              Create a supplier record with remittance, tax and opening balance details
+            </p>
           </div>
         </div>
         <button
           type="button"
           onClick={close}
-          className="ml-auto rounded-lg p-1.5 text-white/80 transition-colors hover:bg-white/15 hover:text-white"
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white transition-colors"
           aria-label="Close"
         >
-          <X className="h-4 w-4" />
+          <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
 
@@ -167,13 +174,13 @@ export const NewVendorModal: React.FC = () => {
         className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row"
       >
         {/* Sidebar */}
-        <aside className="w-full shrink-0 space-y-5 overflow-auto border-b border-slate-200 bg-slate-50/80 p-5 dark:border-white/[0.06] dark:bg-white/[0.02] md:w-[260px] md:border-b-0 md:border-r">
+        <aside className="modal-aside w-full shrink-0 space-y-5 overflow-auto border-b border-slate-200 bg-slate-50/80 p-5 dark:border-white/[0.06] dark:bg-white/[0.02] md:w-[260px] md:border-b-0 md:border-r">
           <div className="border-b border-slate-200 pb-4 dark:border-white/[0.06]">
-            <p className="mb-2 text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <p className="mb-2 text-2xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Supplier setup
             </p>
 
-            <label className="mb-1 block text-[12px] text-slate-500 dark:text-slate-400">
+            <label className="mb-1 block text-caption text-slate-500 dark:text-slate-400">
               Supplier category
             </label>
             <select
@@ -189,7 +196,7 @@ export const NewVendorModal: React.FC = () => {
               <option value="other">Other</option>
             </select>
 
-            <label className="mb-1 mt-2.5 block text-[12px] text-slate-500 dark:text-slate-400">
+            <label className="mb-1 mt-2.5 block text-caption text-slate-500 dark:text-slate-400">
               Currency
             </label>
             <select
@@ -211,14 +218,14 @@ export const NewVendorModal: React.FC = () => {
                 onChange={e => setIsPreferred(e.target.checked)}
                 className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
               />
-              <span className="text-[12px] leading-relaxed text-slate-600 dark:text-slate-300">
+              <span className="text-caption leading-relaxed text-slate-600 dark:text-slate-300">
                 Preferred supplier
               </span>
             </label>
           </div>
 
           <div className="border-b border-slate-200 pb-4 dark:border-white/[0.06]">
-            <p className="mb-2 flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <p className="mb-2 flex items-center gap-1.5 text-2xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               <AlertTriangle className="h-3 w-3" />
               Tax &amp; 1099
             </p>
@@ -230,9 +237,9 @@ export const NewVendorModal: React.FC = () => {
                 onChange={e => setIs1099Eligible(e.target.checked)}
                 className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
               />
-              <span className="text-[12px] leading-relaxed text-slate-600 dark:text-slate-300">
+              <span className="text-caption leading-relaxed text-slate-600 dark:text-slate-300">
                 Eligible for 1099 reporting
-                <span className="mt-0.5 block text-[11px] text-slate-400 dark:text-slate-500">
+                <span className="mt-0.5 block text-2xs text-slate-400 dark:text-slate-500">
                   Track this vendor for year-end 1099 tax forms.
                 </span>
               </span>
@@ -240,12 +247,12 @@ export const NewVendorModal: React.FC = () => {
           </div>
 
           <div>
-            <p className="mb-2 flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <p className="mb-2 flex items-center gap-1.5 text-2xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               <AlertTriangle className="h-3 w-3" />
               Opening balance &amp; AP
             </p>
 
-            <label className="mb-1 block text-[12px] text-slate-500 dark:text-slate-400">
+            <label className="mb-1 block text-caption text-slate-500 dark:text-slate-400">
               Opening balance
             </label>
             <input
@@ -260,7 +267,7 @@ export const NewVendorModal: React.FC = () => {
 
             {openingBalance > 0 && (
               <>
-                <label className="mb-1 mt-2.5 block text-[12px] text-slate-500 dark:text-slate-400">
+                <label className="mb-1 mt-2.5 block text-caption text-slate-500 dark:text-slate-400">
                   Opening balance date
                 </label>
                 <input
@@ -269,7 +276,7 @@ export const NewVendorModal: React.FC = () => {
                   onChange={e => setOpeningBalanceDate(e.target.value)}
                   className="app-input !py-2"
                 />
-                <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 text-[11px] leading-relaxed text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300">
+                <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 text-2xs leading-relaxed text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300">
                   Posts an opening bill and journal: Dr Opening Balance Equity 3900 / Cr AP 2000.
                 </div>
               </>
@@ -279,13 +286,13 @@ export const NewVendorModal: React.FC = () => {
 
         {/* Main details */}
         <section className="min-h-0 min-w-0 flex-1 overflow-auto p-5">
-          <p className="mb-2 text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <p className="mb-2 text-2xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Vendor details
           </p>
 
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-[12px] text-slate-500 dark:text-slate-400">
+              <label className="mb-1 block text-caption text-slate-500 dark:text-slate-400">
                 Vendor / company name <span className="text-rose-500">*</span>
               </label>
               <input
@@ -298,7 +305,7 @@ export const NewVendorModal: React.FC = () => {
               />
             </div>
             <div>
-              <label className="mb-1 block text-[12px] text-slate-500 dark:text-slate-400">
+              <label className="mb-1 block text-caption text-slate-500 dark:text-slate-400">
                 Primary contact
               </label>
               <input
@@ -313,7 +320,7 @@ export const NewVendorModal: React.FC = () => {
 
           <div className="mt-3.5 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-[12px] text-slate-500 dark:text-slate-400">
+              <label className="mb-1 block text-caption text-slate-500 dark:text-slate-400">
                 Email
               </label>
               <input
@@ -325,7 +332,7 @@ export const NewVendorModal: React.FC = () => {
               />
             </div>
             <div>
-              <label className="mb-1 block text-[12px] text-slate-500 dark:text-slate-400">
+              <label className="mb-1 block text-caption text-slate-500 dark:text-slate-400">
                 Phone
               </label>
               <input
@@ -340,7 +347,7 @@ export const NewVendorModal: React.FC = () => {
 
           <div className="mt-3.5 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-[12px] text-slate-500 dark:text-slate-400">
+              <label className="mb-1 block text-caption text-slate-500 dark:text-slate-400">
                 Tax ID / TPIN
               </label>
               <input
@@ -352,7 +359,7 @@ export const NewVendorModal: React.FC = () => {
               />
             </div>
             <div>
-              <label className="mb-1 block text-[12px] text-slate-500 dark:text-slate-400">
+              <label className="mb-1 block text-caption text-slate-500 dark:text-slate-400">
                 Payment terms
               </label>
               <select
@@ -370,7 +377,7 @@ export const NewVendorModal: React.FC = () => {
           </div>
 
           <div className="mt-3.5">
-            <label className="mb-1 block text-[12px] text-slate-500 dark:text-slate-400">
+            <label className="mb-1 block text-caption text-slate-500 dark:text-slate-400">
               Remittance address
             </label>
             <textarea
@@ -383,7 +390,7 @@ export const NewVendorModal: React.FC = () => {
           </div>
 
           <div className="mt-3.5">
-            <label className="mb-1 block text-[12px] text-slate-500 dark:text-slate-400">
+            <label className="mb-1 block text-caption text-slate-500 dark:text-slate-400">
               Default expense account
             </label>
             <select
@@ -400,7 +407,7 @@ export const NewVendorModal: React.FC = () => {
           </div>
 
           <div className="mt-3.5">
-            <label className="mb-1 block text-[12px] text-slate-500 dark:text-slate-400">
+            <label className="mb-1 block text-caption text-slate-500 dark:text-slate-400">
               Bank details
             </label>
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
@@ -436,7 +443,7 @@ export const NewVendorModal: React.FC = () => {
           </div>
 
           <div className="mt-3.5">
-            <label className="mb-1 block text-[12px] text-slate-500 dark:text-slate-400">
+            <label className="mb-1 block text-caption text-slate-500 dark:text-slate-400">
               Notes
             </label>
             <textarea
@@ -451,18 +458,18 @@ export const NewVendorModal: React.FC = () => {
           <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.03]">
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
-                <div className="truncate text-[13px] font-semibold text-slate-800 dark:text-slate-100">
+                <div className="truncate text-body font-semibold text-slate-800 dark:text-slate-100">
                   {companyName.trim() || name.trim() || 'New vendor'}
                 </div>
-                <div className="mt-0.5 truncate text-[12px] text-slate-500 dark:text-slate-400">
+                <div className="mt-0.5 truncate text-caption text-slate-500 dark:text-slate-400">
                   {name.trim() || 'No primary contact'} · {vendorCategory} · {terms}
                 </div>
               </div>
-              <span className="shrink-0 rounded-md bg-slate-200/70 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:bg-white/[0.08] dark:text-slate-300">
+              <span className="shrink-0 rounded-md bg-slate-200/70 px-2 py-0.5 font-mono text-2xs font-semibold uppercase tracking-wide text-slate-600 dark:bg-white/[0.08] dark:text-slate-300">
                 SUP-###### auto
               </span>
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-3 border-t border-slate-200 pt-3 text-[12px] dark:border-white/[0.06]">
+            <div className="mt-3 grid grid-cols-2 gap-3 border-t border-slate-200 pt-3 text-caption dark:border-white/[0.06]">
               <div className="flex items-center justify-between">
                 <span className="text-slate-500 dark:text-slate-400">Currency</span>
                 <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">
@@ -499,30 +506,32 @@ export const NewVendorModal: React.FC = () => {
       </form>
 
       {errorMsg && (
-        <div className="border-t border-rose-200 bg-rose-50 px-5 py-2 text-[12px] text-rose-700 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-300">
+        <div className="border-t border-rose-200 bg-rose-50 px-5 py-2 text-caption text-rose-700 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-300">
           {errorMsg}
         </div>
       )}
 
       {/* Footer */}
-      <footer className="flex shrink-0 items-center gap-2.5 border-t border-slate-200 bg-white px-5 py-3 dark:border-white/[0.06] dark:bg-slate-900">
-        <span className="mr-auto truncate text-[12px] text-slate-500 dark:text-slate-400">
+      <footer className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] px-[22px] py-3.5 dark:border-white/10">
+        <span className="modal-status">
           {canWriteVendors
             ? 'Vendor code is assigned automatically on save.'
             : 'Your role cannot create vendors (vendors:write).'}
         </span>
-        <button type="button" onClick={close} className="btn btn-secondary">
-          Cancel
-        </button>
-        <button
-          type="submit"
-          form="new-vendor-form"
-          disabled={!canSubmit || !canWriteVendors || submitting}
-          className="btn btn-primary !from-brand-600 !to-brand-700"
-        >
-          <Save className="h-3.5 w-3.5" />
-          {submitting ? 'Saving…' : 'Save Vendor'}
-        </button>
+        <div className="flex items-center gap-2.5">
+          <button type="button" onClick={close} className="btn btn-secondary modal-btn-secondary">
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="new-vendor-form"
+            disabled={!canSubmit || !canWriteVendors || submitting}
+            className="btn modal-btn-primary"
+          >
+            <Save className="h-3.5 w-3.5" />
+            {submitting ? 'Saving…' : 'Save Vendor'}
+          </button>
+        </div>
       </footer>
     </ModalShell>
   );

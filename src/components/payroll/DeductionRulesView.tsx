@@ -219,7 +219,7 @@ export const DeductionRulesView: React.FC = () => {
                         <StatusBadge tone="info">{r.deductionType}</StatusBadge>
                         <StatusBadge tone="neutral">{r.calculationMethod}</StatusBadge>
                       </div>
-                      <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                      <div className="mt-0.5 text-2xs text-slate-500 dark:text-slate-400">
                         Applies to {r.applicableTo}
                         {r.formula ? ` · ${r.formula}` : ''}
                       </div>

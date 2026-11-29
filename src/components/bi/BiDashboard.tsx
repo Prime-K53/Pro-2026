@@ -24,7 +24,7 @@ import {
 } from '../../services/v2Api';
 import { useAccounting } from '../../context/AccountingContext';
 import { formatCurrency } from '../../utils/currency';
-import { InlineAlert, Panel, StatCard, StatusBadge } from '../common/ui';
+import { InlineAlert, PageHeader, PageShell, Panel, StatCard, StatusBadge } from '../common/ui';
 
 type TrendPeriod = 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'yearly';
 type GroupBy = 'product' | 'category' | 'customer';
@@ -151,27 +151,18 @@ export const BiDashboard: React.FC = () => {
   );
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-6 p-5 sm:p-7">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-50 text-brand-600 ring-1 ring-brand-100 ring-inset dark:bg-brand-500/10 dark:text-brand-300 dark:ring-brand-500/20">
-              <TrendingUp className="h-5 w-5" />
-            </span>
-            <h1 className="text-[22px] font-bold leading-tight tracking-tight text-slate-900 dark:text-white">
-              Business Intelligence
-            </h1>
-          </div>
-          <p className="mt-1.5 max-w-3xl text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
-            Metrics sourced from the general ledger and subledgers, reconciled to the trial balance.
-            Click any KPI to drill down to the transactions behind it.
-          </p>
-        </div>
-        <button type="button" onClick={loadAll} disabled={loading} className="btn btn-secondary">
-          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
-        </button>
-      </div>
+    <PageShell>
+      <PageHeader
+        title="Business Intelligence"
+        subtitle="Metrics sourced from the general ledger and subledgers, reconciled to the trial balance. Click any KPI to drill down to the transactions behind it."
+        icon={<TrendingUp className="h-5 w-5" />}
+        actions={
+          <button type="button" onClick={loadAll} disabled={loading} className="btn btn-secondary">
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
+        }
+      />
 
       {error && (
         <InlineAlert tone="error" onDismiss={() => setError(null)}>
@@ -419,7 +410,7 @@ export const BiDashboard: React.FC = () => {
                 ['Net pay', payrollCost.totalNet],
               ].map(([label, value]) => (
                 <div key={label} className="rounded-lg bg-slate-50 p-2.5 dark:bg-white/[0.04]">
-                  <div className="text-[11px] uppercase text-slate-400">{label}</div>
+                  <div className="text-2xs uppercase text-slate-400">{label}</div>
                   <div className="font-mono font-semibold tabular-nums">
                     {formatCurrency(Number(value), currency)}
                   </div>
@@ -579,6 +570,6 @@ export const BiDashboard: React.FC = () => {
           </table>
         </div>
       </Panel>
-    </div>
+    </PageShell>
   );
 };

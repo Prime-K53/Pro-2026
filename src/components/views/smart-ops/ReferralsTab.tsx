@@ -212,6 +212,7 @@ export const ReferralsTab: React.FC<ReferralsTabProps> = ({ onDataChanged }) => 
         channel: campChannel,
         targetReferrals: Number(campTarget) || 25,
         budgetAmount: Number(campBudget) || 0,
+        trackingCode: campName.trim().replace(/\s+/g, '-').toUpperCase() || `REF-${Date.now()}`,
       });
       setCampName('');
       setShowCampForm(false);
@@ -350,7 +351,7 @@ export const ReferralsTab: React.FC<ReferralsTabProps> = ({ onDataChanged }) => 
     try {
       await smartOpsApi.payoutReferral(eventId, {
         settlementType: payoutMethod,
-        paymentAccountId: payoutMethod === 'bank_payout' && payoutAccountId ? Number(payoutAccountId) : undefined,
+        payoutAccountId: payoutMethod === 'bank_payout' && payoutAccountId ? Number(payoutAccountId) : undefined,
       });
       setPayoutTargetId(null);
       triggerShortcutNotice('Legacy reward settled', 'success');
@@ -584,9 +585,10 @@ export const ReferralsTab: React.FC<ReferralsTabProps> = ({ onDataChanged }) => 
     }
   };
 
-  const copyShareMessage = (code: string, referrerName: string) => {
+  const copyShareMessage = (code: string, referrerName: string, codeId?: number) => {
     const text = `Hi! ${referrerName} invited you to print & shop at ${companyProfile.name}. Mention referral code ${code} at our POS counter to unlock your welcome discount!`;
     navigator.clipboard?.writeText(text);
+    if (codeId) smartOpsApi.trackReferralClick(codeId, 'whatsapp').catch(() => {});
     triggerShortcutNotice(`Share text for code ${code} copied`, 'info');
   };
 
@@ -765,11 +767,11 @@ export const ReferralsTab: React.FC<ReferralsTabProps> = ({ onDataChanged }) => 
                       <tr key={ev.id}>
                         <td>
                           <div className="font-mono text-xs font-semibold">{ev.receiptNumber || `CONV-${ev.id}`}</div>
-                          <div className="text-[11px] text-slate-500">{new Date(ev.createdAt).toLocaleDateString()}</div>
+                          <div className="text-2xs text-slate-500">{new Date(ev.createdAt).toLocaleDateString()}</div>
                         </td>
                         <td>
                           <div className="font-semibold text-slate-900 dark:text-white">{ev.referrerName}</div>
-                          <div className="font-mono text-[11px] text-brand-600 dark:text-brand-400">
+                          <div className="font-mono text-2xs text-brand-600 dark:text-brand-400">
                             {ev.referralCode} · {ev.programName}
                           </div>
                         </td>
@@ -785,7 +787,7 @@ export const ReferralsTab: React.FC<ReferralsTabProps> = ({ onDataChanged }) => 
                             {ev.status}
                             {ev.fraudHold && <span className="ml-1 text-rose-500">· hold</span>}
                           </div>
-                          <div className="font-mono text-[10px] text-slate-400">
+                          <div className="font-mono text-2xs text-slate-400">
                             {ev.walletTxnId ? `Wallet Tx #${ev.walletTxnId}` : ev.payoutJournalTxnId ? `Payout JE #${ev.payoutJournalTxnId}` : ''}
                           </div>
                         </td>
@@ -963,7 +965,7 @@ export const ReferralsTab: React.FC<ReferralsTabProps> = ({ onDataChanged }) => 
                           <td className="font-mono font-bold text-brand-600 dark:text-brand-400">{c.code}</td>
                           <td>
                             <div className="font-semibold text-slate-900 dark:text-white">{c.referrerName}</div>
-                            <div className="font-mono text-[11px] text-slate-500">{c.referrerPhone || 'No phone'}</div>
+                            <div className="font-mono text-2xs text-slate-500">{c.referrerPhone || 'No phone'}</div>
                           </td>
                           <td className="text-xs text-slate-600 dark:text-slate-300">
                             {c.programName}
@@ -980,7 +982,7 @@ export const ReferralsTab: React.FC<ReferralsTabProps> = ({ onDataChanged }) => 
                             <div className="inline-flex items-center gap-1.5">
                               <button
                                 type="button"
-                                onClick={() => copyShareMessage(c.code, c.referrerName)}
+                                onClick={() => copyShareMessage(c.code, c.referrerName, c.id)}
                                 className="btn btn-secondary py-1 text-xs"
                               >
                                 <Copy className="h-3 w-3" />
@@ -1081,7 +1083,7 @@ export const ReferralsTab: React.FC<ReferralsTabProps> = ({ onDataChanged }) => 
                         <div className="flex items-center gap-2">
                           <span className="truncate font-semibold text-slate-900 dark:text-white">{c.name}</span>
                           <span
-                            className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                            className={`shrink-0 rounded-md px-1.5 py-0.5 text-2xs font-bold uppercase ${
                               c.lifecycleStatus === 'active'
                                 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
                                 : c.lifecycleStatus === 'exhausted'
@@ -1092,7 +1094,7 @@ export const ReferralsTab: React.FC<ReferralsTabProps> = ({ onDataChanged }) => 
                             {c.lifecycleStatus}
                           </span>
                         </div>
-                        <div className="mt-0.5 text-[11px] text-slate-500">
+                        <div className="mt-0.5 text-2xs text-slate-500">
                           {c.programName} · {c.channel.replace('_', ' ')} ·{' '}
                           <span className="font-mono font-bold">{c.trackingCode}</span>
                         </div>
@@ -1101,12 +1103,12 @@ export const ReferralsTab: React.FC<ReferralsTabProps> = ({ onDataChanged }) => 
                         <div className="font-mono text-xs font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
                           {formatCurrency(c.generatedRevenue, currency)}
                         </div>
-                        <div className="text-[10px] text-slate-400">generated</div>
+                        <div className="text-2xs text-slate-400">generated</div>
                       </div>
                     </div>
 
                     {/* Rates summary */}
-                    <div className="mt-2 flex flex-wrap gap-1.5 text-[10px]">
+                    <div className="mt-2 flex flex-wrap gap-1.5 text-2xs">
                       <span className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-white/[0.06]">
                         Referrer {c.referrerRewardType === 'percent_commission' ? `${c.referrerRewardValue ?? '—'}%` : c.referrerRewardValue != null ? formatCurrency(c.referrerRewardValue, currency) : 'unconfigured'}
                       </span>
@@ -1123,7 +1125,7 @@ export const ReferralsTab: React.FC<ReferralsTabProps> = ({ onDataChanged }) => 
 
                     {/* Budget bar */}
                     <div className="mt-3">
-                      <div className="mb-1 flex justify-between text-[11px] text-slate-500">
+                      <div className="mb-1 flex justify-between text-2xs text-slate-500">
                         <span>
                           Budget {formatCurrency(c.budgetAmount, currency)} · reserved {formatCurrency(c.budgetReserved, currency)} · qualified {formatCurrency(c.budgetQualified, currency)}
                         </span>
@@ -1135,7 +1137,7 @@ export const ReferralsTab: React.FC<ReferralsTabProps> = ({ onDataChanged }) => 
                     </div>
 
                     {/* Approval status */}
-                    <div className="mt-2 flex flex-wrap gap-2 text-[10px]">
+                    <div className="mt-2 flex flex-wrap gap-2 text-2xs">
                       <span className={c.financeApprovedAt ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}>
                         Finance {c.financeApprovedAt ? '✓' : 'pending'}
                       </span>
@@ -1309,7 +1311,7 @@ export const ReferralsTab: React.FC<ReferralsTabProps> = ({ onDataChanged }) => 
                     <tr key={p.id}>
                       <td>
                         <div className="font-semibold text-slate-900 dark:text-white">{p.name}</div>
-                        <div className="text-[11px] text-slate-500">Min spend: {formatCurrency(p.minQualifyingSpend, currency)}</div>
+                        <div className="text-2xs text-slate-500">Min spend: {formatCurrency(p.minQualifyingSpend, currency)}</div>
                       </td>
                       <td className="font-mono text-xs font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
                         {p.referrerRewardType === 'percent_commission' ? `${p.referrerRewardValue}% commission` : formatCurrency(p.referrerRewardValue, currency)}
@@ -1370,12 +1372,12 @@ export const ReferralsTab: React.FC<ReferralsTabProps> = ({ onDataChanged }) => 
                       <td className="font-semibold text-slate-900 dark:text-white">{a.customer_name || `#${a.customer_id}`}</td>
                       <td className="text-xs text-slate-600 dark:text-slate-300">{a.referrer_name || `#${a.referrer_customer_id}`}</td>
                       <td>
-                        <span className="rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-bold uppercase text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
+                        <span className="rounded bg-brand-50 px-1.5 py-0.5 text-2xs font-bold uppercase text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
                           {a.method}
                         </span>
                       </td>
-                      <td className="text-[11px] text-slate-500">{a.source_context || '—'}</td>
-                      <td className="font-mono text-[11px] text-slate-500">
+                      <td className="text-2xs text-slate-500">{a.source_context || '—'}</td>
+                      <td className="font-mono text-2xs text-slate-500">
                         {a.valid_until ? new Date(a.valid_until).toLocaleDateString() : '—'}
                       </td>
                       <td className="text-xs capitalize text-slate-600 dark:text-slate-300">{a.status}</td>
@@ -1462,7 +1464,7 @@ export const ReferralsTab: React.FC<ReferralsTabProps> = ({ onDataChanged }) => 
                         <td className="text-xs capitalize text-slate-600 dark:text-slate-300">{c.case_type.replace('_', ' ')}</td>
                         <td>
                           <span
-                            className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                            className={`rounded px-1.5 py-0.5 text-2xs font-bold uppercase ${
                               c.status === 'confirmed'
                                 ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
                                 : c.status === 'dismissed' || c.status === 'resolved'
@@ -1473,8 +1475,8 @@ export const ReferralsTab: React.FC<ReferralsTabProps> = ({ onDataChanged }) => 
                             {c.status}
                           </span>
                         </td>
-                        <td className="font-mono text-[11px] text-slate-500">{c.referral_event_id ? `#${c.referral_event_id}` : '—'}</td>
-                        <td className="max-w-[220px] truncate text-[11px] text-slate-500" title={c.decision_reason || ''}>
+                        <td className="font-mono text-2xs text-slate-500">{c.referral_event_id ? `#${c.referral_event_id}` : '—'}</td>
+                        <td className="max-w-[220px] truncate text-2xs text-slate-500" title={c.decision_reason || ''}>
                           {c.decision_reason || '—'}
                         </td>
                         <td className="text-right">

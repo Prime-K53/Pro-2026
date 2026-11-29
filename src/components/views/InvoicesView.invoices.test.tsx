@@ -14,7 +14,7 @@ const inv = (over: Partial<ApiInvoice> = {}): ApiInvoice => ({
   terms: 'Net 30',
   status: 'open',
   isSalesReceipt: false,
-  currencyCode: 'ZMW',
+  currencyCode: 'MWK',
   exchangeRate: 1,
   subtotal: 1000,
   taxRate: 0,

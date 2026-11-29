@@ -55,7 +55,11 @@ export const quoteApi = {
     taxRate?: number | null;
     lines: Array<{ description: string; quantity: string | number; rate: string | number }>;
   }): Promise<ApiQuoteDetail> {
-    return requestJson<ApiQuoteDetail>('/api/quotes', { method: 'POST', body: JSON.stringify(payload) });
+    return requestJson<ApiQuoteDetail>('/api/quotes', {
+      method: 'POST',
+      headers: { 'Idempotency-Key': `quote-create-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` },
+      body: JSON.stringify(payload),
+    });
   },
   async addVersion(
     id: number,
@@ -71,6 +75,9 @@ export const quoteApi = {
     return requestJson<ApiQuoteDetail>(`/api/quotes/${id}/status`, { method: 'POST', body: JSON.stringify({ status }) });
   },
   async convert(id: number): Promise<{ quote: ApiQuote; invoice: any }> {
-    return requestJson<{ quote: ApiQuote; invoice: any }>(`/api/quotes/${id}/convert`, { method: 'POST' });
+    return requestJson<{ quote: ApiQuote; invoice: any }>(`/api/quotes/${id}/convert`, {
+      method: 'POST',
+      headers: { 'Idempotency-Key': `quote-convert-${id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` },
+    });
   },
 };

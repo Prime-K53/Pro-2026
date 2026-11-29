@@ -417,23 +417,25 @@ export async function markChecksPrinted(
   if (!Array.isArray(bankTxnIds) || bankTxnIds.length === 0) {
     throw new AccountingError(400, 'At least one check transaction id is required');
   }
-  await tx.query(
+  const upd = await tx.query<{ bank_txn_id: number }>(
     `UPDATE bank_check_details
         SET print_later = FALSE,
             printed_at = NOW()
-      WHERE company_id = $1 AND bank_txn_id = ANY($2::BIGINT[])`,
+      WHERE company_id = $1 AND bank_txn_id = ANY($2::BIGINT[])
+      RETURNING bank_txn_id`,
     [companyId, bankTxnIds.map(Number)]
   );
+  const printedIds = upd.rows.map(r => Number(r.bank_txn_id));
   await writeAuditLog(tx, {
     companyId,
     actorUserId: actor.userId,
     actorUsername: actor.username,
     action: 'CHECKS_PRINTED',
     tableName: 'bank_check_details',
-    recordId: Number(bankTxnIds[0]),
-    newValues: { printedIds: bankTxnIds },
+    recordId: printedIds[0] ?? Number(bankTxnIds[0]),
+    newValues: { printedIds },
   });
-  return { printedCount: bankTxnIds.length };
+  return { printedCount: printedIds.length };
 }
 
 // ============================================================================
@@ -1623,8 +1625,9 @@ export async function completeReconciliation(
       `SELECT id, amount::text, journal_txn_id, reconciliation_id
          FROM bank_transactions
         WHERE company_id = $1 AND account_id = $2 AND status = 'posted' AND id = ANY($3::BIGINT[])
+          AND txn_date <= $4::DATE
         FOR UPDATE`,
-      [companyId, accountId, selectedIds]
+      [companyId, accountId, selectedIds, stmtDate]
     );
     if (selRes.rows.length !== selectedIds.length) {
       throw new AccountingError(400, 'One or more selected bank transactions could not be found in this account');
@@ -1732,6 +1735,18 @@ export async function reverseReconciliation(
   if (recRes.rows.length === 0) throw new AccountingError(404, 'Reconciliation not found');
   const rec = recRes.rows[0];
   if (rec.status === 'reversed') throw new AccountingError(409, 'Reconciliation is already reversed');
+
+  // Only the latest completed reconciliation for the account may be reversed.
+  const newer = await tx.query<{ id: number }>(
+    `SELECT id FROM reconciliations
+      WHERE company_id = $1 AND account_id = $2 AND status = 'completed'
+        AND statement_date > (SELECT statement_date FROM reconciliations WHERE company_id = $1 AND id = $3)
+      LIMIT 1`,
+    [companyId, Number(rec.account_id), reconciliationId]
+  );
+  if (newer.rows.length > 0) {
+    throw new AccountingError(409, 'A newer completed reconciliation exists; reverse that one first');
+  }
 
   const txns = await tx.query<{ id: number; journal_txn_id: number | null }>(
     `SELECT id, journal_txn_id FROM bank_transactions WHERE company_id = $1 AND reconciliation_id = $2 FOR UPDATE`,

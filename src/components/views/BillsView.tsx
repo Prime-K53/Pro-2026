@@ -136,7 +136,7 @@ function BillsTableInner<TRow extends { id: number }>({
           <button
             type="button"
             onClick={exportSelected}
-            className="inline-flex items-center gap-1 rounded-md border border-slate-300 dark:border-slate-700 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="inline-flex items-center gap-1 rounded-md border border-slate-300 dark:border-slate-700 px-2.5 py-1 text-2xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <Download className="w-3.5 h-3.5" /> Export selected ({selectedRows.length})
           </button>
@@ -145,7 +145,7 @@ function BillsTableInner<TRow extends { id: number }>({
       <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase font-bold text-[10px] border-b border-slate-200 dark:border-slate-800">
+            <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase font-bold text-2xs border-b border-slate-200 dark:border-slate-800">
               <tr>
                 <th className="px-3 py-3 w-8">
                   <input
@@ -296,7 +296,7 @@ export const BillsView: React.FC = () => {
   const [billVendorId, setBillVendorId] = useState<number>(0);
   const [billNumberInput, setBillNumberInput] = useState('');
   const [billDate, setBillDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [billCurrency, setBillCurrency] = useState('ZMW');
+  const [billCurrency, setBillCurrency] = useState('MWK');
   const [billFxRate, setBillFxRate] = useState('1');
   const [billMemo, setBillMemo] = useState('');
   const [billLines, setBillLines] = useState<
@@ -318,7 +318,7 @@ export const BillsView: React.FC = () => {
   const [payBankAcctId, setPayBankAcctId] = useState<number>(0);
   const [payDate, setPayDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [payCheckNum, setPayCheckNum] = useState('');
-  const [payCurrency, setPayCurrency] = useState('ZMW');
+  const [payCurrency, setPayCurrency] = useState('MWK');
   const [payFxRate, setPayFxRate] = useState('1');
   const [payAllocs, setPayAllocs] = useState<Record<number, string>>({});
 
@@ -752,6 +752,12 @@ export const BillsView: React.FC = () => {
           useTaxRate: l.useTaxRate || '0',
         })),
       });
+      if ((res as any).approvalRequired) {
+        triggerShortcutNotice((res as any).message || 'Bill requires approval before posting.');
+        setIsBillModalOpen(false);
+        await loadData();
+        return;
+      }
       triggerShortcutNotice(`Posted Bill ${res.billNumber} to Accounts Payable & GL`);
       setIsBillModalOpen(false);
       setBillNumberInput('');
@@ -795,7 +801,7 @@ export const BillsView: React.FC = () => {
   const openPayModalForBill = (bill?: ApiBill) => {
     const vid = bill ? bill.vendorId : vendors[0]?.id || 0;
     setPayVendorId(vid);
-    setPayCurrency(bill?.currencyCode || 'ZMW');
+    setPayCurrency(bill?.currencyCode || 'MWK');
     setPayFxRate(String(bill?.exchangeRate || 1));
     setPayAllocs(bill ? { [bill.id]: String(bill.balanceDue) } : {});
     setIsPayModalOpen(true);
@@ -824,6 +830,12 @@ export const BillsView: React.FC = () => {
         exchangeRate: payCurrency === baseCurrency ? 1 : Number(payFxRate || 1),
         allocations: allocs,
       });
+      if ((bp as any).approvalRequired) {
+        triggerShortcutNotice((bp as any).message || 'Bill payment requires approval before posting.');
+        setIsPayModalOpen(false);
+        await loadData();
+        return;
+      }
       triggerShortcutNotice(`Disbursed Bill Payment ${bp.paymentNumber} (${bp.checkNumber || 'EFT'})`);
       setIsPayModalOpen(false);
       await loadData();
@@ -968,7 +980,7 @@ export const BillsView: React.FC = () => {
       <PageHeader
         title="Purchasing, Bills & Accounts Payable (A/P)"
         subtitle="Purchase Orders, Inventory Receipts (with Raw Material unit conversion), Vendor Bills, Check Runs & Credits."
-        icon={<Receipt className="h-4.5 w-4.5" />}
+        icon={<Receipt className="h-4 w-4" />}
         actions={
           canWrite ? (
             <>
@@ -993,7 +1005,7 @@ export const BillsView: React.FC = () => {
       />
 
       {errorMsg && (
-        <InlineAlert tone="rose" onDismiss={() => setErrorMsg(null)}>
+        <InlineAlert tone="error" onDismiss={() => setErrorMsg(null)}>
           {errorMsg}
         </InlineAlert>
       )}
@@ -1030,15 +1042,15 @@ export const BillsView: React.FC = () => {
       {/* Tabs + Search */}
       <div className="surface p-2 flex flex-wrap items-center justify-between gap-3">
         <Tabs
-          items={[
-            { id: 'bills', label: 'Bills', count: bills.length },
-            { id: 'purchaseOrders', label: 'Purchase Orders', count: purchaseOrders.length },
-            { id: 'requisitions', label: 'Requisitions', count: requisitions.length },
-            { id: 'goodsReceipts', label: 'Goods Receipts', count: goodsReceipts.length },
-            { id: 'payments', label: 'Bill Payments', count: billPayments.length },
-            { id: 'vendorCredits', label: 'Vendor Credits', count: vendorCredits.length },
+          tabs={[
+            { id: 'bills', label: 'Bills', badge: bills.length },
+            { id: 'purchaseOrders', label: 'Purchase Orders', badge: purchaseOrders.length },
+            { id: 'requisitions', label: 'Requisitions', badge: requisitions.length },
+            { id: 'goodsReceipts', label: 'Goods Receipts', badge: goodsReceipts.length },
+            { id: 'payments', label: 'Bill Payments', badge: billPayments.length },
+            { id: 'vendorCredits', label: 'Vendor Credits', badge: vendorCredits.length },
           ]}
-          activeId={activeTab}
+          value={activeTab}
           onChange={id => setActiveTab(id as PurchasingTab)}
           ariaLabel="Purchasing sections"
         />
@@ -1069,7 +1081,7 @@ export const BillsView: React.FC = () => {
                     key={f}
                     type="button"
                     onClick={() => setBillFilter(f)}
-                    className={`px-3 py-1 rounded-md border text-[11px] font-semibold capitalize transition-colors ${
+                    className={`px-3 py-1 rounded-md border text-2xs font-semibold capitalize transition-colors ${
                       billFilter === f
                         ? 'bg-brand-600 text-white border-brand-600'
                         : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-white/[0.08] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/[0.04]'
@@ -1118,7 +1130,7 @@ export const BillsView: React.FC = () => {
                     <td className="px-4 py-3 font-bold text-slate-900 dark:text-white">
                       {bill.billNumber}
                       {bill.currencyCode !== baseCurrency && (
-                        <span className="ml-1.5 text-[10px] px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800">{bill.currencyCode}</span>
+                        <span className="ml-1.5 text-2xs px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800">{bill.currencyCode}</span>
                       )}
                     </td>
                     <td className="px-4 py-3 font-sans font-semibold">{bill.vendorName}</td>
@@ -1127,7 +1139,7 @@ export const BillsView: React.FC = () => {
                     <td className="px-4 py-3 text-right font-bold tabular-nums">{formatCurrency(bill.total, currency)}</td>
                     <td className="px-4 py-3 text-right text-emerald-600 tabular-nums">{formatCurrency(bill.amountPaid, currency)}</td>
                     <td className="px-4 py-3 text-right font-bold text-rose-600 tabular-nums">{formatCurrency(bill.balanceDue, currency)}</td>
-                    <td className="px-4 py-3 text-center font-sans uppercase text-[10px] font-bold">{bill.status}</td>
+                    <td className="px-4 py-3 text-center font-sans uppercase text-2xs font-bold">{bill.status}</td>
                     <td className="px-4 py-3 text-right font-sans">{renderBillActions(bill)}</td>
                   </>
                 )}
@@ -1153,7 +1165,7 @@ export const BillsView: React.FC = () => {
             <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200 dark:border-slate-800">
+                  <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-2xs font-bold border-b border-slate-200 dark:border-slate-800">
                     <tr>
                       <th className="px-4 py-3">PO #</th>
                       <th className="px-4 py-3">VENDOR</th>
@@ -1175,7 +1187,7 @@ export const BillsView: React.FC = () => {
                           <td className="px-4 py-3 text-slate-500">{po.poDate}</td>
                           <td className="px-4 py-3 text-slate-500">{po.expectedDate || '—'}</td>
                           <td className="px-4 py-3 text-right font-bold tabular-nums">{formatCurrency(po.total, currency)}</td>
-                          <td className="px-4 py-3 text-center font-sans uppercase text-[10px] font-bold">{po.status}</td>
+                          <td className="px-4 py-3 text-center font-sans uppercase text-2xs font-bold">{po.status}</td>
                           <td className="px-4 py-3 text-right font-sans">
                             {canWrite && po.status !== 'closed' && po.status !== 'cancelled' && (
                               <div className="inline-flex items-center gap-1.5">
@@ -1194,7 +1206,7 @@ export const BillsView: React.FC = () => {
                                       setBusy(false);
                                     }
                                   }}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-2xs font-bold"
                                 >
                                   <PackageCheck className="w-3.5 h-3.5" /> Receive to Bill
                                 </button>
@@ -1215,7 +1227,7 @@ export const BillsView: React.FC = () => {
                                       setBusy(false);
                                     }
                                   }}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-500 text-white text-2xs font-bold"
                                   title="Create the supplier bill from received quantities (3-way match against goods receipts)"
                                 >
                                   <FileText className="w-3.5 h-3.5" /> Bill from PO
@@ -1240,7 +1252,7 @@ export const BillsView: React.FC = () => {
                   <h2 className="section-title flex items-center gap-2">
                     <ClipboardList className="w-4 h-4 text-blue-600" /> Purchase Requisitions
                   </h2>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
+                  <p className="text-2xs text-slate-500 mt-0.5">
                     Approval-gated demand requests that convert into purchase orders.
                   </p>
                 </div>
@@ -1356,7 +1368,7 @@ export const BillsView: React.FC = () => {
                             <td className="font-sans text-slate-600 dark:text-slate-300">
                               {(req.lines || []).length} line(s)
                               {(req.lines || [])[0] && (
-                                <span className="block text-[10px] text-slate-400 truncate max-w-[220px]">
+                                <span className="block text-2xs text-slate-400 truncate max-w-[220px]">
                                   {(req.lines || [])[0].description}
                                 </span>
                               )}
@@ -1380,7 +1392,7 @@ export const BillsView: React.FC = () => {
                                   <button
                                     onClick={() => handleApproveRequisition(req)}
                                     disabled={busy}
-                                    className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-emerald-500 disabled:opacity-50"
+                                    className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2 py-1 text-2xs font-bold text-white hover:bg-emerald-500 disabled:opacity-50"
                                   >
                                     <CheckCircle2 className="w-3 h-3" /> Approve
                                   </button>
@@ -1396,7 +1408,7 @@ export const BillsView: React.FC = () => {
                                       setConvertTarget(req);
                                     }}
                                     disabled={busy}
-                                    className="inline-flex items-center gap-1 rounded bg-blue-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-blue-500 disabled:opacity-50"
+                                    className="inline-flex items-center gap-1 rounded bg-blue-600 px-2 py-1 text-2xs font-bold text-white hover:bg-blue-500 disabled:opacity-50"
                                   >
                                     <ArrowRight className="w-3 h-3" /> Convert to PO
                                   </button>
@@ -1421,7 +1433,7 @@ export const BillsView: React.FC = () => {
                   <h2 className="section-title flex items-center gap-2">
                     <Package className="w-4 h-4 text-emerald-600" /> Goods Receipts
                   </h2>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
+                  <p className="text-2xs text-slate-500 mt-0.5">
                     Physical receipts recorded against open purchase orders; receiving stock does not post a supplier bill.
                   </p>
                 </div>
@@ -1466,7 +1478,7 @@ export const BillsView: React.FC = () => {
                           <td className="font-sans text-slate-600 dark:text-slate-300">
                             {(gr.lines || []).length} line(s)
                             {(gr.lines || [])[0] && (
-                              <span className="block text-[10px] text-slate-400 truncate max-w-[240px]">
+                              <span className="block text-2xs text-slate-400 truncate max-w-[240px]">
                                 {(gr.lines || [])[0].description} · {Number((gr.lines || [])[0].quantityReceived || 0)}
                               </span>
                             )}
@@ -1528,7 +1540,7 @@ export const BillsView: React.FC = () => {
                   <td className="px-4 py-3">{bp.checkNumber || 'EFT'}</td>
                   <td className="px-4 py-3 font-sans">{bp.bankAccountName}</td>
                   <td className="px-4 py-3 text-right font-bold tabular-nums">{formatCurrency(bp.amount, currency)}</td>
-                  <td className="px-4 py-3 text-center font-sans text-[10px] font-bold uppercase">{bp.isVoided ? 'Voided' : 'Posted'}</td>
+                  <td className="px-4 py-3 text-center font-sans text-2xs font-bold uppercase">{bp.isVoided ? 'Voided' : 'Posted'}</td>
                   <td className="px-4 py-3 text-right font-sans">{renderBillPaymentActions(bp)}</td>
                 </>
               )}
@@ -1548,7 +1560,7 @@ export const BillsView: React.FC = () => {
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200 dark:border-slate-800">
+                  <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-2xs font-bold border-b border-slate-200 dark:border-slate-800">
                     <tr>
                       <th className="px-4 py-3">CREDIT #</th>
                       <th className="px-4 py-3">VENDOR</th>
@@ -1567,7 +1579,7 @@ export const BillsView: React.FC = () => {
                         <td className="px-4 py-3 text-slate-500">{vc.creditDate}</td>
                         <td className="px-4 py-3 text-right font-bold tabular-nums">{formatCurrency(vc.total, currency)}</td>
                         <td className="px-4 py-3 text-right font-bold text-emerald-600 tabular-nums">{formatCurrency(vc.remainingCredit, currency)}</td>
-                        <td className="px-4 py-3 text-center font-sans text-[10px] font-bold uppercase">{vc.status}</td>
+                        <td className="px-4 py-3 text-center font-sans text-2xs font-bold uppercase">{vc.status}</td>
                         <td className="px-4 py-3 text-right font-sans">
                           {canWrite && vc.status === 'open' && vc.remainingCredit > 0 && (
                             <button
@@ -1577,7 +1589,7 @@ export const BillsView: React.FC = () => {
                                 setApplyVcBillId(openB[0]?.id || 0);
                                 setApplyVcAmt(String(Math.min(vc.remainingCredit, openB[0]?.balanceDue || vc.remainingCredit)));
                               }}
-                              className="px-2.5 py-1 rounded bg-blue-600 text-white text-[11px] font-bold"
+                              className="px-2.5 py-1 rounded bg-blue-600 text-white text-2xs font-bold"
                             >
                               Apply to Bill
                             </button>
@@ -1598,7 +1610,7 @@ export const BillsView: React.FC = () => {
         <ModalHeader
           title="Enter Supplier Bill"
           subtitle="Posts to Accounts Payable & Inventory / General Ledger"
-          icon={<Receipt className="h-4.5 w-4.5" />}
+          icon={<Receipt className="h-4 w-4" />}
           onClose={() => setIsBillModalOpen(false)}
         />
         <form onSubmit={handleBillSubmit} className="flex min-h-0 flex-1 flex-col">
@@ -1728,7 +1740,7 @@ export const BillsView: React.FC = () => {
       <ModalShell open={isPoModalOpen} onClose={() => setIsPoModalOpen(false)} size="3xl">
         <ModalHeader
           title="Create Purchase Order"
-          icon={<FilePlus className="h-4.5 w-4.5" />}
+          icon={<FilePlus className="h-4 w-4" />}
           onClose={() => setIsPoModalOpen(false)}
         />
         <form onSubmit={handlePoSubmit} className="flex min-h-0 flex-1 flex-col">
@@ -1771,7 +1783,7 @@ export const BillsView: React.FC = () => {
                   <tbody>
                     {poLines.map((l, idx) => (
                       <tr key={idx} className="align-top">
-                        <td className="text-center font-mono text-[11px] text-slate-400">{idx + 1}</td>
+                        <td className="text-center font-mono text-2xs text-slate-400">{idx + 1}</td>
                         <td>
                           <select
                             value={l.itemId}
@@ -1793,7 +1805,7 @@ export const BillsView: React.FC = () => {
                             value={l.description}
                             onChange={e => setPoLines(prev => prev.map((row, i) => (i === idx ? { ...row, description: e.target.value } : row)))}
                             placeholder="Line description"
-                            className="mt-1 w-full bg-transparent border-0 border-b border-transparent px-1 py-1 text-[11px] text-slate-600 dark:text-slate-300 outline-none focus:border-brand-500"
+                            className="mt-1 w-full bg-transparent border-0 border-b border-transparent px-1 py-1 text-2xs text-slate-600 dark:text-slate-300 outline-none focus:border-brand-500"
                             required
                           />
                         </td>
@@ -1822,7 +1834,7 @@ export const BillsView: React.FC = () => {
                 <Button variant="ghost" size="sm" onClick={() => setPoLines(prev => [...prev, { itemId: '', description: '', quantity: '1', rate: '0' }])}>
                   <Plus className="h-3.5 w-3.5" /> Add Line
                 </Button>
-                <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                <div className="text-2xs font-mono text-slate-500 dark:text-slate-400">
                   Total: <span className="font-bold text-slate-900 dark:text-white">{formatCurrency(poLines.reduce((sum, l) => sum + (Number(l.quantity) || 0) * (Number(l.rate) || 0), 0), currency)}</span>
                 </div>
               </div>
@@ -1843,7 +1855,7 @@ export const BillsView: React.FC = () => {
       <ModalShell open={isPayModalOpen} onClose={() => setIsPayModalOpen(false)} size="2xl">
         <ModalHeader
           title="Pay Supplier Bills"
-          icon={<DollarSign className="h-4.5 w-4.5" />}
+          icon={<DollarSign className="h-4 w-4" />}
           tone="emerald"
           onClose={() => setIsPayModalOpen(false)}
         />
@@ -1894,7 +1906,7 @@ export const BillsView: React.FC = () => {
             </div>
 
             <div className="surface overflow-hidden">
-              <div className="surface-header text-[11px] font-bold uppercase tracking-wider text-slate-500">Open Bills for Vendor</div>
+              <div className="surface-header text-2xs font-bold uppercase tracking-wider text-slate-500">Open Bills for Vendor</div>
               <div className="divide-y divide-slate-200/80 dark:divide-white/[0.06] max-h-48 overflow-y-auto">
                 {openBillsForPayVendor.length === 0 ? (
                   <div className="p-4 text-center text-xs text-slate-400">No open bills for selected vendor.</div>
@@ -1903,7 +1915,7 @@ export const BillsView: React.FC = () => {
                     <div key={b.id} className="p-2.5 flex items-center justify-between">
                       <div>
                         <div className="font-mono text-xs font-bold text-slate-900 dark:text-white">{b.billNumber}</div>
-                        <div className="text-[11px] text-slate-500">Due {b.dueDate} · Balance: {formatCurrency(b.balanceDue, currency)}</div>
+                        <div className="text-2xs text-slate-500">Due {b.dueDate} · Balance: {formatCurrency(b.balanceDue, currency)}</div>
                       </div>
                       <input
                         type="number"
@@ -1936,7 +1948,7 @@ export const BillsView: React.FC = () => {
       <ModalShell open={isVcModalOpen} onClose={() => setIsVcModalOpen(false)} size="md">
         <ModalHeader
           title="Record Vendor Credit"
-          icon={<Receipt className="h-4.5 w-4.5" />}
+          icon={<Receipt className="h-4 w-4" />}
           onClose={() => setIsVcModalOpen(false)}
         />
         <form onSubmit={handleCreateVc} className="flex min-h-0 flex-1 flex-col">
@@ -1967,7 +1979,7 @@ export const BillsView: React.FC = () => {
       <ModalShell open={Boolean(applyVcTarget)} onClose={() => setApplyVcTarget(null)} size="md">
         <ModalHeader
           title={`Apply ${applyVcTarget?.creditNumber ?? ''} to Bill`}
-          icon={<Receipt className="h-4.5 w-4.5" />}
+          icon={<Receipt className="h-4 w-4" />}
           onClose={() => setApplyVcTarget(null)}
         />
         {applyVcTarget && (
@@ -2003,7 +2015,7 @@ export const BillsView: React.FC = () => {
       <ModalShell open={isReqModalOpen} onClose={() => setIsReqModalOpen(false)} size="md">
         <ModalHeader
           title="New Purchase Requisition"
-          icon={<ClipboardList className="h-4.5 w-4.5" />}
+          icon={<ClipboardList className="h-4 w-4" />}
           onClose={() => setIsReqModalOpen(false)}
         />
         <form onSubmit={handleRequisitionSubmit} className="flex min-h-0 flex-1 flex-col">
@@ -2070,7 +2082,7 @@ export const BillsView: React.FC = () => {
       <ModalShell open={Boolean(convertTarget)} onClose={() => setConvertTarget(null)} size="md">
         <ModalHeader
           title={`Convert ${convertTarget?.requisitionNumber ?? ''} to Purchase Order`}
-          icon={<FilePlus className="h-4.5 w-4.5" />}
+          icon={<FilePlus className="h-4 w-4" />}
           onClose={() => setConvertTarget(null)}
         />
         {convertTarget && (
@@ -2084,7 +2096,7 @@ export const BillsView: React.FC = () => {
                   ))}
                 </select>
               </FormField>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-2xs text-slate-500">
                 The approved requisition lines are copied onto a new open purchase order. Rates fall back to each line&apos;s estimated unit cost.
               </p>
             </ModalBody>
@@ -2106,7 +2118,7 @@ export const BillsView: React.FC = () => {
       <ModalShell open={isGrModalOpen} onClose={() => setIsGrModalOpen(false)} size="md">
         <ModalHeader
           title="Record Goods Receipt"
-          icon={<PackageCheck className="h-4.5 w-4.5" />}
+          icon={<PackageCheck className="h-4 w-4" />}
           tone="emerald"
           onClose={() => setIsGrModalOpen(false)}
         />
@@ -2127,7 +2139,7 @@ export const BillsView: React.FC = () => {
             <FormField label="Receipt Notes">
               <input type="text" value={grNotes} onChange={e => setGrNotes(e.target.value)} className="app-input" placeholder="Delivery note, condition, short-shipped lines…" />
             </FormField>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-2xs text-slate-500">
               Remaining open quantities are received into stock with no journal entry. The supplier bill is posted separately.
             </p>
           </ModalBody>
@@ -2160,7 +2172,7 @@ export const BillsView: React.FC = () => {
           onSuccess={() => { setIsBatchPayModalOpen(false); void loadData(); }}
           bills={bills}
           bankAccounts={accounts
-            .filter((a: any) => String(a.accountType || a.type || '').toLowerCase() === 'bank')
+            .filter((a: any) => String(a.account_type || a.accountType || a.type || '').toLowerCase() === 'bank')
             .map((a: any) => ({ id: a.id, name: a.name || a.accountName || `Account ${a.id}`, code: a.code || a.accountCode }))}
         />
       )}
@@ -2172,7 +2184,7 @@ export const BillsView: React.FC = () => {
         typeLabel="Purchase Bill"
         statusBadge={
           detailBill ? (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-2xs font-bold bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
               {detailBill.status}
             </span>
           ) : null
@@ -2180,7 +2192,7 @@ export const BillsView: React.FC = () => {
         sections={detailBill ? buildBillSections(detailBill, currency) : []}
         actions={detailBill ? renderBillActions(detailBill) : null}
         audit={
-          <p className="text-[11px] text-slate-500">
+          <p className="text-2xs text-slate-500">
             Record-scoped audit requires a backend enhancement (see Phase 3A.1); no client-side filtering of the
             company-wide log is performed.
           </p>
@@ -2196,7 +2208,7 @@ export const BillsView: React.FC = () => {
         statusBadge={
           detailBillPayment ? (
             <span
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold ${
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-2xs font-bold ${
                 detailBillPayment.isVoided
                   ? 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
                   : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
@@ -2209,7 +2221,7 @@ export const BillsView: React.FC = () => {
         sections={detailBillPayment ? buildBillPaymentSections(detailBillPayment, currency) : []}
         actions={detailBillPayment ? renderBillPaymentActions(detailBillPayment) : null}
         audit={
-          <p className="text-[11px] text-slate-500">
+          <p className="text-2xs text-slate-500">
             Record-scoped audit requires a backend enhancement (see Phase 3A.1).
           </p>
         }

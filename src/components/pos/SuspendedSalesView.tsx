@@ -185,11 +185,11 @@ export const SuspendedSalesView: React.FC<SuspendedSalesViewProps> = ({ onResume
                     <div className="text-sm font-semibold text-slate-900 dark:text-white">
                       Order #{sale.posOrderId}
                     </div>
-                    <div className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="mt-0.5 flex items-center gap-1 text-2xs text-slate-500 dark:text-slate-400">
                       <Clock className="h-3 w-3" />
                       {new Date(sale.suspendedAt).toLocaleString()}
                     </div>
-                    <div className="mt-0.5 truncate font-mono text-[10px] text-slate-400">
+                    <div className="mt-0.5 truncate font-mono text-2xs text-slate-400">
                       token {sale.clientToken ? sale.clientToken.slice(0, 8) : '(legacy)'}
                     </div>
                   </div>

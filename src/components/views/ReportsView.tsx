@@ -102,7 +102,7 @@ export const ReportsView: React.FC = () => {
   // FX state
   const [fxRates, setFxRates] = useState<any[]>([]);
   const [fxFrom, setFxFrom] = useState('USD');
-  const [fxTo, setFxTo] = useState('ZMW');
+  const [fxTo, setFxTo] = useState('MWK');
   const [fxDate, setFxDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [fxRateVal, setFxRateVal] = useState('27.50');
   const [savingFx, setSavingFx] = useState(false);
@@ -456,14 +456,36 @@ export const ReportsView: React.FC = () => {
             </div>
 
             {canExport && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={handleExportCsv}
-                icon={<Download className="w-3.5 h-3.5" />}
-              >
-                Export CSV
-              </Button>
+              <>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleExportCsv}
+                  icon={<Download className="w-3.5 h-3.5" />}
+                >
+                  Export CSV
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={async () => {
+                    try {
+                      const csv = await commercialApi.exportLedgerCsv();
+                      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = 'invoice-ledger.csv';
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    } catch (e: any) {
+                      triggerShortcutNotice(e?.message || 'Ledger export failed', 'error');
+                    }
+                  }}
+                  icon={<Download className="w-3.5 h-3.5" />}
+                >
+                  Ledger CSV
+                </Button>
+              </>
             )}
             <Button
               variant="primary"
@@ -503,7 +525,7 @@ export const ReportsView: React.FC = () => {
             {activeReport === 'balanceSheet' || activeReport === 'aging' ? (
               <div className="flex items-center gap-2">
                 <label className="font-semibold text-slate-600 dark:text-slate-300">As Of Date:</label>
-                <input
+                <input aria-label="As Of Date:"
                   type="date"
                   value={asOfDate}
                   onChange={e => setAsOfDate(e.target.value)}
@@ -513,7 +535,7 @@ export const ReportsView: React.FC = () => {
             ) : activeReport === 'budgets' ? (
               <div className="flex items-center gap-2">
                 <label className="font-semibold text-slate-600 dark:text-slate-300">Fiscal Year:</label>
-                <input
+                <input aria-label="Fiscal Year:"
                   type="number"
                   value={fiscalYear}
                   onChange={e => setFiscalYear(Number(e.target.value) || 2026)}
@@ -524,7 +546,7 @@ export const ReportsView: React.FC = () => {
               <>
                 <div className="flex items-center gap-2">
                   <label className="font-semibold text-slate-600 dark:text-slate-300">From:</label>
-                  <input
+                  <input aria-label="From:"
                     type="date"
                     value={startDate}
                     onChange={e => setStartDate(e.target.value)}
@@ -533,7 +555,7 @@ export const ReportsView: React.FC = () => {
                 </div>
                 <div className="flex items-center gap-2">
                   <label className="font-semibold text-slate-600 dark:text-slate-300">To:</label>
-                  <input
+                  <input aria-label="To:"
                     type="date"
                     value={endDate}
                     onChange={e => setEndDate(e.target.value)}
@@ -1004,9 +1026,9 @@ export const ReportsView: React.FC = () => {
 
         {/* 4. TRIAL BALANCE */}
         {!loading && activeReport === 'trialBalance' && tbReport && (
-          <div className="space-y-4">
+          <div className="space-y-4 overflow-x-auto">
             <table className="w-full text-left text-xs border border-slate-300">
-              <thead className="bg-slate-100 text-slate-700 font-bold text-[10px] uppercase border-b border-slate-300">
+              <thead className="bg-slate-100 text-slate-700 font-bold text-2xs uppercase border-b border-slate-300">
                 <tr>
                   <th className="p-2 border-r">CODE</th>
                   <th className="p-2 border-r">ACCOUNT NAME</th>
@@ -1021,7 +1043,7 @@ export const ReportsView: React.FC = () => {
                   <tr key={r.accountId ?? `derived-${idx}`} className="hover:bg-slate-50">
                     <td className="p-2 font-bold text-slate-500 border-r">{r.accountCode || '—'}</td>
                     <td className="p-2 font-sans font-semibold text-slate-900 border-r">{r.accountPath}</td>
-                    <td className="p-2 font-sans text-slate-500 text-[11px] border-r">{r.accountType}</td>
+                    <td className="p-2 font-sans text-slate-500 text-2xs border-r">{r.accountType}</td>
                     <td className="p-2 text-right border-r font-bold tabular-nums">
                       {r.debitNum > 0 ? formatCurrency(r.debitNum, currency) : '—'}
                     </td>
@@ -1052,7 +1074,7 @@ export const ReportsView: React.FC = () => {
 
         {/* 5. GENERAL LEDGER DETAIL */}
         {!loading && activeReport === 'generalLedger' && glReport && (
-          <div className="space-y-5">
+          <div className="space-y-5 overflow-x-auto">
             {glReport.accounts.length === 0 ? (
               <div className="py-8 text-center text-slate-400">No posted ledger lines in selected period.</div>
             ) : (
@@ -1063,13 +1085,13 @@ export const ReportsView: React.FC = () => {
                       {sec.accountCode ? `${sec.accountCode} - ` : ''}
                       {sec.accountPath}
                     </span>
-                    <span className="font-mono text-[11px] text-slate-600 tabular-nums">
+                    <span className="font-mono text-2xs text-slate-600 tabular-nums">
                       Opening: {formatCurrency(sec.openingBalanceNum, currency)} · Closing:{' '}
                       <strong>{formatCurrency(sec.closingBalanceNum, currency)}</strong>
                     </span>
                   </div>
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 text-[10px] uppercase text-slate-500 border-b border-slate-200">
+                    <thead className="bg-slate-50 text-2xs uppercase text-slate-500 border-b border-slate-200">
                       <tr>
                         <th className="p-2">DATE</th>
                         <th className="p-2">ENTRY #</th>
@@ -1106,13 +1128,13 @@ export const ReportsView: React.FC = () => {
 
         {/* 6. LIVE POSTGRESQL AGING REPORT */}
         {!loading && activeReport === 'aging' && (
-          <div className="space-y-6">
+          <div className="space-y-6 overflow-x-auto">
             <div>
               <h3 className="font-bold text-xs uppercase tracking-wider mb-2 text-blue-900">
                 Accounts Receivable Aging Summary (As of {arAging?.asOfDate || asOfDate})
               </h3>
               <table className="w-full text-left text-xs border border-slate-300">
-                <thead className="bg-slate-100 font-bold text-[10px] uppercase">
+                <thead className="bg-slate-100 font-bold text-2xs uppercase">
                   <tr>
                     <th className="p-2 border-r">CUSTOMER</th>
                     <th className="p-2 text-right border-r">CURRENT</th>
@@ -1170,7 +1192,7 @@ export const ReportsView: React.FC = () => {
                 Accounts Payable Aging Summary (As of {apAging?.asOfDate || asOfDate})
               </h3>
               <table className="w-full text-left text-xs border border-slate-300">
-                <thead className="bg-slate-100 font-bold text-[10px] uppercase">
+                <thead className="bg-slate-100 font-bold text-2xs uppercase">
                   <tr>
                     <th className="p-2 border-r">VENDOR</th>
                     <th className="p-2 text-right border-r">CURRENT</th>
@@ -1227,25 +1249,25 @@ export const ReportsView: React.FC = () => {
 
         {/* 6b. BUDGETS & VARIANCE */}
         {!loading && activeReport === 'budgets' && (
-          <div className="space-y-6">
+          <div className="space-y-6 overflow-x-auto">
             {bvaReport?.summary && (
               <div className="grid grid-cols-3 gap-3">
                 <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
-                  <div className="text-[10px] font-bold uppercase text-slate-500">Revenue (Budget vs Actual)</div>
+                  <div className="text-2xs font-bold uppercase text-slate-500">Revenue (Budget vs Actual)</div>
                   <div className="font-mono font-bold text-sm mt-1 tabular-nums">
                     {formatCurrency(Number(bvaReport.summary.actualRevenue || 0), currency)} /{' '}
                     <span className="text-slate-500">{formatCurrency(Number(bvaReport.summary.budgetedRevenue || 0), currency)}</span>
                   </div>
                 </div>
                 <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
-                  <div className="text-[10px] font-bold uppercase text-slate-500">Expenses (Actual vs Budget)</div>
+                  <div className="text-2xs font-bold uppercase text-slate-500">Expenses (Actual vs Budget)</div>
                   <div className="font-mono font-bold text-sm mt-1 tabular-nums">
                     {formatCurrency(Number(bvaReport.summary.actualExpenses || 0), currency)} /{' '}
                     <span className="text-slate-500">{formatCurrency(Number(bvaReport.summary.budgetedExpenses || 0), currency)}</span>
                   </div>
                 </div>
                 <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
-                  <div className="text-[10px] font-bold uppercase text-blue-700">Net Income (Actual vs Budget)</div>
+                  <div className="text-2xs font-bold uppercase text-blue-700">Net Income (Actual vs Budget)</div>
                   <div className="font-mono font-bold text-sm mt-1 text-blue-900 tabular-nums">
                     {formatCurrency(Number(bvaReport.summary.actualNetIncome || 0), currency)} /{' '}
                     <span className="text-blue-600">{formatCurrency(Number(bvaReport.summary.budgetedNetIncome || 0), currency)}</span>
@@ -1259,7 +1281,7 @@ export const ReportsView: React.FC = () => {
                 Budget vs. Actual Variance Report ({fiscalYear})
               </h3>
               <table className="w-full text-left text-xs border border-slate-300">
-                <thead className="bg-slate-100 text-slate-700 font-bold text-[10px] uppercase border-b border-slate-300">
+                <thead className="bg-slate-100 text-slate-700 font-bold text-2xs uppercase border-b border-slate-300">
                   <tr>
                     <th className="p-2 border-r">CODE</th>
                     <th className="p-2 border-r">ACCOUNT</th>
@@ -1310,8 +1332,8 @@ export const ReportsView: React.FC = () => {
                 )}
               </div>
               <div className="overflow-x-auto border border-slate-300 rounded">
-                <table className="w-full text-left text-[11px]">
-                  <thead className="bg-slate-100 font-bold uppercase text-[10px]">
+                <table className="w-full text-left text-2xs">
+                  <thead className="bg-slate-100 font-bold uppercase text-2xs">
                     <tr>
                       <th className="p-2 border-r sticky left-0 bg-slate-100 min-w-[160px]">Account</th>
                       {MONTH_LABELS.map(m => (
@@ -1355,12 +1377,12 @@ export const ReportsView: React.FC = () => {
 
         {/* 6c. FOREIGN EXCHANGE RATES */}
         {!loading && activeReport === 'fx' && (
-          <div className="space-y-4">
+          <div className="space-y-4 overflow-x-auto">
             {canWriteAccounts && (
               <form onSubmit={handleSaveFxRate} className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex flex-wrap items-end gap-3 text-xs">
                 <div>
-                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">From Currency</label>
-                  <input
+                  <label className="block text-2xs font-bold uppercase text-slate-500 mb-1">From Currency</label>
+                  <input aria-label="From Currency"
                     type="text"
                     maxLength={3}
                     value={fxFrom}
@@ -1369,8 +1391,8 @@ export const ReportsView: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">To Base</label>
-                  <input
+                  <label className="block text-2xs font-bold uppercase text-slate-500 mb-1">To Base</label>
+                  <input aria-label="To Base"
                     type="text"
                     maxLength={3}
                     value={fxTo}
@@ -1379,8 +1401,8 @@ export const ReportsView: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Effective Date</label>
-                  <input
+                  <label className="block text-2xs font-bold uppercase text-slate-500 mb-1">Effective Date</label>
+                  <input aria-label="Effective Date"
                     type="date"
                     value={fxDate}
                     onChange={e => setFxDate(e.target.value)}
@@ -1388,8 +1410,8 @@ export const ReportsView: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Rate (1 From = X To)</label>
-                  <input
+                  <label className="block text-2xs font-bold uppercase text-slate-500 mb-1">Rate (1 From = X To)</label>
+                  <input aria-label="Rate (1 From = X To)"
                     type="number"
                     step="0.000001"
                     value={fxRateVal}
@@ -1409,7 +1431,7 @@ export const ReportsView: React.FC = () => {
             )}
 
             <table className="w-full text-left text-xs border border-slate-300">
-              <thead className="bg-slate-100 font-bold text-[10px] uppercase">
+              <thead className="bg-slate-100 font-bold text-2xs uppercase">
                 <tr>
                   <th className="p-2 border-r">PAIR</th>
                   <th className="p-2 border-r">EFFECTIVE DATE</th>
@@ -1441,11 +1463,11 @@ export const ReportsView: React.FC = () => {
 
         {/* 6d. SAVED REPORTS */}
         {!loading && activeReport === 'saved' && (
-          <div className="space-y-5">
+          <div className="space-y-5 overflow-x-auto">
             <form onSubmit={handleCreateSavedReport} className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex flex-wrap items-end gap-3 text-xs">
               <div className="flex-1 min-w-[200px]">
-                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Report Configuration Name</label>
-                <input
+                <label className="block text-2xs font-bold uppercase text-slate-500 mb-1">Report Configuration Name</label>
+                <input aria-label="Report Configuration Name"
                   type="text"
                   required
                   value={newSavedName}
@@ -1455,7 +1477,7 @@ export const ReportsView: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Report Type</label>
+                <label className="block text-2xs font-bold uppercase text-slate-500 mb-1">Report Type</label>
                 <select
                   value={newSavedType}
                   onChange={e => setNewSavedType(e.target.value)}
@@ -1481,7 +1503,7 @@ export const ReportsView: React.FC = () => {
             </form>
 
             <table className="w-full text-left text-xs border border-slate-300">
-              <thead className="bg-slate-100 font-bold text-[10px] uppercase">
+              <thead className="bg-slate-100 font-bold text-2xs uppercase">
                 <tr>
                   <th className="p-2 border-r">NAME</th>
                   <th className="p-2 border-r">TYPE</th>
@@ -1500,22 +1522,22 @@ export const ReportsView: React.FC = () => {
                   savedReports.map((sr: any) => (
                     <tr key={sr.id}>
                       <td className="p-2 border-r font-semibold">{sr.name}</td>
-                      <td className="p-2 border-r font-mono text-[11px] text-slate-600">{sr.report_type || sr.reportType}</td>
-                      <td className="p-2 border-r font-mono text-[11px] text-slate-500">
+                      <td className="p-2 border-r font-mono text-2xs text-slate-600">{sr.report_type || sr.reportType}</td>
+                      <td className="p-2 border-r font-mono text-2xs text-slate-500">
                         {sr.last_run_at || sr.lastRunAt ? new Date(sr.last_run_at || sr.lastRunAt).toLocaleString() : 'Never'}
                       </td>
                       <td className="p-2 text-right space-x-2">
                         <button
                           type="button"
                           onClick={() => handleRunSavedReport(sr.id, sr.name)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-2xs font-bold"
                         >
                           <Play className="w-3 h-3" /> Run
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteSavedReport(sr.id)}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded border border-rose-300 text-rose-700 hover:bg-rose-50 text-[11px]"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded border border-rose-300 text-rose-700 hover:bg-rose-50 text-2xs"
                         >
                           <Trash2 className="w-3 h-3" /> Delete
                         </button>
@@ -1531,7 +1553,7 @@ export const ReportsView: React.FC = () => {
                 <div className="text-xs font-bold text-slate-700">Export Snapshots</div>
                 <button
                   type="button"
-                  className="px-2.5 py-1 rounded bg-slate-800 text-white text-[11px] font-bold"
+                  className="px-2.5 py-1 rounded bg-slate-800 text-white text-2xs font-bold"
                   onClick={async () => {
                     const reportKey = await appDialog.prompt({
                       title: 'Create Report Export Snapshot',
@@ -1551,7 +1573,7 @@ export const ReportsView: React.FC = () => {
                   }}
                 >Create Snapshot</button>
               </div>
-              <div className="max-h-40 overflow-auto text-[11px]">
+              <div className="max-h-40 overflow-auto text-2xs">
                 <table className="w-full"><thead><tr className="text-slate-500"><th className="text-left py-1">When</th><th className="text-left">Report</th><th className="text-left">Format</th><th className="text-left">Hash</th></tr></thead>
                   <tbody>{exportSnapshots.length === 0 ? <tr><td colSpan={4} className="py-2 text-slate-400">No snapshots.</td></tr> : exportSnapshots.slice(0,20).map((s:any)=>(
                     <tr key={s.id} className="border-t border-slate-200"><td className="py-1 font-mono">{String(s.created_at||s.createdAt||'').slice(0,19).replace('T',' ')}</td><td>{s.report_key||s.reportKey}</td><td>{s.format}</td><td className="font-mono text-slate-500">{String(s.snapshot_hash||s.snapshotHash||'').slice(0,16)}…</td></tr>
@@ -1561,13 +1583,13 @@ export const ReportsView: React.FC = () => {
             </div>
 
             {savedRunResult && (
-              <div className="p-4 bg-slate-900 text-emerald-300 rounded-lg font-mono text-[11px] space-y-2">
+              <div className="p-4 bg-slate-900 text-emerald-300 rounded-lg font-mono text-2xs space-y-2">
                 <div className="flex items-center justify-between text-white font-sans font-bold text-xs">
                   <span>Executed Saved Report Output: {savedRunResult.name}</span>
                   <button
                     type="button"
                     onClick={() => setSavedRunResult(null)}
-                    className="text-slate-400 hover:text-white text-[11px]"
+                    className="text-slate-400 hover:text-white text-2xs"
                   >
                     Close
                   </button>
@@ -1586,7 +1608,7 @@ export const ReportsView: React.FC = () => {
                 <ShieldCheck className="w-4 h-4 text-emerald-600" />
                 PostgreSQL Tamper-Evident Audit Trail
               </span>
-              <p className="text-slate-600 text-[11px]">
+              <p className="text-slate-600 text-2xs">
                 Every Chart of Accounts update, journal posting, reversal, period lock, and CSV export is sealed with a SHA-256 hash.
               </p>
             </div>
@@ -1601,16 +1623,16 @@ export const ReportsView: React.FC = () => {
                       <span className="font-sans font-bold text-slate-900">
                         {log.action} ({log.tableName} #{log.recordId})
                       </span>
-                      <span className="text-[11px] text-slate-500">
+                      <span className="text-2xs text-slate-500">
                         {new Date(log.occurredAt).toLocaleString()}
                       </span>
                     </div>
                     {log.newValues && (
-                      <div className="font-sans text-slate-600 text-[11px]">
+                      <div className="font-sans text-slate-600 text-2xs">
                         {JSON.stringify(log.newValues)}
                       </div>
                     )}
-                    <div className="text-[10px] text-slate-400 break-all">
+                    <div className="text-2xs text-slate-400 break-all">
                       Actor: {log.actorUsername || 'system'} · SHA-256:{' '}
                       <span className="text-emerald-700">{log.sha256Hash}</span>
                     </div>

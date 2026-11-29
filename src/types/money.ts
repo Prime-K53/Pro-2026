@@ -11,7 +11,7 @@
  *
  * Design rules:
  *   - Amounts are decimal strings, never JS numbers, to avoid precision loss.
- *   - Currency is an ISO 4217 code (e.g. "ZMW", "USD").
+ *   - Currency is an ISO 4217 code (e.g. "MWK", "USD").
  *   - Precision matches the DB scale (4 for this project).
  */
 
@@ -24,7 +24,7 @@
 export interface Money {
   /** Decimal string. Always matches the configured precision. */
   amount: string;
-  /** ISO 4217 currency code (e.g. "ZMW", "USD"). */
+  /** ISO 4217 currency code (e.g. "MWK", "USD"). */
   currency: string;
   /** Number of decimal places the amount is formatted to (e.g. 4). */
   precision: number;

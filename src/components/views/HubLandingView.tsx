@@ -69,10 +69,10 @@ export const HubLandingView: React.FC<HubLandingViewProps> = ({
                       className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400"
                       aria-hidden="true"
                     >
-                      <Icon className="h-4.5 w-4.5" strokeWidth={1.75} />
+                      <Icon className="h-4 w-4" strokeWidth={1.75} />
                     </span>
                     {card.count !== undefined && (
-                      <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-slate-600 dark:bg-white/[0.06] dark:text-slate-300">
+                      <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-2xs font-semibold tabular-nums text-slate-600 dark:bg-white/[0.06] dark:text-slate-300">
                         {card.count}
                       </span>
                     )}
@@ -81,7 +81,7 @@ export const HubLandingView: React.FC<HubLandingViewProps> = ({
                     <div className="text-[14px] font-semibold text-slate-900 group-hover:text-brand-600 dark:text-white dark:group-hover:text-brand-400">
                       {card.label}
                     </div>
-                    <p className="text-[12px] leading-relaxed text-slate-500 dark:text-slate-400">
+                    <p className="text-caption leading-relaxed text-slate-500 dark:text-slate-400">
                       {card.description}
                     </p>
                   </div>

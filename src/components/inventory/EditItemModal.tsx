@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
-import { AlertTriangle, Pencil } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, Pencil, Plus, Trash2 } from 'lucide-react';
 import { commercialApi } from '../../services/commercialApi';
+import { useAccounting } from '../../context/AccountingContext';
+import type { BomComponent } from '../../types/accounting';
 import {
   FormField,
   FormSection,
@@ -12,16 +14,14 @@ import {
 } from '../common/ui';
 
 /**
- * Rename and re-describe an inventory item.
+ * Full edit form for an inventory item — mirrors the New Catalog Item modal.
  *
- * This edits master data only. It deliberately does not touch `on_hand` or
- * `avg_cost`: quantities are owned by the perpetual stock ledger and valuation
- * by the general ledger, so an item edit can never move a balance.
- *
- * Cost fields are scoped by item type — a raw material carries a purchase cost
- * and unit conversion, while sellable items carry a selling price. The server
- * re-validates both rules, so the field gating here is a convenience, not the
- * security boundary.
+ * Master data only: it never touches `on_hand` or `avg_cost` (quantities are
+ * owned by the perpetual stock ledger, valuation by the general ledger). Cost
+ * fields are scoped by item type — a raw material carries a purchase cost and
+ * unit conversion, while sellable items carry a selling price. BOM-backed items
+ * (printed_product / printing_service) can edit their bill of materials here;
+ * the server re-validates everything, so the gating below is a convenience.
  */
 
 export interface EditItemModalProps {
@@ -38,6 +38,11 @@ export interface EditItemModalProps {
     purchaseUnit?: string;
     usageUnit?: string;
     conversionFactor?: number;
+    bomLines?: BomComponent[];
+    bomComponentCount?: number;
+    cogsAccountId?: string;
+    incomeAccountId?: string;
+    assetAccountId?: string;
   } | null;
   onClose: () => void;
   onSuccess: (message: string) => void;
@@ -49,6 +54,8 @@ export const EditItemModal: React.FC<EditItemModalProps> = ({
   onClose,
   onSuccess,
 }) => {
+  const { inventoryItems, computeBomUnitCost, accounts } = useAccounting();
+
   const [sku, setSku] = useState('');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -58,8 +65,20 @@ export const EditItemModal: React.FC<EditItemModalProps> = ({
   const [purchaseUnit, setPurchaseUnit] = useState('Unit');
   const [usageUnit, setUsageUnit] = useState('Unit');
   const [conversionFactor, setConversionFactor] = useState('1');
+  const [bomLines, setBomLines] = useState<BomComponent[]>([]);
+  const [loadingBom, setLoadingBom] = useState(false);
+  const [incomeAccountId, setIncomeAccountId] = useState('');
+  const [cogsAccountId, setCogsAccountId] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const rawMaterials = useMemo(
+    () => inventoryItems.filter(i => i.type === 'raw_material'),
+    [inventoryItems]
+  );
+
+  const isRaw = item?.type === 'raw_material';
+  const supportsBom = item?.type === 'printed_product' || item?.type === 'printing_service';
 
   useEffect(() => {
     if (!open || !item) return;
@@ -72,16 +91,50 @@ export const EditItemModal: React.FC<EditItemModalProps> = ({
     setPurchaseUnit(item.purchaseUnit || 'Unit');
     setUsageUnit(item.usageUnit || 'Unit');
     setConversionFactor(String(item.conversionFactor ?? 1));
+    setBomLines(item.bomLines ? [...item.bomLines] : []);
+    setIncomeAccountId(item.incomeAccountId || '');
+    setCogsAccountId(item.cogsAccountId || '');
     setError(null);
     setSubmitting(false);
-  }, [open, item]);
+
+    // Pull the authoritative BOM from the server (list items don't carry lines).
+    const backendId = Number(item.id);
+    if (supportsBom && Number.isInteger(backendId) && backendId > 0) {
+      setLoadingBom(true);
+      commercialApi
+        .getInventoryBom(backendId)
+        .then(res => {
+          setBomLines(
+            (res.components || []).map((c: any) => ({
+              rawMaterialId: String(c.raw_material_item_id),
+              quantityPerUnit: Number(c.quantity_per_unit ?? 0),
+            }))
+          );
+        })
+        .catch(() => {})
+        .finally(() => setLoadingBom(false));
+    } else {
+      setLoadingBom(false);
+    }
+  }, [open, item, supportsBom]);
 
   if (!open || !item) return null;
 
-  const isRaw = item.type === 'raw_material';
   const backendId = Number(item.id);
   const skuChanged = sku.trim().toLowerCase() !== item.sku.toLowerCase();
   const conversionInvalid = Number(conversionFactor) <= 0;
+  const bomUnitCost = supportsBom ? computeBomUnitCost(bomLines) : 0;
+  const margin = supportsBom && Number(salesPrice) > 0 ? Number(salesPrice) - bomUnitCost : null;
+
+  const updateBomLine = (index: number, updates: Partial<BomComponent>) =>
+    setBomLines(prev => prev.map((l, i) => (i === index ? { ...l, ...updates } : l)));
+  const addBomLine = () =>
+    setBomLines(prev => [
+      ...prev,
+      { rawMaterialId: rawMaterials[0]?.id || '', quantityPerUnit: 1 },
+    ]);
+  const removeBomLine = (index: number) =>
+    setBomLines(prev => prev.filter((_, i) => i !== index));
 
   const submit = async () => {
     if (submitting) return;
@@ -97,8 +150,12 @@ export const EditItemModal: React.FC<EditItemModalProps> = ({
       setError('Item name is required.');
       return;
     }
-    if (conversionInvalid) {
+    if (isRaw && conversionInvalid) {
       setError('Conversion factor must be greater than zero.');
+      return;
+    }
+    if (supportsBom && bomLines.some(l => !l.rawMaterialId || !(l.quantityPerUnit > 0))) {
+      setError('Every BOM line needs a raw material and a quantity greater than zero.');
       return;
     }
 
@@ -115,7 +172,15 @@ export const EditItemModal: React.FC<EditItemModalProps> = ({
         purchaseUnit: isRaw ? purchaseUnit.trim() || 'Unit' : undefined,
         usageUnit: isRaw ? usageUnit.trim() || 'Unit' : undefined,
         conversionFactor: isRaw ? Number(conversionFactor) : undefined,
+        cogsAccountId: !isRaw && cogsAccountId ? Number(cogsAccountId) : undefined,
+        incomeAccountId: !isRaw && incomeAccountId ? Number(incomeAccountId) : undefined,
       });
+      if (supportsBom) {
+        await commercialApi.setInventoryItemBom(
+          backendId,
+          bomLines.map(l => ({ rawMaterialItemId: Number(l.rawMaterialId), quantityPerUnit: l.quantityPerUnit }))
+        );
+      }
       const renamed = result.sku !== item.sku;
       onSuccess(
         renamed
@@ -133,7 +198,7 @@ export const EditItemModal: React.FC<EditItemModalProps> = ({
   return (
     <ModalShell open={open} onClose={onClose} titleId="edit-item-modal-title" size="2xl">
       <ModalHeader
-          titleId="edit-item-modal-title"
+        titleId="edit-item-modal-title"
         title="Edit Item Details"
         subtitle={`Update master data for ${item.sku}`}
         tone="brand"
@@ -184,10 +249,7 @@ export const EditItemModal: React.FC<EditItemModalProps> = ({
               />
             </FormField>
 
-            <FormField
-              label="Reorder point"
-              hint="Alert level used by low-stock reporting"
-            >
+            <FormField label="Reorder point" hint="Alert level used by low-stock reporting">
               <input
                 type="number"
                 min="0"
@@ -199,7 +261,7 @@ export const EditItemModal: React.FC<EditItemModalProps> = ({
             </FormField>
           </FormSection>
 
-          <FormSection title={isRaw ? 'Cost & units' : 'Selling price'}>
+          <FormSection title={isRaw ? 'Cost & units' : supportsBom ? 'Selling price' : 'Cost & selling price'}>
             {isRaw ? (
               <>
                 <FormField label="Purchase cost" hint="Cost per purchase unit">
@@ -250,17 +312,29 @@ export const EditItemModal: React.FC<EditItemModalProps> = ({
                   />
                 </FormField>
                 {conversionInvalid && (
-                  <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                  <p className="text-2xs font-semibold text-rose-600 dark:text-rose-400">
                     Conversion factor must be greater than zero.
                   </p>
                 )}
 
-                <p className="rounded-lg bg-slate-50 p-3 text-[10px] leading-relaxed text-slate-500 dark:bg-white/5 dark:text-slate-400">
+                <p className="rounded-lg bg-slate-50 p-3 text-2xs leading-relaxed text-slate-500 dark:bg-white/5 dark:text-slate-400">
                   Raw materials are never sold directly, so they carry no selling price.
                 </p>
               </>
             ) : (
               <>
+                {!supportsBom && (
+                  <FormField label="Unit cost" hint="Standard cost per unit">
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.0001"
+                      value={unitCost}
+                      onChange={e => setUnitCost(e.target.value)}
+                      className="app-input font-mono"
+                    />
+                  </FormField>
+                )}
                 <FormField label="Selling price">
                   <input
                     type="number"
@@ -271,12 +345,114 @@ export const EditItemModal: React.FC<EditItemModalProps> = ({
                     className="app-input font-mono"
                   />
                 </FormField>
-                <p className="rounded-lg bg-slate-50 p-3 text-[10px] leading-relaxed text-slate-500 dark:bg-white/5 dark:text-slate-400">
+                <p className="rounded-lg bg-slate-50 p-3 text-2xs leading-relaxed text-slate-500 dark:bg-white/5 dark:text-slate-400">
                   Selling price does not affect stock quantity or valuation.
                 </p>
               </>
             )}
           </FormSection>
+
+          {!isRaw && (
+            <FormSection title="Accounts">
+              <FormField label="Income account">
+                <select
+                  value={incomeAccountId}
+                  onChange={e => setIncomeAccountId(e.target.value)}
+                  className="app-input"
+                >
+                  <option value="">Default</option>
+                  {accounts.map(a => (
+                    <option key={a.id} value={String(a.id)}>
+                      {a.code ? `${a.code} — ` : ''}{a.name}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+              <FormField label="COGS account">
+                <select
+                  value={cogsAccountId}
+                  onChange={e => setCogsAccountId(e.target.value)}
+                  className="app-input"
+                >
+                  <option value="">Default</option>
+                  {accounts.map(a => (
+                    <option key={a.id} value={String(a.id)}>
+                      {a.code ? `${a.code} — ` : ''}{a.name}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+            </FormSection>
+          )}
+
+          {supportsBom && (
+            <div className="lg:col-span-2">
+              <FormSection title="Bill of materials">
+                {loadingBom ? (
+                  <p className="text-body text-slate-500">Loading BOM…</p>
+                ) : (
+                  <div className="space-y-2">
+                    {bomLines.length === 0 && (
+                      <p className="text-2xs text-slate-500">
+                        No raw materials yet. Add the components consumed per unit.
+                      </p>
+                    )}
+                    {bomLines.map((line, i) => (
+                      <div key={i} className="flex items-end gap-2">
+                        <div className="flex-1">
+                          <select
+                            value={line.rawMaterialId}
+                            onChange={e => updateBomLine(i, { rawMaterialId: e.target.value })}
+                            className="app-input"
+                          >
+                            <option value="">Select raw material…</option>
+                            {rawMaterials.map(rm => (
+                              <option key={rm.id} value={rm.id}>
+                                {rm.sku} — {rm.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="w-28">
+                          <input
+                            type="number"
+                            min="0.0001"
+                            step="0.0001"
+                            value={line.quantityPerUnit}
+                            onChange={e => updateBomLine(i, { quantityPerUnit: Number(e.target.value) })}
+                            className="app-input font-mono"
+                            aria-label={`Quantity per unit for line ${i + 1}`}
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => removeBomLine(i)}
+                          className="rounded-lg border border-slate-200 p-2 text-rose-600 hover:bg-rose-50 dark:border-white/10 dark:hover:bg-rose-500/10"
+                          aria-label={`Remove BOM line ${i + 1}`}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={addBomLine}
+                      className="inline-flex items-center gap-1 rounded-lg border border-dashed border-slate-300 px-3 py-1.5 text-body font-medium text-slate-600 hover:bg-slate-50 dark:border-white/15 dark:text-slate-300 dark:hover:bg-white/5"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Add raw material
+                    </button>
+                  </div>
+                )}
+              </FormSection>
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <SummaryRow label="Rolled-up unit cost" value={`K${bomUnitCost.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} />
+                <SummaryRow
+                  label="Unit margin"
+                  value={margin == null ? '—' : `K${margin.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                />
+              </div>
+            </div>
+          )}
 
           <div className="lg:col-span-2">
             <SummaryRow
@@ -286,7 +462,7 @@ export const EditItemModal: React.FC<EditItemModalProps> = ({
           </div>
 
           {error && (
-            <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700 lg:col-span-2 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+            <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-body text-rose-700 lg:col-span-2 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>{error}</span>
             </div>
@@ -300,7 +476,7 @@ export const EditItemModal: React.FC<EditItemModalProps> = ({
           disabled={
             !sku.trim() ||
             !name.trim() ||
-            conversionInvalid ||
+            (isRaw && conversionInvalid) ||
             !Number.isInteger(backendId) ||
             backendId <= 0
           }

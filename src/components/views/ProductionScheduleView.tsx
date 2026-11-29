@@ -4,6 +4,7 @@ import { commercialApi } from '../../services/commercialApi';
 import { useAccounting } from '../../context/AccountingContext';
 import { formatCurrency } from '../../utils/currency';
 import { Loader2, Printer, Wrench, X, TrendingUp } from 'lucide-react';
+import { PageHeader } from '../common/ui';
 import { appDialog } from '../../design-system';
 
 /** Preferred left-to-right column order; any other statuses append in alpha order. */
@@ -87,9 +88,8 @@ export const ProductionScheduleView: React.FC = () => {
   const columns = useMemo(() => {
     // Examination parent jobs and their children are shown as one expandable
     // group above the board; they are excluded from the status columns.
-    const parentIds = new Set(jobs.filter(j => j.jobType === 'exam_batch').map(j => j.id));
     const standalone = jobs.filter(
-      j => j.jobType !== 'exam_batch' && !(j.parentJobId != null && parentIds.has(j.parentJobId))
+      j => j.jobType !== 'exam_batch' && j.parentJobId == null
     );
     const groups = new Map<string, ApiPrintingJob[]>();
     for (const job of standalone) {
@@ -120,12 +120,11 @@ export const ProductionScheduleView: React.FC = () => {
   return (
     <div className="p-6 space-y-5 max-w-[1600px] mx-auto">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">Production Schedule</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            {jobs.length} job(s) across {columns.length} stage(s). Select a job to see its live profitability.
-          </p>
-        </div>
+        <PageHeader
+          title="Production Schedule"
+          subtitle={`${jobs.length} job(s) across ${columns.length} stage(s). Select a job to see its live profitability.`}
+          icon={<Printer className="h-5 w-5" />}
+        />
         <button onClick={load} className="btn btn-secondary text-xs" disabled={loading}>
           {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />}
           Refresh
@@ -181,7 +180,7 @@ export const ProductionScheduleView: React.FC = () => {
               if (!jobRaw) return;
               const toStatus = await appDialog.prompt({
                 title: 'Target Production Stage',
-                message: 'Specify the new status (e.g. in_production, qc_hold, completed).',
+                message: 'Specify the new status (queued, in_production, finishing, qc_pending, ready, completed).',
                 label: 'New status',
                 defaultValue: 'in_production',
                 required: true,
@@ -198,6 +197,131 @@ export const ProductionScheduleView: React.FC = () => {
             }}
           >
             Move Stage
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={async () => {
+              const raw = await appDialog.prompt({ title: 'Cancel Job', message: 'Enter the printing job ID to cancel.', label: 'Job ID', inputType: 'number', required: true });
+              const id = Number(raw);
+              if (!id) return;
+              const reason = await appDialog.prompt({ title: 'Cancellation Reason', message: 'Why is this job being cancelled?', label: 'Reason', required: false });
+              try {
+                await printingApi.cancelJob(id, reason || undefined);
+                await appDialog.alert({ title: 'Job Cancelled', message: `Job #${id} cancelled.`, tone: 'emerald' });
+                load();
+              } catch (e: any) {
+                await appDialog.alert({ title: 'Cancel Failed', message: e?.message || 'Failed to cancel job.', tone: 'rose' });
+              }
+            }}
+          >
+            Cancel Job
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={async () => {
+              const raw = await appDialog.prompt({ title: 'Invoice Job', message: 'Enter the printing job ID to invoice.', label: 'Job ID', inputType: 'number', required: true });
+              const id = Number(raw);
+              if (!id) return;
+              try {
+                await printingApi.invoiceJob(id);
+                await appDialog.alert({ title: 'Job Invoiced', message: `Job #${id} invoiced.`, tone: 'emerald' });
+                load();
+              } catch (e: any) {
+                await appDialog.alert({ title: 'Invoice Failed', message: e?.message || 'Failed to invoice job.', tone: 'rose' });
+              }
+            }}
+          >
+            Invoice Job
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={async () => {
+              const raw = await appDialog.prompt({ title: 'Reprint Job', message: 'Enter the printing job ID to reprint.', label: 'Job ID', inputType: 'number', required: true });
+              const id = Number(raw);
+              if (!id) return;
+              try {
+                await printingApi.reprintJob(id);
+                await appDialog.alert({ title: 'Reprint Created', message: `Reprint of job #${id} created.`, tone: 'emerald' });
+                load();
+              } catch (e: any) {
+                await appDialog.alert({ title: 'Reprint Failed', message: e?.message || 'Failed to reprint job.', tone: 'rose' });
+              }
+            }}
+          >
+            Reprint
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={async () => {
+              const raw = await appDialog.prompt({ title: 'Approve Job Budget', message: 'Enter the printing job ID to approve the budget.', label: 'Job ID', inputType: 'number', required: true });
+              const id = Number(raw);
+              if (!id) return;
+              try {
+                await printingApi.approveBudget(id);
+                await appDialog.alert({ title: 'Budget Approved', message: `Budget for job #${id} approved.`, tone: 'emerald' });
+                load();
+              } catch (e: any) {
+                await appDialog.alert({ title: 'Approval Failed', message: e?.message || 'Failed to approve budget.', tone: 'rose' });
+              }
+            }}
+          >
+            Approve Budget
+          </button>
+          {([
+            ['Reserve', (id: number, p: any) => printingApi.reserveJobMaterials(id, p)],
+            ['Issue', (id: number, p: any) => printingApi.issueJobMaterials(id, p)],
+            ['Consume', (id: number, p: any) => printingApi.consumeJobMaterials(id, p)],
+            ['Return', (id: number, p: any) => printingApi.returnJobMaterials(id, p)],
+            ['Operation', (id: number, p: any) => printingApi.recordJobOperation(id, p)],
+            ['Finishing', (id: number, p: any) => printingApi.recordJobFinishing(id, p)],
+            ['QC', (id: number, p: any) => printingApi.recordJobQc(id, p)],
+          ] as Array<[string, (id: number, p: any) => Promise<any>]>).map(([label, fn]) => (
+            <button
+              key={label}
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={async () => {
+                const raw = await appDialog.prompt({ title: `${label} — Job`, message: 'Enter the printing job ID.', label: 'Job ID', inputType: 'number', required: true });
+                const id = Number(raw);
+                if (!id) return;
+                const pj = await appDialog.prompt({ title: `${label} — Payload`, message: 'JSON payload (e.g. {"lines":[{"itemId":1,"qty":10}]}), or leave blank.', label: 'Payload (JSON)', required: false });
+                let payload: any = {};
+                if (pj && pj.trim()) {
+                  try { payload = JSON.parse(pj); } catch { await appDialog.alert({ title: 'Invalid JSON', message: 'Payload must be valid JSON.', tone: 'rose' }); return; }
+                }
+                try {
+                  await fn(id, payload);
+                  await appDialog.alert({ title: label, message: `${label} recorded for job #${id}.`, tone: 'emerald' });
+                  load();
+                } catch (e: any) {
+                  await appDialog.alert({ title: `${label} Failed`, message: e?.message || `Failed to ${label.toLowerCase()} job.`, tone: 'rose' });
+                }
+              }}
+            >
+              {label}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={async () => {
+              const name = await appDialog.prompt({ title: 'New Machine', message: 'Machine name / identifier.', label: 'Name', required: true });
+              if (!name) return;
+              const type = await appDialog.prompt({ title: 'Machine Type', message: 'e.g. Digital Press, Offset, Finishing', label: 'Type', required: false });
+              try {
+                await printingApi.createMachine({ name, machineType: type || undefined });
+                await appDialog.alert({ title: 'Machine Added', message: `Machine "${name}" created.`, tone: 'emerald' });
+                load();
+              } catch (e: any) {
+                await appDialog.alert({ title: 'Create Failed', message: e?.message || 'Failed to create machine.', tone: 'rose' });
+              }
+            }}
+          >
+            New Machine
           </button>
           <button
             type="button"
@@ -222,7 +346,7 @@ export const ProductionScheduleView: React.FC = () => {
               if (reasonInput === null) return;
               const reason = reasonInput.trim() || 'Maintenance';
               try {
-                await commercialApi.logMachineDowntime(machineId, { reason, startTime: new Date().toISOString() });
+                await commercialApi.logMachineDowntime(machineId, { reason, startTime: new Date().toISOString(), endTime: new Date().toISOString() });
                 await appDialog.alert({ title: 'Downtime Logged', message: `Recorded downtime for Machine #${machineId}.`, tone: 'emerald' });
               } catch (e: any) {
                 await appDialog.alert({ title: 'Log Failed', message: e?.message || 'Failed to log downtime.', tone: 'rose' });
@@ -256,14 +380,14 @@ export const ProductionScheduleView: React.FC = () => {
                   className="w-full text-left p-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] font-bold text-slate-500">{parent.jobNumber}</span>
-                    <span className="text-[10px] text-slate-400">{STATUS_LABEL[parent.status] || parent.status}</span>
+                    <span className="font-mono text-2xs font-bold text-slate-500">{parent.jobNumber}</span>
+                    <span className="text-2xs text-slate-400">{STATUS_LABEL[parent.status] || parent.status}</span>
                   </div>
                   <div className="mt-1 text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
                     {parent.title || '(untitled)'}
                   </div>
-                  <div className="text-[11px] text-slate-500 truncate">{parent.customerName || '—'}</div>
-                  <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
+                  <div className="text-2xs text-slate-500 truncate">{parent.customerName || '—'}</div>
+                  <div className="mt-2 flex items-center justify-between text-2xs text-slate-500">
                     <span>{children.length} subject item(s)</span>
                     <span className="font-mono font-bold text-slate-700 dark:text-slate-300">{pct}% complete</span>
                   </div>
@@ -274,12 +398,12 @@ export const ProductionScheduleView: React.FC = () => {
                 {open && (
                   <div className="border-t border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
                     {children.length === 0 ? (
-                      <div className="p-3 text-[11px] text-slate-400">No subject items linked yet.</div>
+                      <div className="p-3 text-2xs text-slate-400">No subject items linked yet.</div>
                     ) : (
                       children.map(c => (
-                        <div key={c.id} className="flex items-center justify-between gap-2 p-2.5 text-[11px]">
+                        <div key={c.id} className="flex items-center justify-between gap-2 p-2.5 text-2xs">
                           <div className="min-w-0">
-                            <div className="font-mono text-[10px] text-slate-400">{c.jobNumber}</div>
+                            <div className="font-mono text-2xs text-slate-400">{c.jobNumber}</div>
                             <div className="truncate text-slate-700 dark:text-slate-200">{c.title || '(untitled)'}</div>
                           </div>
                           <div className="text-right shrink-0">
@@ -315,7 +439,7 @@ export const ProductionScheduleView: React.FC = () => {
                 <h2 className="text-xs font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300">
                   {STATUS_LABEL[col.status] || col.status}
                 </h2>
-                <span className="text-[10px] font-bold text-slate-400">{col.jobs.length}</span>
+                <span className="text-2xs font-bold text-slate-400">{col.jobs.length}</span>
               </div>
               <div className="space-y-2">
                 {col.jobs.map(job => (
@@ -325,25 +449,25 @@ export const ProductionScheduleView: React.FC = () => {
                     className="w-full text-left bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 hover:border-blue-400 dark:hover:border-blue-500 transition-colors shadow-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] font-bold text-slate-500">{job.jobNumber}</span>
-                      <span className="text-[10px] text-slate-400">{String(job.jobDate || '').slice(0, 10)}</span>
+                      <span className="font-mono text-2xs font-bold text-slate-500">{job.jobNumber}</span>
+                      <span className="text-2xs text-slate-400">{String(job.jobDate || '').slice(0, 10)}</span>
                     </div>
                     <div className="mt-1 text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
                       {job.title || '(untitled)'}
                     </div>
-                    <div className="text-[11px] text-slate-500 truncate">{job.customerName || '—'}</div>
-                    <div className="mt-2 flex items-center justify-between text-[11px]">
+                    <div className="text-2xs text-slate-500 truncate">{job.customerName || '—'}</div>
+                    <div className="mt-2 flex items-center justify-between text-2xs">
                       <span className="text-slate-400">
                         {job.sheetsUsed || job.copies} shts · {job.pages} pp
                       </span>
                       <span className="font-mono font-bold text-slate-700 dark:text-slate-300">
-                        {formatCurrency(Number(job.manualSellingPrice) || Number(job.totalCost) || 0, currency)}
+                        {    formatCurrency(Number(job.manualSellingPrice) || 0, currency)}
                       </span>
                     </div>
                   </button>
                 ))}
                 {col.jobs.length === 0 && (
-                  <div className="text-[11px] text-slate-400 px-1 py-2">No jobs</div>
+                  <div className="text-2xs text-slate-400 px-1 py-2">No jobs</div>
                 )}
               </div>
             </div>
@@ -353,23 +477,34 @@ export const ProductionScheduleView: React.FC = () => {
 
       {/* Job detail / profitability drawer */}
       {selected && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 dark:bg-black/60 p-4" onClick={() => setSelected(null)}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm" onClick={() => setSelected(null)}>
           <div
-            className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-pop overflow-hidden"
+            className="modal-themed w-full max-w-lg overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]"
             onClick={e => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-3 p-5 border-b border-slate-200 dark:border-slate-800">
-              <div>
-                <div className="font-mono text-[11px] font-bold text-slate-500">{selected.jobNumber}</div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">{selected.title || '(untitled)'}</h3>
-                <div className="text-xs text-slate-500">{selected.customerName || '—'}</div>
+            <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
+                  <Printer className="h-5 w-5" strokeWidth={1.8} />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="text-[22px] leading-tight tracking-[0.2px]">{selected.title || '(Untitled job)'}</h2>
+                  <p className="mt-0.5 font-mono text-2xs opacity-80">
+                    {selected.jobNumber} · {selected.customerName || 'No customer'}
+                  </p>
+                </div>
               </div>
-              <button onClick={() => setSelected(null)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
-                <X className="w-5 h-5" />
+              <button
+                type="button"
+                onClick={() => setSelected(null)}
+                aria-label="Close"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white transition-colors"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="p-5 space-y-4 text-xs">
+            <div className="space-y-4 p-5 text-body">
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Status" value={STATUS_LABEL[selected.status] || selected.status} />
                 <Field label="Job type" value={selected.jobType} />
@@ -381,33 +516,38 @@ export const ProductionScheduleView: React.FC = () => {
                 <Field label="Selling price" value={formatCurrency(Number(selected.manualSellingPrice) || 0, currency)} />
               </div>
 
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3">
-                <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-500 mb-2">
-                  <TrendingUp className="w-3.5 h-3.5" /> Profitability
-                </div>
+              <div className="modal-paper p-3">
+                <div className="modal-section-title mb-2"><span><TrendingUp className="mr-1 inline h-3.5 w-3.5" /> Profitability</span></div>
                 {profitLoading ? (
-                  <div className="flex items-center gap-2 text-slate-500">
+                  <div className="flex items-center gap-2 text-[#5d7573] dark:text-[#8faba8]">
                     <Loader2 className="w-4 h-4 animate-spin" /> Loading profitability…
                   </div>
                 ) : profitError ? (
-                  <div className="text-rose-600">{profitError}</div>
+                  <div className="text-rose-600 dark:text-rose-400">{profitError}</div>
                 ) : profit ? (
                   <div className="grid grid-cols-2 gap-2">
                     {Object.entries(profit)
                       .filter(([, v]) => typeof v === 'number' || typeof v === 'string')
                       .map(([k, v]) => (
                         <div key={k} className="flex items-center justify-between gap-2">
-                          <span className="text-slate-500 truncate">{humanize(k)}</span>
-                          <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
+                          <span className="truncate text-[#5d7573] dark:text-[#8faba8]">{humanize(k)}</span>
+                          <span className="font-mono font-semibold tabular-nums text-[#0f2b2a] dark:text-[#e6f1ef]">
                             {typeof v === 'number' ? formatCurrency(v, currency) : String(v)}
                           </span>
                         </div>
                       ))}
                   </div>
                 ) : (
-                  <div className="text-slate-400">No profitability data.</div>
+                  <div className="text-[#5d7573] dark:text-[#8faba8]">No profitability data recorded yet.</div>
                 )}
               </div>
+            </div>
+
+            <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] px-[22px] py-3.5 dark:border-white/10">
+              <span className="modal-status">{STATUS_LABEL[selected.status] || selected.status}</span>
+              <button type="button" onClick={() => setSelected(null)} className="btn btn-secondary modal-btn-secondary">
+                Close
+              </button>
             </div>
           </div>
         </div>
@@ -419,7 +559,7 @@ export const ProductionScheduleView: React.FC = () => {
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div>
-      <div className="text-[10px] uppercase font-bold text-slate-400">{label}</div>
+      <div className="text-2xs uppercase font-bold text-slate-400">{label}</div>
       <div className="text-slate-800 dark:text-slate-200 font-semibold mt-0.5">{value}</div>
     </div>
   );

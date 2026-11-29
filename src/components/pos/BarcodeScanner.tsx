@@ -79,25 +79,25 @@ export const BarcodeScanner: React.FC = () => {
                 </span>
                 <div>
                   <div className="font-semibold text-slate-900 dark:text-white">{result.name}</div>
-                  <div className="font-mono text-[11px] text-slate-500">
+                  <div className="font-mono text-2xs text-slate-500">
                     {result.sku}
                     {result.barcode ? ` · ${result.barcode}` : ''}
                   </div>
-                  <div className="mt-1 flex flex-wrap gap-2 text-[11px] text-slate-500">
+                  <div className="mt-1 flex flex-wrap gap-2 text-2xs text-slate-500">
                     <StatusBadge tone="info">{result.itemType}</StatusBadge>
                     <span>
-                      On hand: <strong className="tabular-nums">{result.availableQty ?? '—'}</strong>{' '}
-                      {result.unitLabel}
+                      On hand: <strong className="tabular-nums">{(result as any).availableQty ?? ((result as any).onHand != null ? Number((result as any).onHand) - Number((result as any).reservedQty || 0) : '—')}</strong>{' '}
+                      {(result as any).unitLabel ?? (result as any).usageUnit}
                     </span>
                   </div>
                 </div>
               </div>
               <div className="text-right">
-                <div className="text-[11px] uppercase text-slate-400">Price</div>
+                <div className="text-2xs uppercase text-slate-400">Price</div>
                 <div className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">
                   {formatCurrency(Number(result.salesPrice), currency)}
                 </div>
-                <div className="text-[11px] text-slate-500">
+                <div className="text-2xs text-slate-500">
                   Cost {formatCurrency(Number(result.unitCost), currency)}
                 </div>
               </div>

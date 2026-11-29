@@ -119,15 +119,22 @@ export const EnterBillModal: React.FC = () => {
         terms,
         billNumber: billNumber || undefined,
         memo: memo || undefined,
-        taxRate: String(taxRate),
-        lines: lines.map(l => ({
-          accountId: l.accountId ? Number(l.accountId) : undefined,
-          description: l.description.trim() || 'Supplier Purchase',
-          quantity: String(l.quantity),
-          unitCost: String(l.amount),
-          taxable: l.taxable,
-        })),
+        lines: lines.map(l => {
+          const qty = Number(l.quantity) || 1;
+          return {
+            accountId: l.accountId ? Number(l.accountId) : undefined,
+            description: l.description.trim() || 'Supplier Purchase',
+            quantity: String(qty),
+            unitCost: String(l.amount / qty),
+            useTaxRate: l.taxable ? String(taxRate) : '0',
+          };
+        }),
       });
+      if ((res as any).approvalRequired) {
+        triggerShortcutNotice?.((res as any).message || 'Bill requires approval before posting.');
+        setIsEnterBillOpen(false);
+        return;
+      }
       triggerShortcutNotice?.(`Posted Bill ${res.billNumber} to Accounts Payable & GL`);
       setIsEnterBillOpen(false);
     } catch (err: any) {
@@ -165,7 +172,7 @@ export const EnterBillModal: React.FC = () => {
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[560px]">
                     <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50/80 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:border-white/[0.06] dark:bg-white/[0.03] dark:text-slate-400">
+                      <tr className="border-b border-slate-200 bg-slate-50/80 text-2xs font-bold uppercase tracking-wider text-slate-500 dark:border-white/[0.06] dark:bg-white/[0.03] dark:text-slate-400">
                         <th className="px-2 py-2 text-left">Expense Account</th>
                         <th className="px-2 py-2 text-left">Description</th>
                         <th className="px-2 py-2 text-center w-14">Qty</th>
@@ -181,7 +188,7 @@ export const EnterBillModal: React.FC = () => {
                             <select
                               value={line.accountId}
                               onChange={e => handleAccountChange(line.id, e.target.value)}
-                              className="app-input !py-1.5 !text-xs"
+                              className="app-input !py-1.5 !text-body"
                               required
                             >
                               {expenseAccounts.map(acc => (
@@ -195,7 +202,7 @@ export const EnterBillModal: React.FC = () => {
                               value={line.description}
                               onChange={e => handleDescriptionChange(line.id, e.target.value)}
                               placeholder="Line memo..."
-                              className="app-input !py-1.5 !text-xs"
+                              className="app-input !py-1.5 !text-body"
                             />
                           </td>
                           <td className="px-2 py-2">
@@ -203,7 +210,7 @@ export const EnterBillModal: React.FC = () => {
                               type="number" min="1" step="1"
                               value={line.quantity}
                               onChange={e => handleQuantityChange(line.id, parseFloat(e.target.value) || 1)}
-                              className="app-input !w-14 !px-1.5 !py-1.5 text-center !text-xs"
+                              className="app-input !w-14 !px-1.5 !py-1.5 text-center !text-body"
                             />
                           </td>
                           <td className="px-2 py-2">
@@ -211,7 +218,7 @@ export const EnterBillModal: React.FC = () => {
                               type="number" step="0.01" min="0"
                               value={line.amount}
                               onChange={e => handleAmountChange(line.id, parseFloat(e.target.value) || 0)}
-                              className="app-input !w-20 !px-1.5 !py-1.5 text-right !text-xs"
+                              className="app-input !w-20 !px-1.5 !py-1.5 text-right !text-body"
                             />
                           </td>
                           <td className="px-2 py-2 text-center">
@@ -243,12 +250,12 @@ export const EnterBillModal: React.FC = () => {
                   <button
                     type="button"
                     onClick={addLine}
-                    className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-brand-600 transition-colors hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/10"
+                    className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-body font-semibold text-brand-600 transition-colors hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/10"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     Add Expense Line
                   </button>
-                  <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                  <div className="font-mono text-2xs text-slate-500 dark:text-slate-400">
                     {lines.length} line{lines.length === 1 ? '' : 's'}
                   </div>
                 </div>
@@ -283,7 +290,7 @@ export const EnterBillModal: React.FC = () => {
                 </select>
               </FormField>
               {selectedVendor && (
-                <div className="mt-2 rounded-lg bg-slate-50/80 p-2.5 text-[11px] dark:bg-white/[0.03]">
+                <div className="mt-2 rounded-lg bg-slate-50/80 p-2.5 text-2xs dark:bg-white/[0.03]">
                   <div className="font-semibold text-slate-700 dark:text-slate-200">{selectedVendor.companyName}</div>
                   {selectedVendor.email && <div className="text-slate-500 dark:text-slate-400">{selectedVendor.email}</div>}
                   {selectedVendor.phone && <div className="text-slate-500 dark:text-slate-400">{selectedVendor.phone}</div>}
@@ -334,7 +341,7 @@ export const EnterBillModal: React.FC = () => {
                     />
                   </FormField>
                 </div>
-                <div className="flex items-center justify-between rounded-lg bg-slate-50/80 px-3 py-2 text-[11px] dark:bg-white/[0.03]">
+                <div className="flex items-center justify-between rounded-lg bg-slate-50/80 px-3 py-2 text-2xs dark:bg-white/[0.03]">
                   <span className="text-slate-500 dark:text-slate-400">Tax Rate</span>
                   <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">
                     {(taxRate * 100).toFixed(1)}%
@@ -367,7 +374,7 @@ export const EnterBillModal: React.FC = () => {
           disabled={!canSubmit}
           busy={submitting}
           tone="slate"
-          left={<div className="text-[11px] text-slate-500 dark:text-slate-400">{selectedVendor?.companyName || 'No vendor selected'}</div>}
+          left={<div className="text-2xs text-slate-500 dark:text-slate-400">{selectedVendor?.companyName || 'No vendor selected'}</div>}
         />
       </form>
     </ModalShell>

@@ -1,6 +1,7 @@
 import type { Transaction } from '@electric-sql/pglite';
 import { AccountingError } from './accountingEngine.ts';
 import { formatDecimal4, parseDecimal4 } from '../lib/decimal.ts';
+import { divRoundBigInt } from './commercialHelpers.ts';
 
 /**
  * Read models for inventory.
@@ -115,7 +116,10 @@ export async function getInventoryItemDetail(
   for (const row of bom.rows as Array<Record<string, any>>) {
     const avgCost4 = parseDecimal4(row.raw_material_avg_cost);
     const qty4 = parseDecimal4(row.quantity_per_unit);
-    bomUnitCost4 += (avgCost4 * qty4) / 10000n;
+    // avg_cost is per PURCHASE unit; convert to per-USAGE-unit cost (÷ factor)
+    // before multiplying by the BOM quantity, which is expressed in usage units.
+    const cf4 = parseDecimal4(row.raw_material_conversion_factor) || 10000n;
+    bomUnitCost4 += divRoundBigInt(avgCost4 * qty4, cf4);
   }
 
   const onHand4 = parseDecimal4(item.on_hand);
@@ -284,7 +288,10 @@ export async function getBom(tx: Transaction, companyId: number, itemId: number)
   const components = (rows.rows as Array<Record<string, any>>).map(row => {
     const avgCost4 = parseDecimal4(row.raw_material_avg_cost);
     const qty4 = parseDecimal4(row.quantity_per_unit);
-    const extended4 = (avgCost4 * qty4) / 10000n;
+    // Convert the raw material's purchase-unit average cost to its usage-unit
+    // cost (÷ conversion_factor) before extending by the BOM quantity.
+    const cf4 = parseDecimal4(row.raw_material_conversion_factor) || 10000n;
+    const extended4 = divRoundBigInt(avgCost4 * qty4, cf4);
     unitCost4 += extended4;
     return {
       ...row,

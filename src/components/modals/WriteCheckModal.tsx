@@ -74,7 +74,7 @@ export const AmountControl: React.FC<AmountControlProps> = ({
   currencySymbol,
 }) => (
   <div className="relative">
-    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">
+    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-body font-semibold text-slate-400">
       {currencySymbol}
     </span>
     <input
@@ -105,7 +105,7 @@ export const WriteCheckModal: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const [bankAccountId, setBankAccountId] = useState<string>('');
-  const [checkNumber, setCheckNumber] = useState(`CHK-${Math.floor(3500 + Math.random() * 500)}`);
+  const [checkNumber, setCheckNumber] = useState('');
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [payee, setPayee] = useState('');
   const [amount, setAmount] = useState<number>(0);
@@ -144,8 +144,9 @@ export const WriteCheckModal: React.FC = () => {
     : 0;
   const balanceAfter = currentBankBalance - amount;
 
+  const linesTotal = lines.reduce((s, l) => s + (Number(l.amount) || 0), 0);
   const validLines = lines.length > 0 && lines.every(l => l.accountId && l.amount > 0);
-  const canSubmit = Boolean(payee.trim()) && amount > 0 && Boolean(bankAccountId) && validLines;
+  const canSubmit = Boolean(payee.trim()) && amount > 0 && Boolean(bankAccountId) && validLines && Math.abs(linesTotal - amount) < 0.005;
 
   const updateLine = (id: string, patch: Partial<SplitLine>) =>
     setLines(prev => prev.map(l => (l.id === id ? { ...l, ...patch } : l)));
@@ -156,6 +157,10 @@ export const WriteCheckModal: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!payee.trim() || amount <= 0 || !bankAccountId || !validLines) return;
+    if (Math.abs(lines.reduce((s, l) => s + (Number(l.amount) || 0), 0) - amount) >= 0.005) {
+      setError('Split lines must add up to the check amount.');
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
@@ -167,7 +172,7 @@ export const WriteCheckModal: React.FC = () => {
         checkNumber,
         memo: memo || 'Check written',
         lines: lines.map(l => ({ accountId: Number(l.accountId), amount: l.amount, memo })),
-      });
+      }, `check-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
       triggerShortcutNotice?.(`Check ${checkNumber} recorded and posted to General Ledger`);
       setIsWriteCheckOpen(false);
     } catch (err: any) {

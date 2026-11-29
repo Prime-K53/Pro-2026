@@ -736,16 +736,16 @@ async function main() {
     await runTest('Suite 4: FX, Budgets, Tax & Reports', 'USD Invoice & Payment Realized FX Gain (4900), USD Bill & Payment FX Loss (6900), Budgets vs Actual, Tax Summary, Saved Reports & Analytics', async () => {
       // Ensure 4900 (FX Gain) and 6900 (FX Loss) exist or let commercialHelpers auto-provision them
       const rate1 = await adminClient.request('PUT', '/api/fx/rates', {
-        body: { fromCurrency: 'USD', toCurrency: 'ZMW', rateDate: '2026-11-10', rate: 25.0, source: 'BOZ' },
+        body: { fromCurrency: 'USD', toCurrency: 'MWK', rateDate: '2026-11-10', rate: 25.0, source: 'BOZ' },
       });
       assert.equal(rate1.status, 201);
 
       const rate2 = await adminClient.request('PUT', '/api/fx/rates', {
-        body: { fromCurrency: 'USD', toCurrency: 'ZMW', rateDate: '2026-11-14', rate: 26.5, source: 'BOZ' },
+        body: { fromCurrency: 'USD', toCurrency: 'MWK', rateDate: '2026-11-14', rate: 26.5, source: 'BOZ' },
       });
       assert.equal(rate2.status, 201);
 
-      // Create USD 100 Invoice on 2026-11-10 (@ 25.00 = ZMW 2,500.00)
+      // Create USD 100 Invoice on 2026-11-10 (@ 25.00 = MWK 2,500.00)
       const usdInv = await adminClient.request('POST', '/api/invoices', {
         body: {
           customerId: permitCustId,
@@ -759,7 +759,7 @@ async function main() {
       assert.equal(usdInv.json.invoice.totalNum, 2500);
       await assertJournalBalanced(usdInv.json.invoice.journalTxnId);
 
-      // Settle USD 100 on 2026-11-14 (@ 26.50 = ZMW 2,650.00) -> Realized FX Gain of ZMW 150.00 on 4900!
+      // Settle USD 100 on 2026-11-14 (@ 26.50 = MWK 2,650.00) -> Realized FX Gain of MWK 150.00 on 4900!
       const usdPmt = await adminClient.request('POST', '/api/payments', {
         body: {
           customerId: permitCustId,
@@ -781,7 +781,7 @@ async function main() {
       const fxGainLine = pmtJe.json.entry.lines.find((l: any) => l.accountCode === '4900');
       assert.ok(fxGainLine && parseDecimal4(fxGainLine.credit) === parseDecimal4('150.0000'), 'Expected 150.00 credit to 4900 FX Gain');
 
-      // Create USD 100 Bill on 2026-11-10 (@ 25.00 = ZMW 2,500) & Pay on 2026-11-14 (@ 26.50 = ZMW 2,650) -> FX Loss 150 on 6900
+      // Create USD 100 Bill on 2026-11-10 (@ 25.00 = MWK 2,500) & Pay on 2026-11-14 (@ 26.50 = MWK 2,650) -> FX Loss 150 on 6900
       const usdBill = await adminClient.request('POST', '/api/bills', {
         body: {
           vendorId,

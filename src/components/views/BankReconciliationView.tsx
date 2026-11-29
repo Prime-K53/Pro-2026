@@ -271,7 +271,7 @@ export const BankReconciliationView: React.FC = () => {
                       {p.selected ? <CheckSquare className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> : <Square className="w-4 h-4 text-slate-300 dark:text-slate-600" />}
                       <div>
                         <div className="font-sans font-semibold text-slate-900 dark:text-white">{p.payee}</div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">{p.date} · {p.refNumber || p.type}</div>
+                        <div className="text-2xs text-slate-500 dark:text-slate-400">{p.date} · {p.refNumber || p.type}</div>
                       </div>
                     </div>
                     <div className="font-bold tabular-nums">{formatCurrency(Math.abs(p.amount), currency)}</div>
@@ -305,7 +305,7 @@ export const BankReconciliationView: React.FC = () => {
                       {d.selected ? <CheckSquare className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> : <Square className="w-4 h-4 text-slate-300 dark:text-slate-600" />}
                       <div>
                         <div className="font-sans font-semibold text-slate-900 dark:text-white">{d.payee}</div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">{d.date} · {d.refNumber || d.type}</div>
+                        <div className="text-2xs text-slate-500 dark:text-slate-400">{d.date} · {d.refNumber || d.type}</div>
                       </div>
                     </div>
                     <div className="font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">+{formatCurrency(d.amount, currency)}</div>
@@ -345,11 +345,11 @@ export const BankReconciliationView: React.FC = () => {
           </div>
           <div className="flex items-center gap-6 text-xs">
             <div>
-              <div className="text-slate-500 dark:text-slate-400 text-[10px] uppercase">Cleared Ending Balance</div>
+              <div className="text-slate-500 dark:text-slate-400 text-2xs uppercase">Cleared Ending Balance</div>
               <div className="font-bold text-sm tabular-nums text-slate-900 dark:text-white">{formatCurrency(preview?.clearedEndingBalance ?? 0, currency)}</div>
             </div>
             <div>
-              <div className="text-slate-500 dark:text-slate-400 text-[10px] uppercase">Difference</div>
+              <div className="text-slate-500 dark:text-slate-400 text-2xs uppercase">Difference</div>
               <div className={`text-lg font-bold tabular-nums ${preview?.differenceExactZero ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
                 {formatCurrency(preview?.difference ?? 0, currency)}
               </div>

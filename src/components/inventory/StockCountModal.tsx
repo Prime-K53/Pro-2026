@@ -221,12 +221,12 @@ export const StockCountModal: React.FC<StockCountModalProps> = ({
                           <button
                             type="button"
                             onClick={() => update(line.key, { countedQty: String(row.systemQty) })}
-                            className="shrink-0 rounded-lg bg-slate-100 px-2 py-1.5 text-[10px] font-semibold text-slate-600 transition hover:bg-slate-200 dark:bg-white/10 dark:text-slate-300 dark:hover:bg-white/15"
+                            className="shrink-0 rounded-lg bg-slate-100 px-2 py-1.5 text-2xs font-semibold text-slate-600 transition hover:bg-slate-200 dark:bg-white/10 dark:text-slate-300 dark:hover:bg-white/15"
                           >
                             Match system
                           </button>
                         </div>
-                        <div className="flex items-center justify-between gap-2 text-[10px]">
+                        <div className="flex items-center justify-between gap-2 text-2xs">
                           <span className="text-slate-400">System {row.systemQty}</span>
                           <span
                             className={`font-mono font-bold ${
@@ -250,7 +250,7 @@ export const StockCountModal: React.FC<StockCountModalProps> = ({
             <button
               type="button"
               onClick={() => setLines(prev => [...prev, newLine()])}
-              className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px]"
+              className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-2xs"
             >
               <Plus className="h-3.5 w-3.5" />
               Add line
@@ -265,7 +265,7 @@ export const StockCountModal: React.FC<StockCountModalProps> = ({
           </div>
 
           {error && (
-            <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700 lg:col-span-2 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+            <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-body text-rose-700 lg:col-span-2 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>{error}</span>
             </div>

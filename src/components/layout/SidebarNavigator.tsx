@@ -325,7 +325,7 @@ export const SidebarNavigator: React.FC = () => {
       {/* Sidebar Footer — reflects the verified server session */}
       {!collapsed ? (
         <div className="space-y-2 border-t border-slate-200/80 p-3.5 dark:border-white/[0.06]">
-          <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-400">
+          <div className="flex items-center justify-between gap-2 text-2xs text-slate-600 dark:text-slate-400">
             <span className="flex min-w-0 items-center gap-1.5 font-semibold">
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-emerald-50 dark:bg-emerald-500/10">
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -334,11 +334,11 @@ export const SidebarNavigator: React.FC = () => {
                 {activeCompany?.name || 'Authenticated company'}
               </span>
             </span>
-            <span className="shrink-0 rounded-md bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-700 ring-1 ring-emerald-200/70 ring-inset dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/20">
+            <span className="shrink-0 rounded-md bg-emerald-50 px-2 py-0.5 font-mono text-2xs font-bold text-emerald-700 ring-1 ring-emerald-200/70 ring-inset dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/20">
               Verified
             </span>
           </div>
-          <div className="text-[11px] text-slate-600 dark:text-slate-400">
+          <div className="text-2xs text-slate-600 dark:text-slate-400">
             {activeCompany ? `${activeCompany.role} · Server-verified access` : 'Server-verified access'}
           </div>
         </div>
@@ -389,7 +389,7 @@ export const SidebarNavigator: React.FC = () => {
             className={`animate-pop-enter relative z-10 flex h-full w-72 max-w-[80vw] flex-col overflow-y-auto border-r shadow-pop ${themeBg}`}
           >
             <div className="flex items-center justify-between border-b border-slate-200/80 px-4 py-3 dark:border-white/[0.06]">
-              <span className="text-[10px] font-bold tracking-[0.14em] text-slate-500 uppercase dark:text-slate-400">
+              <span className="text-2xs font-bold tracking-[0.14em] text-slate-500 uppercase dark:text-slate-400">
                 Navigation
               </span>
               <button

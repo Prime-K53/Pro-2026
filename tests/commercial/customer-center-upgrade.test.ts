@@ -66,7 +66,7 @@ async function main() {
       openingBalance: 1000,
       openingBalanceDate: '2026-11-01',
       isTaxExempt: true,
-      currencyCode: 'ZMW',
+      currencyCode: 'MWK',
     });
     assert.equal(created.status, 201, created.text);
     const customer = created.json.customer;
@@ -182,7 +182,7 @@ async function main() {
     // 5. FX revaluation preview/post/idempotency
     const rate = await request('PUT', '/api/fx/rates', {
       fromCurrency: 'USD',
-      toCurrency: 'ZMW',
+      toCurrency: 'MWK',
       rateDate: '2026-11-01',
       rate: 18,
     });
@@ -209,7 +209,7 @@ async function main() {
 
     const closingRate = await request('PUT', '/api/fx/rates', {
       fromCurrency: 'USD',
-      toCurrency: 'ZMW',
+      toCurrency: 'MWK',
       rateDate: '2026-11-30',
       rate: 19,
     });

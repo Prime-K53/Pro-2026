@@ -127,7 +127,7 @@ export const CustomerBranchesTab: React.FC<CustomerBranchesTabProps> = ({ custom
       icon={<MapPin className="h-4 w-4 text-brand-600" />}
       actions={
         <div className="flex items-center gap-2">
-          <label className="flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+          <label className="flex cursor-pointer items-center gap-1.5 text-2xs font-semibold text-slate-500 dark:text-slate-400">
             <input
               type="checkbox"
               checked={showInactive}
@@ -189,12 +189,12 @@ export const CustomerBranchesTab: React.FC<CustomerBranchesTabProps> = ({ custom
                       )}
                     </div>
                     {branch.address && (
-                      <div className="mt-0.5 truncate text-[12px] text-slate-500 dark:text-slate-400">
+                      <div className="mt-0.5 truncate text-caption text-slate-500 dark:text-slate-400">
                         {branch.address}
                       </div>
                     )}
                     {(branch.phone || branch.deliveryInstructions) && (
-                      <div className="mt-0.5 flex flex-wrap items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-3 text-2xs text-slate-500 dark:text-slate-400">
                         {branch.phone && (
                           <span className="font-mono tabular-nums">{branch.phone}</span>
                         )}
@@ -288,7 +288,7 @@ export const CustomerBranchesTab: React.FC<CustomerBranchesTabProps> = ({ custom
               </FormField>
             </div>
             <div className="flex flex-wrap gap-4">
-              <label className="flex cursor-pointer items-center gap-2 text-[13px] text-slate-700 dark:text-slate-300">
+              <label className="flex cursor-pointer items-center gap-2 text-body text-slate-700 dark:text-slate-300">
                 <input
                   type="checkbox"
                   checked={!!form.isBillingDefault}
@@ -298,7 +298,7 @@ export const CustomerBranchesTab: React.FC<CustomerBranchesTabProps> = ({ custom
                 <Star className="h-3.5 w-3.5" />
                 Billing default
               </label>
-              <label className="flex cursor-pointer items-center gap-2 text-[13px] text-slate-700 dark:text-slate-300">
+              <label className="flex cursor-pointer items-center gap-2 text-body text-slate-700 dark:text-slate-300">
                 <input
                   type="checkbox"
                   checked={!!form.isShippingDefault}
@@ -310,7 +310,7 @@ export const CustomerBranchesTab: React.FC<CustomerBranchesTabProps> = ({ custom
               </label>
             </div>
             {error && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-[13px] text-rose-800 dark:border-rose-500/25 dark:bg-rose-500/10 dark:text-rose-200">
+              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-body text-rose-800 dark:border-rose-500/25 dark:bg-rose-500/10 dark:text-rose-200">
                 {error}
               </div>
             )}

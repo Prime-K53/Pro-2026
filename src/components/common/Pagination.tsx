@@ -38,7 +38,7 @@ export const Pagination: React.FC<PaginationProps> = ({
   return (
     <nav
       aria-label="Pagination"
-      className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 text-[12px] text-slate-600 dark:border-white/[0.08] dark:text-slate-300"
+      className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 text-caption text-slate-600 dark:border-white/[0.08] dark:text-slate-300"
     >
       <span className="font-mono tabular-nums">
         Showing {first}–{last} of {total} {label}
@@ -51,7 +51,7 @@ export const Pagination: React.FC<PaginationProps> = ({
             <select
               value={pageSize}
               onChange={e => onPageSizeChange(Number(e.target.value))}
-              className="min-h-[32px] rounded-lg border border-slate-300 bg-white px-2 py-1 font-mono text-[12px] text-slate-800 dark:border-white/15 dark:bg-slate-900 dark:text-slate-100"
+              className="min-h-[32px] rounded-lg border border-slate-300 bg-white px-2 py-1 font-mono text-caption text-slate-800 dark:border-white/15 dark:bg-slate-900 dark:text-slate-100"
               aria-label="Rows per page"
             >
               {pageSizeOptions.map(size => (
@@ -74,7 +74,7 @@ export const Pagination: React.FC<PaginationProps> = ({
             <ChevronLeft className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             <span>Prev</span>
           </button>
-          <span className="px-2 font-mono text-[12px] font-semibold tabular-nums">
+          <span className="px-2 font-mono text-caption font-semibold tabular-nums">
             {safePage} / {pageCount}
           </span>
           <button

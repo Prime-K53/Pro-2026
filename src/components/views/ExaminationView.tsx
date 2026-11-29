@@ -13,6 +13,7 @@ import { formatCurrency, getCurrencySymbol } from '../../utils/currency';
 import { appDialog } from '../../design-system';
 import { AdvancedActionsMenu } from '../actions/AdvancedActionsMenu';
 import { ExamGroupWorkflowModal } from './ExamGroupWorkflowModal';
+import { PageShell, PageHeader, MetricTile } from '../common/ui';
 import { useExamGroupSelection } from '../../hooks/useExamGroupSelection';
 import { resolveActions } from '../../actions/evaluateActions';
 import type { ActionEligibilityContext, AdvancedActionDefinition } from '../../actions/types';
@@ -37,6 +38,7 @@ import {
   Ban,
   ShieldCheck,
   Package,
+  Sparkles,
 } from 'lucide-react';
 import {
   buildPaperStockFromInventoryItem,
@@ -90,7 +92,7 @@ export const ExaminationView: React.FC = () => {
     triggerShortcutNotice,
   } = useAccounting();
   const { activeCompany, hasPermission, authenticated, permissions } = useAuth();
-  const canReadCosts = hasPermission('estimates:read_costs');
+  const canReadCosts = hasPermission('exams:view_confidential');
   const currency = companyProfile.currency || 'K';
   const currencySymbol = getCurrencySymbol(currency);
 
@@ -118,6 +120,10 @@ export const ExaminationView: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPaperIds, setSelectedPaperIds] = useState<string[]>([]);
+  // Selecting a class summary opens its own subject-paper production queue.
+  // Keep only the stable group key in state; the authoritative papers continue
+  // to come from the current server-backed examination data.
+  const [selectedClassQueueKey, setSelectedClassQueueKey] = useState<string | null>(null);
 
   // Batch / New Exam Job Modal state
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -127,6 +133,12 @@ export const ExaminationView: React.FC = () => {
   const [schoolCustomerId, setSchoolCustomerId] = useState(
     customers.find(c => c.customerType === 'school')?.id || customers[0]?.id || ''
   );
+  useEffect(() => {
+    if (!schoolCustomerId || schoolCustomerId === 'all') {
+      const first = customers.find(c => c.customerType === 'school')?.id || customers[0]?.id;
+      if (first) setSchoolCustomerId(String(first));
+    }
+  }, [customers, schoolCustomerId]);
   const [assessmentName, setAssessmentName] = useState('Term 2 End-of-Term Examinations');
   const [paperSize, setPaperSize] = useState<ExamPaper['paperSize']>('A4');
   const [printSide, setPrintSide] = useState<ExamPaper['printSide']>('Duplex');
@@ -204,6 +216,11 @@ export const ExaminationView: React.FC = () => {
   const [selectedContractId, setSelectedContractId] = useState('');
   const [selectedAssessmentNumber, setSelectedAssessmentNumber] = useState<number | ''>('');
   const [invoiceNotes, setInvoiceNotes] = useState('');
+  // Invoice modal UI-only state (design pass; does not alter the submitted payload)
+  const [invDiscount, setInvDiscount] = useState('');
+  const [invCharge, setInvCharge] = useState('');
+  const [invDiscountMode, setInvDiscountMode] = useState<'K' | '%'>('K');
+  const [invAiPrompt, setInvAiPrompt] = useState('');
 
   // Filtering logic
   const filteredPapers = useMemo(() => {
@@ -296,6 +313,20 @@ export const ExaminationView: React.FC = () => {
 
     return Array.from(groups.values());
   }, [filteredPapers, customers]);
+
+  const selectedClassQueue = useMemo(
+    () => classSummaries.find(cls => cls.key === selectedClassQueueKey) ?? null,
+    [classSummaries, selectedClassQueueKey]
+  );
+  const queuePapers = selectedClassQueue?.papers ?? filteredPapers;
+
+  // A changed school/search/status filter can remove the selected class.
+  // Return to the summary instead of leaving the user on an empty drill-down.
+  useEffect(() => {
+    if (selectedClassQueueKey && !selectedClassQueue) {
+      setSelectedClassQueueKey(null);
+    }
+  }, [selectedClassQueueKey, selectedClassQueue]);
 
   // Selection helpers
   const selectedPapers = useMemo(
@@ -737,7 +768,23 @@ export const ExaminationView: React.FC = () => {
   const consolidatedTax = invoiceIncludeTax
     ? Math.round(consolidatedSubtotal * companyProfile.salesTaxRate * 100) / 100
     : 0;
-  const consolidatedTotal = Math.round((consolidatedSubtotal + consolidatedTax) * 100) / 100;
+  // Client-side receipt preview for the invoice modal (design pass only).
+  const invDiscountAmount = (() => {
+    const raw = Number(invDiscount);
+    if (!Number.isFinite(raw) || raw <= 0) return 0;
+    const amt = invDiscountMode === '%'
+      ? (consolidatedSubtotal * raw) / 100
+      : raw;
+    return Math.min(Math.round(amt * 100) / 100, consolidatedSubtotal);
+  })();
+  const invChargeAmount = (() => {
+    const raw = Number(invCharge);
+    return Number.isFinite(raw) && raw > 0 ? Math.round(raw * 100) / 100 : 0;
+  })();
+  const invPreviewTotal = Math.max(
+    0,
+    Math.round((consolidatedSubtotal - invDiscountAmount + invChargeAmount + consolidatedTax) * 100) / 100,
+  );
 
   const buildExamActionContext = (record: any, pendingId?: string | null): ActionEligibilityContext<any> => ({
     authenticated,
@@ -752,7 +799,7 @@ export const ExaminationView: React.FC = () => {
   });
 
   const renderClassActions = (cls: any) => {
-    const uninvoicedIds = cls.papers.filter((p: any) => p.status !== 'invoiced').map((p: any) => p.id);
+    const uninvoicedIds = cls.papers.filter((p: any) => p.status === 'delivered').map((p: any) => p.id);
     const defs: AdvancedActionDefinition<any>[] = [
       {
         id: 'exam.preview-class-sheet',
@@ -926,7 +973,7 @@ export const ExaminationView: React.FC = () => {
         try { await updateExamPaperStatus(paper.id, 'packed', { packageCount: count, sealReference: seal || null }); triggerShortcutNotice(`Packed ${paper.jobNumber}.`); } catch (err: any) { triggerShortcutNotice(err?.message || 'The server rejected the packing record.', 'error'); }
       } });
     }
-    if (paper.status === 'completed' || paper.status === 'qc_passed' || paper.status === 'packed') {
+    if (paper.status === 'completed' || paper.status === 'packed') {
       defs.push({ id: 'exam.dispatch', label: 'Record Dispatch', icon: <Truck className="w-3.5 h-3.5 text-indigo-600" />, group: 'process', groupLabel: 'Dispatch', requiredPermission: 'exams:dispatch', execute: async () => { try { await updateExamPaperStatus(paper.id, 'dispatched'); triggerShortcutNotice(`Dispatched ${paper.jobNumber}.`); } catch (err: any) { triggerShortcutNotice(err?.message || 'The server rejected the dispatch.', 'error'); } } });
     }
     if (['completed', 'qc_passed', 'packed', 'dispatched'].includes(paper.status)) {
@@ -966,1041 +1013,611 @@ export const ExaminationView: React.FC = () => {
     );
   };
 
-  return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
-            Examination Printing & Per-Learner Class Billing
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Schools are billed per learner in each class (not per subject), while every subject paper calculates real paper & toner cost from Raw Materials.
-          </p>
-        </div>
+  const statusTabs = [
+    { id: 'all', label: 'All' },
+    { id: 'queued', label: 'Queued' },
+    { id: 'printing', label: 'Printing' },
+    { id: 'qc_hold', label: 'QC Hold' },
+    { id: 'qc_passed', label: 'QC Passed' },
+    { id: 'completed', label: 'Completed' },
+    { id: 'packed', label: 'Packed' },
+    { id: 'dispatched', label: 'Dispatched' },
+    { id: 'delivered', label: 'Delivered' },
+    { id: 'invoiced', label: 'Invoiced' },
+    { id: 'cancelled', label: 'Cancelled' },
+  ] as const;
 
-        <div className="flex items-center gap-2">
-          {selectedPapers.length > 0 && (
-            <button
-              onClick={() => handleOpenConsolidatedReview()}
-              disabled={hasMultipleSchoolsSelected}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs shadow-xs transition-all active:scale-95"
-            >
-              <FileText className="w-4 h-4" />
-              <span>
-                Invoice Selected ({selectedClassBillingGroups.length} Classes / {selectedPapers.length} Papers · {formatCurrency(consolidatedSubtotal, currency)})
-              </span>
+  const paperStatusPill = (paper: ExamPaper) => {
+    const base = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-2xs font-medium ring-1 ring-inset';
+    if (paper.status === 'queued') return <span className={`${base} bg-slate-100 text-slate-700 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700`}><Clock className="h-3 w-3" />Queued</span>;
+    if (paper.status === 'printing') return <span className={`${base} bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/20`}><Printer className="h-3 w-3" />On Press</span>;
+    if (paper.status === 'qc_hold') return <span className={`${base} bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-500/20`}><AlertCircle className="h-3 w-3" />QC Hold</span>;
+    if (paper.status === 'completed' || paper.status === 'qc_passed') return <span className={`${base} bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/20`}><CheckCircle2 className="h-3 w-3" />QC Passed</span>;
+    if (paper.status === 'packed') return <span className={`${base} bg-indigo-50 text-indigo-700 ring-indigo-200 dark:bg-indigo-500/10 dark:text-indigo-300 dark:ring-indigo-500/20`}><Package className="h-3 w-3" />Packed</span>;
+    if (paper.status === 'dispatched') return <span className={`${base} bg-violet-50 text-violet-700 ring-violet-200 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-500/20`}><Truck className="h-3 w-3" />Dispatched</span>;
+    if (paper.status === 'cancelled') return <span className={`${base} bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-500/20`}><Ban className="h-3 w-3" />Cancelled</span>;
+    if (paper.status === 'delivered') return <span className={`${base} bg-sky-50 text-sky-700 ring-sky-200 dark:bg-sky-500/10 dark:text-sky-300 dark:ring-sky-500/20`}><Truck className="h-3 w-3" />Delivered</span>;
+    if (paper.status === 'invoiced') return (
+      <button onClick={() => openLinkedInvoicePreview(paper)} title="Preview Linked Invoice" className={`${base} bg-teal-50 text-teal-700 ring-teal-200 hover:bg-teal-100 dark:bg-teal-500/10 dark:text-teal-300 dark:ring-teal-500/20`}>
+        <FileText className="h-3 w-3" />{paper.linkedInvoiceNumber ? `Invoiced ${paper.linkedInvoiceNumber}` : 'Invoiced'}
+      </button>
+    );
+    return <span className={`${base} bg-slate-100 text-slate-700 ring-slate-200`}>{paper.status}</span>;
+  };
+
+  return (
+    <PageShell>
+      <PageHeader
+        title="Examination Printing"
+        subtitle="Per-learner class billing, production, delivery, and consolidated invoicing."
+        icon={<BookOpen className="h-4 w-4" />}
+        actions={
+          <>
+            {selectedPapers.length > 0 && (
+              <button
+                onClick={() => handleOpenConsolidatedReview()}
+                disabled={hasMultipleSchoolsSelected}
+                className="btn btn-primary btn-sm disabled:opacity-50"
+              >
+                <FileText className="h-3.5 w-3.5" />
+                Invoice {selectedClassBillingGroups.length} class{selectedClassBillingGroups.length === 1 ? '' : 'es'} · {formatCurrency(consolidatedSubtotal, currency)}
+              </button>
+            )}
+            <button onClick={openExamReconciliation} className="btn btn-secondary btn-sm">
+              <ShieldCheck className="h-3.5 w-3.5" /> Reconciliation
             </button>
-          )}
+            <button
+              onClick={() => {
+                setBatchSubmissionId(`exam-sub-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+                setIsAddModalOpen(true);
+              }}
+              className="btn btn-primary btn-sm"
+            >
+              <Plus className="h-3.5 w-3.5" /> Schedule Exams
+            </button>
+          </>
+        }
+      />
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <MetricTile label="Press Queue" value={`${queuedOrPrintingCount} papers`} hint={`${readyToInvoiceCount} delivered & ready`} icon={<Printer className="h-4 w-4" />} tone="amber" compact />
+        <MetricTile label="Ready Billing" value={formatCurrency(readyClassRevenue, currency)} hint="Per-learner class value" icon={<FileText className="h-4 w-4" />} tone="blue" compact />
+        <MetricTile label="Material Cost" value={formatCurrency(totalExamProfit.matSum, currency)} hint={`Across ${examPapers.length} papers`} icon={<BookOpen className="h-4 w-4" />} tone="amber" compact />
+        <MetricTile label="Real Profit" value={formatCurrency(totalExamProfit.profit, currency)} hint={`${totalExamProfit.revSum > 0 ? ((totalExamProfit.profit / totalExamProfit.revSum) * 100).toFixed(1) : '0.0'}% gross margin`} icon={<TrendingUp className="h-4 w-4" />} tone="emerald" compact />
+      </div>
+
+      <div className="surface p-3 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+          <label className="block">
+            <span className="text-2xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Batch workflow</span>
+            <select
+              value={selectedBatchId ?? ''}
+              onChange={e => setSelectedBatchId(e.target.value ? Number(e.target.value) : null)}
+              className="mt-1 app-input h-9 text-sm min-w-[240px]"
+              aria-label="Select examination batch"
+            >
+              <option value="">Select examination batch…</option>
+              {examBatches.map(b => (
+                <option key={b.backendId} value={b.backendId}>{b.className} · {b.assessmentName}</option>
+              ))}
+            </select>
+          </label>
           <button
-            onClick={openExamReconciliation}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-bold text-xs shadow-xs transition-all active:scale-95"
-          >
-            <ShieldCheck className="w-4 h-4" />
-            <span>Reconciliation</span>
-          </button>
-          <select
-            value={selectedBatchId ?? ''}
-            onChange={e => setSelectedBatchId(e.target.value ? Number(e.target.value) : null)}
-            className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-bold text-xs max-w-[220px]"
-            aria-label="Select examination batch"
-          >
-            <option value="">Select examination batch…</option>
-            {examBatches.map(b => (
-              <option key={b.backendId} value={b.backendId}>
-                {b.className} · {b.assessmentName}
-              </option>
-            ))}
-          </select>
-          <button
-            onClick={() => {
-              if (resolvedGroup) setWorkflowGroupId(resolvedGroup.examBatchGroupId);
-            }}
+            onClick={() => { if (resolvedGroup) setWorkflowGroupId(resolvedGroup.examBatchGroupId); }}
             disabled={!resolvedGroup}
             title={
               groupError
                 ? groupError
                 : groupStatus === 'empty'
-                ? selectedBatchId == null
-                  ? 'Select an examination batch first.'
-                  : 'The selected examination batch has not been prepared into a production group.'
+                ? selectedBatchId == null ? 'Select an examination batch first.' : 'The selected examination batch has not been prepared into a production group.'
                 : undefined
             }
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs shadow-xs transition-all active:scale-95"
+            className="btn btn-secondary btn-sm disabled:opacity-50"
           >
-            <Printer className="w-4 h-4" />
-            <span>Generate Production &amp; Invoice</span>
+            <Printer className="h-3.5 w-3.5" /> Generate Production &amp; Invoice
           </button>
-          <button
-            onClick={() => {
-              setBatchSubmissionId(`exam-sub-${Date.now()}-${Math.random().toString(36).slice(2)}`);
-              setIsAddModalOpen(true);
-            }}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-xs transition-all active:scale-95"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Schedule Class / Subject Exams</span>
-          </button>
+        </div>
+        <div className="text-caption text-slate-500 dark:text-slate-400">
+          {groupError ? <span className="text-rose-600 dark:text-rose-400">{groupError}</span>
+            : groupStatus === 'empty' && selectedBatchId != null ? 'Selected batch is not prepared into a production group yet.'
+            : null}
         </div>
       </div>
 
-      {groupError && (
-        <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-[11px] text-rose-800 dark:text-rose-200">
-          {groupError}
-        </div>
-      )}
-      {groupStatus === 'empty' && selectedBatchId != null && !groupError && (
-        <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-500">
-          The selected examination batch has not been prepared into a production group. Schedule it to enable one-click production &amp; invoicing.
-        </div>
-      )}
+        {hasMultipleSchoolsSelected && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>Multiple schools selected. Consolidated invoicing works for one school at a time.</span>
+            </div>
+            <button onClick={() => setSelectedPaperIds([])} className="text-xs font-semibold underline underline-offset-2">Clear selection</button>
+          </div>
+        )}
 
-      {/* Warning if multiple schools selected */}
-      {hasMultipleSchoolsSelected && (
-        <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 flex items-center justify-between text-xs text-amber-800 dark:text-amber-300">
-          <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>
-              Multiple schools selected. A consolidated examination invoice can only combine classes & subjects from one school at a time.
-            </span>
+        <section className="surface p-4">
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <input type="text" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="Search school, class, subject, job..." className="app-input h-9 pl-8 text-sm sm:w-[280px]" />
+                </div>
+                <select value={selectedSchoolFilter} onChange={e => setSelectedSchoolFilter(e.target.value)} className="app-input h-9 w-auto text-sm">
+                  <option value="all">All schools ({customers.length})</option>
+                  {customers.map(c => <option key={c.id} value={c.id}>{c.companyName}</option>)}
+                </select>
+                {selectedSchoolFilter !== 'all' && (
+                  <button onClick={() => handleSelectReadyForSchool(selectedSchoolFilter)} className="btn btn-secondary btn-sm">Select ready papers</button>
+                )}
+              </div>
+              <div className="text-2xs text-slate-500 dark:text-slate-400">{filteredPapers.length} paper{filteredPapers.length === 1 ? '' : 's'} · {classSummaries.length} class group{classSummaries.length === 1 ? '' : 's'}</div>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {statusTabs.map(tab => (
+                <button key={tab.id} onClick={() => setStatusFilter(tab.id)} className={`rounded-md px-2.5 py-1 text-2xs font-medium transition ${statusFilter === tab.id ? 'bg-slate-900 text-white dark:bg-brand-500 dark:text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/[0.05] dark:text-slate-300'}`}>
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           </div>
-          <button
-            onClick={() => setSelectedPaperIds([])}
-            className="font-bold underline ml-4 whitespace-nowrap"
-          >
-            Clear Selection
-          </button>
-        </div>
-      )}
+        </section>
 
-      {/* KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div>
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-              Active Press Queue
+        {!selectedClassQueue && (
+          <section className="surface overflow-hidden">
+            <div className="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-white/[0.08] px-4 py-3">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Class Billing Ledger</h2>
+                <p className="text-2xs text-slate-500 dark:text-slate-400">Per-learner class charges with accumulated paper and toner cost.</p>
+              </div>
+              <span className="text-2xs font-medium text-slate-500 dark:text-slate-400">{classSummaries.length} groups</span>
             </div>
-            <div className="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 tabular-nums">
-              {queuedOrPrintingCount} Papers
-            </div>
-            <div className="text-[11px] text-slate-500 mt-1">
-              {readyToInvoiceCount} completed & ready
-            </div>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-            <Printer className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div>
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-              Ready Class Billing
-            </div>
-            <div className="text-xl font-bold font-mono text-blue-600 dark:text-blue-400 mt-1 tabular-nums">
-              {formatCurrency(readyClassRevenue, currency)}
-            </div>
-            <div className="text-[11px] text-slate-500 mt-1">
-              Per-learner class value ready
-            </div>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-            <FileText className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div>
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-              Paper & Toner Cost
-            </div>
-            <div className="text-xl font-bold font-mono text-amber-600 dark:text-amber-400 mt-1 tabular-nums">
-              {formatCurrency(totalExamProfit.matSum, currency)}
-            </div>
-            <div className="text-[11px] text-slate-500 mt-1">
-              Raw material cost across {examPapers.length} papers
-            </div>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
-            <BookOpen className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div>
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-              Real Exam Profit
-            </div>
-            <div className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
-              {formatCurrency(totalExamProfit.profit, currency)}
-            </div>
-            <div className="text-[11px] text-slate-500 mt-1 font-mono">
-              {totalExamProfit.revSum > 0
-                ? ((totalExamProfit.profit / totalExamProfit.revSum) * 100).toFixed(1)
-                : '0.0'}
-              % gross margin
-            </div>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-            <TrendingUp className="w-5 h-5" />
-          </div>
-        </div>
-      </div>
-
-      {/* Filter Bar + Quick School Batch Selector */}
-      <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={selectedSchoolFilter}
-            onChange={e => setSelectedSchoolFilter(e.target.value)}
-            className="bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-900 dark:text-slate-100 outline-none"
-          >
-            <option value="all">All Schools ({customers.length})</option>
-            {customers.map(c => (
-              <option key={c.id} value={c.id}>
-                {c.companyName}
-              </option>
-            ))}
-          </select>
-
-          {selectedSchoolFilter !== 'all' && (
-            <button
-              onClick={() => handleSelectReadyForSchool(selectedSchoolFilter)}
-              className="px-2.5 py-1.5 rounded-lg border border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-xs font-semibold hover:bg-blue-100 transition-colors"
-            >
-              Select Ready Papers for School
-            </button>
-          )}
-
-          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg text-xs">
-            {[
-              { id: 'all', label: 'All' },
-              { id: 'queued', label: 'Queued' },
-              { id: 'printing', label: 'Printing' },
-              { id: 'qc_hold', label: 'QC Hold' },
-              { id: 'completed', label: 'QC Passed' },
-              { id: 'packed', label: 'Packed' },
-              { id: 'dispatched', label: 'Dispatched' },
-              { id: 'delivered', label: 'Delivered' },
-              { id: 'invoiced', label: 'Invoiced' },
-              { id: 'cancelled', label: 'Cancelled' },
-            ].map(tab => (
-              <button
-                key={tab.id}
-                onClick={() => setStatusFilter(tab.id)}
-                className={`px-2.5 py-1 rounded-md transition-colors ${
-                  statusFilter === tab.id
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="relative w-full sm:w-64">
-          <Search className="w-4 h-4 absolute left-3 top-2 text-slate-400" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            placeholder="Search school, class, subject..."
-            className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-850 text-xs text-slate-900 dark:text-slate-100 outline-none"
-          />
-        </div>
-      </div>
-
-      {/* Class-Level Per-Learner Billing & Profitability Summary */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-        <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div>
-            <h2 className="font-bold text-sm text-slate-900 dark:text-white">
-              Class-Level Billing & Real Profitability (Per Learner × Class)
-            </h2>
-            <p className="text-[11px] text-slate-500">
-              Subjects in the same class share one per-learner charge; paper & toner costs accumulate across every subject paper printed for that class.
-            </p>
-          </div>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase tracking-wider font-bold text-[10px] border-b border-slate-200 dark:border-slate-800">
-              <tr>
-                <th className="px-4 py-2.5">SCHOOL / ASSESSMENT</th>
-                <th className="px-4 py-2.5">CLASS</th>
-                <th className="px-4 py-2.5">SUBJECTS INCLUDED</th>
-                <th className="px-4 py-2.5 text-right">LEARNERS × RATE</th>
-                <th className="px-4 py-2.5 text-right">CLASS BILLING</th>
-                <th className="px-4 py-2.5 text-right">PAPER + TONER COST</th>
-                <th className="px-4 py-2.5 text-right">CLASS PROFIT</th>
-                <th className="px-4 py-2.5 text-right">ACTIONS</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono">
-              {classSummaries.map(cls => {
-                const margin = cls.classRevenue > 0 ? (cls.realProfit / cls.classRevenue) * 100 : 0;
-                const uninvoicedIds = cls.papers
-                  .filter(p => p.status !== 'invoiced')
-                  .map(p => p.id);
-                return (
-                  <tr key={cls.key} className="hover:bg-slate-50 dark:hover:bg-slate-850/50">
-                    <td className="px-4 py-2.5 font-sans">
-                      <div className="font-semibold text-slate-900 dark:text-white">
-                        {cls.schoolName}
-                      </div>
-                      <div className="text-[11px] text-slate-500">{cls.assessmentName}</div>
-                    </td>
-                    <td className="px-4 py-2.5 font-sans font-bold text-slate-800 dark:text-slate-200">
-                      {cls.className}
-                    </td>
-                    <td className="px-4 py-2.5 font-sans text-[11px] text-slate-600 dark:text-slate-300">
-                      <div>{cls.papers.map(p => `${p.subjectName} (${p.pages}pp)`).join(', ')}</div>
-                      <div className="text-[10px] font-mono text-slate-400">
-                        {cls.totalSheets.toLocaleString()} sheets · {cls.totalImpressions.toLocaleString()} imp
-                      </div>
-                    </td>
-                    <td className="px-4 py-2.5 text-right tabular-nums text-slate-700 dark:text-slate-300">
-                      {cls.learnersCount} × {formatCurrency(cls.pricePerLearner, currency)}
-                    </td>
-                    <td className="px-4 py-2.5 text-right font-bold tabular-nums text-slate-900 dark:text-white">
-                      {formatCurrency(cls.classRevenue, currency)}
-                    </td>
-                    <td className="px-4 py-2.5 text-right tabular-nums text-amber-700 dark:text-amber-400">
-                      <div>{formatCurrency(cls.totalMaterialCost, currency)}</div>
-                      <div className="text-[10px] text-slate-400">
-                        P:{formatCurrency(cls.totalPaperCost, currency)} · T:{formatCurrency(cls.totalTonerCost, currency)}
-                      </div>
-                    </td>
-                    <td className="px-4 py-2.5 text-right font-bold tabular-nums">
-                      <div
-                        className={
-                          cls.realProfit >= 0
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-rose-600 dark:text-rose-400'
-                        }
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-body">
+                <thead className="bg-slate-50 text-2xs uppercase tracking-wider text-slate-500 dark:bg-white/[0.02] dark:text-slate-400">
+                  <tr>
+                    <th className="px-4 py-2.5 text-left font-semibold">School / Assessment</th>
+                    <th className="px-4 py-2.5 text-left font-semibold">Class</th>
+                    <th className="px-4 py-2.5 text-left font-semibold">Subjects</th>
+                    <th className="px-4 py-2.5 text-right font-semibold">Learners × Rate</th>
+                    <th className="px-4 py-2.5 text-right font-semibold">Billing</th>
+                    <th className="px-4 py-2.5 text-right font-semibold">Material</th>
+                    <th className="px-4 py-2.5 text-right font-semibold">Profit</th>
+                    <th className="px-4 py-2.5 text-right font-semibold"> </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06]">
+                  {classSummaries.map(cls => {
+                    const margin = cls.classRevenue > 0 ? (cls.realProfit / cls.classRevenue) * 100 : 0;
+                    return (
+                      <tr
+                        key={cls.key}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Open ${cls.className} subject-paper production queue`}
+                        title="Open this class's subject-paper production queue"
+                        onClick={() => setSelectedClassQueueKey(cls.key)}
+                        onKeyDown={event => {
+                          if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedClassQueueKey(cls.key); }
+                        }}
+                        className="cursor-pointer transition hover:bg-slate-50/80 focus:outline-none focus-visible:bg-slate-50 dark:hover:bg-white/[0.03] dark:focus-visible:bg-white/[0.04]"
                       >
-                        {formatCurrency(cls.realProfit, currency)}
-                      </div>
-                      <div className="text-[10px] text-slate-400">{margin.toFixed(1)}%</div>
-                    </td>
-                    <td className="px-4 py-2.5 text-right font-sans">
-                      {renderClassActions(cls)}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                        <td className="px-4 py-2.5 align-top">
+                          <div className="font-medium text-slate-900 dark:text-white">{cls.schoolName}</div>
+                          <div className="mt-0.5 text-2xs text-slate-500 dark:text-slate-400">{cls.assessmentName}</div>
+                        </td>
+                        <td className="px-4 py-2.5 align-top font-semibold text-slate-800 dark:text-slate-100">{cls.className}</td>
+                        <td className="px-4 py-2.5 align-top">
+                          <div className="max-w-[320px] truncate text-xs text-slate-600 dark:text-slate-300" title={cls.papers.map(p => `${p.subjectName} (${p.pages}pp)`).join(', ')}>
+                            {cls.papers.map(p => `${p.subjectName} (${p.pages}pp)`).join(', ')}
+                          </div>
+                          <div className="mt-1 text-2xs text-slate-400">{cls.totalSheets.toLocaleString()} sheets · {cls.totalImpressions.toLocaleString()} imp</div>
+                        </td>
+                        <td className="px-4 py-2.5 align-top text-right font-mono text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">{cls.learnersCount} × {formatCurrency(cls.pricePerLearner, currency)}</td>
+                        <td className="px-4 py-2.5 align-top text-right font-mono font-semibold text-slate-900 dark:text-white whitespace-nowrap">{formatCurrency(cls.classRevenue, currency)}</td>
+                        <td className="px-4 py-2.5 align-top text-right whitespace-nowrap">
+                          <div className="font-mono text-xs text-amber-700 dark:text-amber-300">{formatCurrency(cls.totalMaterialCost, currency)}</div>
+                          <div className="mt-0.5 text-2xs text-slate-400">P:{formatCurrency(cls.totalPaperCost, currency)} · T:{formatCurrency(cls.totalTonerCost, currency)}</div>
+                        </td>
+                        <td className="px-4 py-2.5 align-top text-right whitespace-nowrap">
+                          <div className={`font-mono font-semibold ${cls.realProfit >= 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-300'}`}>{formatCurrency(cls.realProfit, currency)}</div>
+                          <div className="mt-0.5 text-2xs text-slate-400">{margin.toFixed(1)}%</div>
+                        </td>
+                        <td className="px-4 py-2.5 align-top text-right" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
+                          {renderClassActions(cls)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {classSummaries.length === 0 && (
+                    <tr><td colSpan={8} className="px-5 py-12 text-center text-sm text-slate-500 dark:text-slate-400">No class billing groups match the current filters.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
 
-      {/* Subject-Level Examination Production Table */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-        <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800">
-          <h2 className="font-bold text-sm text-slate-900 dark:text-white">
-            Subject Paper Press Production Queue
-          </h2>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase tracking-wider font-bold text-[10px] border-b border-slate-200 dark:border-slate-800">
-              <tr>
-                <th className="px-3 py-3 w-8 text-center">SEL</th>
-                <th className="px-4 py-3">JOB #</th>
-                <th className="px-4 py-3">SCHOOL / ASSESSMENT</th>
-                <th className="px-4 py-3">CLASS (LEARNERS)</th>
-                <th className="px-4 py-3">SUBJECT PAPER</th>
-                <th className="px-4 py-3 text-right">PAGES × COPIES</th>
-                <th className="px-4 py-3 text-right">SHEETS / IMP</th>
-                <th className="px-4 py-3 text-right">PAPER + TONER COST</th>
-                <th className="px-4 py-3 text-center">PRODUCTION STATUS</th>
-                <th className="px-4 py-3 text-right">ACTIONS</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono">
-              {filteredPapers.map(paper => {
-                const school = customers.find(c => c.id === paper.schoolCustomerId);
-                const isSelected = selectedPaperIds.includes(paper.id);
-                const canSelect = paper.status === 'delivered';
-
-                return (
-                  <tr
-                    key={paper.id}
-                    className={`hover:bg-slate-50 dark:hover:bg-slate-850/50 ${
-                      isSelected ? 'bg-blue-50/50 dark:bg-blue-950/20' : ''
-                    }`}
-                  >
-                    <td className="px-3 py-3 text-center">
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        disabled={!canSelect}
-                        onChange={() => togglePaperSelection(paper)}
-                        className="rounded border-slate-300 text-blue-600 cursor-pointer disabled:opacity-30"
-                        title={
-                          canSelect
-                            ? 'Select for consolidated school invoice'
-                            : 'Delivered papers only can be invoiced'
-                        }
-                      />
-                    </td>
-                    <td className="px-4 py-3 font-bold text-slate-900 dark:text-white whitespace-nowrap">
-                      {paper.jobNumber}
-                    </td>
-                    <td className="px-4 py-3 font-sans">
-                      <div className="font-semibold text-slate-900 dark:text-white">
-                        {school?.companyName || 'Unknown School'}
-                      </div>
-                      <div className="text-[11px] text-slate-500">{paper.assessmentName}</div>
-                    </td>
-                    <td className="px-4 py-3 font-sans whitespace-nowrap">
-                      <div className="font-semibold text-slate-800 dark:text-slate-200">
-                        {paper.className}
-                      </div>
-                      <div className="text-[10px] font-mono text-slate-500">
-                        {paper.learnersCount} learners @ {formatCurrency(paper.pricePerLearner, currency)}/ea
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 font-sans">
-                      <div className="font-medium text-slate-900 dark:text-white">
-                        {paper.subjectName}
-                      </div>
-                      <div className="text-[11px] text-slate-500">
-                        {paper.paperSize} · {paper.printSide} · {paper.bindingType}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-slate-700 dark:text-slate-300">
-                      {paper.pages} pp × {paper.copies}
-                    </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-slate-500">
-                      <div>{paper.sheetsUsed.toLocaleString()} shts</div>
-                      <div className="text-[10px] text-slate-400">
-                        {paper.impressionsUsed.toLocaleString()} imp
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-amber-700 dark:text-amber-400">
-                      <div className="font-bold">{formatCurrency(paper.materialCost, currency)}</div>
-                      <div className="text-[10px] text-slate-400">
-                        P:{formatCurrency(paper.paperCost, currency)} · T:{formatCurrency(paper.tonerCost, currency)}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-center font-sans text-[11px]">
-                      {paper.status === 'queued' && (
-                        <span className="font-semibold text-slate-600 dark:text-slate-300 inline-flex items-center gap-1">
-                          <Clock className="w-3 h-3 text-slate-400" /> Queued
-                        </span>
-                      )}
-                      {paper.status === 'printing' && (
-                        <span className="font-semibold text-amber-600 dark:text-amber-400 inline-flex items-center gap-1">
-                          <Printer className="w-3 h-3" /> On Press
-                        </span>
-                      )}
-                      {paper.status === 'qc_hold' && (
-                        <span className="font-semibold text-rose-600 dark:text-rose-400 inline-flex items-center gap-1">
-                          <AlertCircle className="w-3 h-3" /> QC Hold
-                        </span>
-                      )}
-                      {(paper.status === 'completed' || paper.status === 'qc_passed') && (
-                        <span className="font-semibold text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1">
-                          <CheckCircle2 className="w-3 h-3" /> QC Passed
-                        </span>
-                      )}
-                      {paper.status === 'packed' && (
-                        <span className="font-semibold text-indigo-600 dark:text-indigo-400 inline-flex items-center gap-1">
-                          <Package className="w-3 h-3" /> Packed
-                        </span>
-                      )}
-                      {paper.status === 'dispatched' && (
-                        <span className="font-semibold text-indigo-600 dark:text-indigo-400 inline-flex items-center gap-1">
-                          <Truck className="w-3 h-3" /> Dispatched
-                        </span>
-                      )}
-                      {paper.status === 'cancelled' && (
-                        <span className="font-semibold text-rose-600 dark:text-rose-400 inline-flex items-center gap-1">
-                          <Ban className="w-3 h-3" /> Cancelled
-                        </span>
-                      )}
-                      {paper.status === 'delivered' && (
-                        <span className="font-semibold text-blue-600 dark:text-blue-400 inline-flex items-center gap-1">
-                          <Truck className="w-3 h-3" /> Delivered · Ready to Invoice
-                        </span>
-                      )}
-                      {paper.status === 'invoiced' && (
-                        <button
-                          onClick={() => openLinkedInvoicePreview(paper)}
-                          title="Preview Linked Invoice"
-                          className="font-semibold text-blue-600 dark:text-blue-400 hover:underline"
-                        >
-                          {paper.linkedInvoiceNumber ? `Invoiced (${paper.linkedInvoiceNumber})` : 'Invoiced'}
-                        </button>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-right font-sans">
-                      {renderPaperActions(paper)}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
+        <section className="surface overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-white/[0.08] px-4 py-3">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Production Queue</h2>
+              <p className="text-2xs text-slate-500 dark:text-slate-400">
+                {selectedClassQueue
+                  ? `${selectedClassQueue.schoolName} · ${selectedClassQueue.assessmentName} · ${selectedClassQueue.className} · ${selectedClassQueue.papers.length} paper${selectedClassQueue.papers.length === 1 ? '' : 's'}`
+                  : 'Subject-paper production status, cost, and actions.'}
+              </p>
+            </div>
+            {selectedClassQueue && (
+              <button type="button" onClick={() => setSelectedClassQueueKey(null)} className="btn btn-secondary btn-sm">Back to class billing</button>
+            )}
+          </div>
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-body">
+              <thead className="bg-slate-50 text-2xs uppercase tracking-wider text-slate-500 dark:bg-white/[0.02] dark:text-slate-400">
+                <tr>
+                  <th className="px-4 py-2.5 text-center font-semibold">Sel</th>
+                  <th className="px-4 py-2.5 text-left font-semibold">Job</th>
+                  <th className="px-4 py-2.5 text-left font-semibold">School / Assessment</th>
+                  <th className="px-4 py-2.5 text-left font-semibold">Class</th>
+                  <th className="px-4 py-2.5 text-left font-semibold">Subject</th>
+                  <th className="px-4 py-2.5 text-right font-semibold">Pages × Copies</th>
+                  <th className="px-4 py-2.5 text-right font-semibold">Sheets / Imp</th>
+                  <th className="px-4 py-2.5 text-right font-semibold">Cost</th>
+                  <th className="px-4 py-2.5 text-left font-semibold">Status</th>
+                  <th className="px-4 py-2.5 text-right font-semibold"> </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06]">
+                {queuePapers.map(paper => {
+                  const school = customers.find(c => c.id === paper.schoolCustomerId);
+                  const isSelected = selectedPaperIds.includes(paper.id);
+                  const canSelect = paper.status === 'delivered';
+                  return (
+                    <tr key={paper.id} className={`transition hover:bg-slate-50/80 dark:hover:bg-white/[0.03] ${isSelected ? 'bg-teal-50/40 dark:bg-teal-500/[0.06]' : ''}`}>
+                      <td className="px-4 py-3 text-center">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          disabled={!canSelect}
+                          onChange={() => togglePaperSelection(paper)}
+                          className="h-4 w-4 rounded border-slate-300 text-teal-600 disabled:opacity-30"
+                          title={canSelect ? 'Select for consolidated school invoice' : 'Delivered papers only can be invoiced'}
+                        />
+                      </td>
+                      <td className="px-4 py-2.5 font-mono text-xs font-semibold text-slate-900 dark:text-white whitespace-nowrap">{paper.jobNumber}</td>
+                      <td className="px-4 py-2.5">
+                        <div className="font-medium text-slate-900 dark:text-white">{school?.companyName || 'Unknown School'}</div>
+                        <div className="text-2xs text-slate-500 dark:text-slate-400">{paper.assessmentName}</div>
+                      </td>
+                      <td className="px-4 py-2.5 whitespace-nowrap">
+                        <div className="font-medium text-slate-800 dark:text-slate-100">{paper.className}</div>
+                        <div className="text-2xs text-slate-400">{paper.learnersCount} learners @ {formatCurrency(paper.pricePerLearner, currency)}/ea</div>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <div className="text-slate-800 dark:text-slate-100">{paper.subjectName}</div>
+                        <div className="text-2xs text-slate-400">{paper.paperSize} · {paper.printSide} · {paper.bindingType}</div>
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-mono text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">{paper.pages} pp × {paper.copies}</td>
+                      <td className="px-4 py-2.5 text-right font-mono text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                        <div>{paper.sheetsUsed.toLocaleString()} shts</div>
+                        <div className="text-2xs text-slate-400">{paper.impressionsUsed.toLocaleString()} imp</div>
+                      </td>
+                      <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                        <div className="font-mono text-xs font-semibold text-amber-700 dark:text-amber-300">{formatCurrency(paper.materialCost, currency)}</div>
+                        <div className="text-2xs text-slate-400">P:{formatCurrency(paper.paperCost, currency)} · T:{formatCurrency(paper.tonerCost, currency)}</div>
+                      </td>
+                      <td className="px-4 py-2.5">{paperStatusPill(paper)}</td>
+                      <td className="px-4 py-2.5 text-right">{renderPaperActions(paper)}</td>
+                    </tr>
+                  );
+                })}
+                {queuePapers.length === 0 && (
+                  <tr><td colSpan={10} className="px-5 py-12 text-center text-sm text-slate-500 dark:text-slate-400">No examination papers match the current filters.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
 
       {/* Add Multi-Class / Multi-Subject Examination Batch Modal */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-5xl bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-300 dark:border-slate-800 overflow-hidden flex flex-col max-h-[92vh]">
-            <div className="px-5 py-3 bg-[#0f3d63] text-white flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <BookOpen className="w-5 h-5 text-amber-400" />
-                <h2 className="font-bold text-base">
-                  Schedule School Examination Papers (Per-Learner Class Pricing)
-                </h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md" onClick={() => setIsAddModalOpen(false)}>
+          <div role="dialog" aria-modal="true" aria-label="Add exam paper" className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-[#0d1828]" onClick={e => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-4 border-b border-slate-200/80 bg-slate-950 px-6 py-5 text-white dark:border-white/10">
+              <div>
+                <p className="text-2xs font-semibold uppercase tracking-[0.22em] text-teal-200/80">Schedule</p>
+                <h2 className="mt-1 text-xl font-semibold tracking-tight">Examination Batch Planner</h2>
+                <p className="mt-1 text-xs text-slate-300">Queue class papers with automatic sheet, impression, paper and toner costing.</p>
               </div>
-              <button
-                onClick={() => setIsAddModalOpen(false)}
-                className="p-1 text-white/80 hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <button type="button" onClick={() => setIsAddModalOpen(false)} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-xl bg-white/10 ring-1 ring-white/10 hover:bg-white/15"><X className="h-4 w-4" /></button>
             </div>
 
-            <form onSubmit={handleSubmitExamBatch} className="p-5 space-y-4 text-xs overflow-y-auto">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-3.5 rounded-lg bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800">
-                <div className="space-y-1">
-                  <label className="font-semibold text-slate-700 dark:text-slate-300">School Customer</label>
-                  <select
-                    value={schoolCustomerId}
-                    onChange={e => setSchoolCustomerId(e.target.value)}
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-3 py-2 text-xs text-slate-900 dark:text-slate-100 outline-none"
-                    required
-                  >
-                    {customers.map(c => (
-                      <option key={c.id} value={c.id}>
-                        {c.companyName}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="font-semibold text-slate-700 dark:text-slate-300">Assessment / Exam Term</label>
-                  <input
-                    type="text"
-                    value={assessmentName}
-                    onChange={e => setAssessmentName(e.target.value)}
-                    placeholder="e.g. Term 2 End-of-Term Exams"
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-3 py-2 text-xs text-slate-900 dark:text-slate-100 outline-none"
-                    required
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="font-semibold text-slate-700 dark:text-slate-300">Production Date</label>
-                  <input
-                    type="date"
-                    value={productionDate}
-                    onChange={e => setProductionDate(e.target.value)}
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-3 py-2 text-xs text-slate-900 dark:text-slate-100 outline-none"
-                    required
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="font-semibold text-slate-700 dark:text-slate-300">Paper Size & Side</label>
-                  <div className="flex gap-2">
-                    <select
-                      value={paperSize}
-                      onChange={e => setPaperSize(e.target.value as any)}
-                      className="w-1/2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-2 py-2 text-xs text-slate-900 dark:text-slate-100 outline-none"
-                    >
-                      <option value="A4">A4</option>
-                      <option value="A3">A3</option>
-                      <option value="B5">B5</option>
-                      <option value="Letter">Letter</option>
-                    </select>
-                    <select
-                      value={printSide}
-                      onChange={e => setPrintSide(e.target.value as any)}
-                      className="w-1/2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-2 py-2 text-xs text-slate-900 dark:text-slate-100 outline-none"
-                    >
-                      <option value="Duplex">Duplex (2pp/sheet)</option>
-                      <option value="Single-Sided">Single-Sided</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="font-semibold text-slate-700 dark:text-slate-300">
-                    Raw Paper Stock ({currencySymbol}{paperUnitCost.toFixed(4)}/Sheet)
-                  </label>
-                  <select
-                    value={rawPaperItemId}
-                    onChange={e => setRawPaperItemId(e.target.value)}
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-2 py-2 text-xs text-slate-900 dark:text-slate-100 outline-none"
-                  >
-                    <option value="">-- None --</option>
-                    {rawMaterials.map(rm => (
-                      <option key={rm.id} value={rm.id}>
-                        {rm.sku} · {rm.name} ({rm.onHand} {rm.purchaseUnit || 'Units'})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="font-semibold text-slate-700 dark:text-slate-300">
-                    Raw Toner Stock ({currencySymbol}{tonerUnitCost.toFixed(4)}/Imp)
-                  </label>
-                  <select
-                    value={rawTonerItemId}
-                    onChange={e => setRawTonerItemId(e.target.value)}
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-2 py-2 text-xs text-slate-900 dark:text-slate-100 outline-none"
-                  >
-                    <option value="">-- None --</option>
-                    {rawMaterials.map(rm => (
-                      <option key={rm.id} value={rm.id}>
-                        {rm.sku} · {rm.name} ({rm.onHand} {rm.purchaseUnit || 'Units'})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="text-[11px] text-blue-700 dark:text-blue-300 bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 rounded-lg px-3 py-2">
-                Pricing is billed <strong>per learner in each class</strong> (Learners × Price/Learner), regardless of how many subjects are added for that class. Paper & toner cost is computed automatically per subject paper.
-              </div>
-
-              {/* Dynamic Class + Subject rows */}
-              <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-                <div className="bg-slate-100 dark:bg-slate-800 px-3 py-2 text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 grid grid-cols-12 gap-2">
-                  <div className="col-span-2">CLASS / GRADE</div>
-                  <div className="col-span-1 text-right">LEARNERS</div>
-                  <div className="col-span-2 text-right">PRICE/LEARNER ({currencySymbol})</div>
-                  <div className="col-span-3">SUBJECT / PAPER</div>
-                  <div className="col-span-1 text-right">PAGES</div>
-                  <div className="col-span-1 text-right">COPIES</div>
-                  <div className="col-span-2 text-right">PAPER+TONER COST</div>
-                </div>
-
-                <div className="divide-y divide-slate-200 dark:divide-slate-800">
-                  {batchRows.map((row, idx) => {
-                    const shts = (printSide === 'Duplex' ? Math.ceil(row.pages / 2) : row.pages) * row.copies;
-                    const imps = row.pages * row.copies;
-                    const rowMatCost = shts * paperUnitCost + imps * tonerUnitCost;
-                    return (
-                      <div key={idx} className="p-2.5 grid grid-cols-12 gap-2 items-center">
-                        <div className="col-span-2">
-                          <input
-                            type="text"
-                            value={row.className}
-                            onChange={e => handleUpdateBatchRow(idx, 'className', e.target.value)}
-                            placeholder="e.g. Form 2"
-                            className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1.5 text-xs outline-none"
-                            required
-                          />
-                        </div>
-                        <div className="col-span-1">
-                          <input
-                            type="number"
-                            min="1"
-                            value={row.learnersCount}
-                            onChange={e =>
-                              handleUpdateBatchRow(idx, 'learnersCount', parseInt(e.target.value) || 1)
-                            }
-                            className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-1.5 py-1.5 text-xs text-right font-mono outline-none"
-                            required
-                          />
-                        </div>
-                        <div className="col-span-2">
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            value={row.pricePerLearner}
-                            onChange={e =>
-                              handleUpdateBatchRow(
-                                idx,
-                                'pricePerLearner',
-                                parseFloat(e.target.value) || 0
-                              )
-                            }
-                            className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1.5 text-xs text-right font-mono font-bold outline-none"
-                            required
-                          />
-                        </div>
-                        <div className="col-span-3">
-                          <input
-                            type="text"
-                            value={row.subjectName}
-                            onChange={e => handleUpdateBatchRow(idx, 'subjectName', e.target.value)}
-                            placeholder="e.g. Biology Paper I"
-                            className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1.5 text-xs outline-none"
-                            required
-                          />
-                        </div>
-                        <div className="col-span-1">
-                          <input
-                            type="number"
-                            min="1"
-                            value={row.pages}
-                            onChange={e =>
-                              handleUpdateBatchRow(idx, 'pages', parseInt(e.target.value) || 1)
-                            }
-                            className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-1.5 py-1.5 text-xs text-right font-mono outline-none"
-                            required
-                          />
-                        </div>
-                        <div className="col-span-1">
-                          <input
-                            type="number"
-                            min="1"
-                            value={row.copies}
-                            onChange={e =>
-                              handleUpdateBatchRow(idx, 'copies', parseInt(e.target.value) || 1)
-                            }
-                            className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-1.5 py-1.5 text-xs text-right font-mono outline-none"
-                            required
-                          />
-                        </div>
-                        <div className="col-span-2 flex items-center justify-end gap-1 font-mono font-semibold text-amber-700 dark:text-amber-400">
-                          <span>{formatCurrency(rowMatCost, currency)}</span>
-                          {batchRows.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setBatchRows(prev => prev.filter((_, i) => i !== idx))
-                              }
-                              className="text-slate-400 hover:text-rose-500 ml-1"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
+            <form onSubmit={handleSubmitExamBatch} className="min-h-0 flex-1 overflow-y-auto bg-slate-50/70 p-5 dark:bg-[#0b1220]">
+              <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
+                <div className="space-y-4">
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
+                    <div className="text-2xs font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">Batch setup</div>
+                    <div className="mt-3 space-y-3">
+                      <label className="block"><span className="text-xs font-medium text-slate-600 dark:text-slate-300">School customer</span>
+                        <select value={schoolCustomerId} onChange={e => setSchoolCustomerId(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-950/40 dark:text-slate-100" required>
+                          {customers.map(c => <option key={c.id} value={c.id}>{c.companyName}</option>)}
+                        </select>
+                      </label>
+                      <label className="block"><span className="text-xs font-medium text-slate-600 dark:text-slate-300">Assessment / term</span>
+                        <input type="text" value={assessmentName} onChange={e => setAssessmentName(e.target.value)} placeholder="e.g. Term 2 End-of-Term Exams" className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-950/40 dark:text-slate-100" required />
+                      </label>
+                      <label className="block"><span className="text-xs font-medium text-slate-600 dark:text-slate-300">Production date</span>
+                        <input type="date" value={productionDate} onChange={e => setProductionDate(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-950/40 dark:text-slate-100" required />
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <label className="block"><span className="text-xs font-medium text-slate-600 dark:text-slate-300">Paper size</span>
+                          <select value={paperSize} onChange={e => setPaperSize(e.target.value as any)} className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-950/40 dark:text-slate-100">
+                            <option value="A4">A4</option><option value="A3">A3</option><option value="B5">B5</option><option value="Letter">Letter</option>
+                          </select>
+                        </label>
+                        <label className="block"><span className="text-xs font-medium text-slate-600 dark:text-slate-300">Print side</span>
+                          <select value={printSide} onChange={e => setPrintSide(e.target.value as any)} className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-950/40 dark:text-slate-100">
+                            <option value="Duplex">Duplex</option><option value="Single-Sided">Single-Sided</option>
+                          </select>
+                        </label>
                       </div>
-                    );
-                  })}
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
+                    <div className="text-2xs font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">Stock & billing</div>
+                    <div className="mt-3 space-y-3">
+                      <label className="block"><span className="text-xs font-medium text-slate-600 dark:text-slate-300">Raw paper ({currencySymbol}{paperUnitCost.toFixed(4)}/sheet)</span>
+                        <select value={rawPaperItemId} onChange={e => setRawPaperItemId(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-950/40 dark:text-slate-100">
+                          <option value="">-- None --</option>
+                          {rawMaterials.map(rm => <option key={rm.id} value={rm.id}>{rm.sku} · {rm.name} ({rm.onHand} {rm.purchaseUnit || 'Units'})</option>)}
+                        </select>
+                      </label>
+                      <label className="block"><span className="text-xs font-medium text-slate-600 dark:text-slate-300">Raw toner ({currencySymbol}{tonerUnitCost.toFixed(4)}/imp)</span>
+                        <select value={rawTonerItemId} onChange={e => setRawTonerItemId(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-950/40 dark:text-slate-100">
+                          <option value="">-- None --</option>
+                          {rawMaterials.map(rm => <option key={rm.id} value={rm.id}>{rm.sku} · {rm.name} ({rm.onHand} {rm.purchaseUnit || 'Units'})</option>)}
+                        </select>
+                      </label>
+                      <label className="block"><span className="text-xs font-medium text-slate-600 dark:text-slate-300">Billing service item</span>
+                        <select value={printingItemId} onChange={e => setPrintingItemId(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-950/40 dark:text-slate-100">
+                          {printServiceItems.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+                        </select>
+                      </label>
+                      <label className="block"><span className="text-xs font-medium text-slate-600 dark:text-slate-300">Production instructions</span>
+                        <input type="text" value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional sealing, packaging, or answer-sheet instructions" className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-950/40 dark:text-slate-100" />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border border-teal-200 bg-teal-50 p-4 text-xs text-teal-900 dark:border-teal-500/20 dark:bg-teal-500/10 dark:text-teal-100">
+                    Billing is <strong>per learner per class</strong>. Paper and toner cost is calculated per subject paper.
+                  </div>
                 </div>
 
-                <div className="p-3 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
-                  <button
-                    type="button"
-                    onClick={handleAddBatchRow}
-                    className="flex items-center gap-1.5 font-semibold text-blue-600 dark:text-blue-400 hover:underline"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add Class / Subject Paper</span>
-                  </button>
-                  <div className="flex flex-wrap items-center gap-4 font-mono text-xs">
-                    <span className="text-slate-600 dark:text-slate-400">
-                      Paper+Toner Cost:{' '}
-                      <strong className="text-amber-700 dark:text-amber-400">
-                        {formatCurrency(batchPreview.matCost, currency)}
-                      </strong>
-                    </span>
-                    <span className="text-slate-600 dark:text-slate-400">
-                      Class Billing:{' '}
-                      <strong className="text-slate-900 dark:text-white">
-                        {formatCurrency(batchPreview.revenue, currency)}
-                      </strong>
-                    </span>
-                    <span className="text-emerald-700 dark:text-emerald-400 font-bold">
-                      Real Batch Profit: {formatCurrency(batchPreview.profit, currency)}
-                    </span>
+                <div className="space-y-4">
+                  <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-white/[0.03]">
+                    <div className="grid grid-cols-12 gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 text-2xs font-semibold uppercase tracking-[0.12em] text-slate-500 dark:border-white/10 dark:bg-white/[0.02] dark:text-slate-400">
+                      <div className="col-span-2">Class</div><div className="col-span-1 text-right">Learners</div><div className="col-span-2 text-right">Price/Learner ({currencySymbol})</div><div className="col-span-3">Subject</div><div className="col-span-1 text-right">Pages</div><div className="col-span-1 text-right">Copies</div><div className="col-span-2 text-right">Cost</div>
+                    </div>
+                    <div className="divide-y divide-slate-100 dark:divide-white/[0.06]">
+                      {batchRows.map((row, idx) => {
+                        const shts = (printSide === 'Duplex' ? Math.ceil(row.pages / 2) : row.pages) * row.copies;
+                        const imps = row.pages * row.copies;
+                        const rowMatCost = shts * paperUnitCost + imps * tonerUnitCost;
+                        return (
+                          <div key={idx} className="grid grid-cols-12 gap-2 px-3 py-2.5 items-center">
+                            <div className="col-span-2"><input type="text" value={row.className} onChange={e => handleUpdateBatchRow(idx, 'className', e.target.value)} placeholder="e.g. Form 2" className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs dark:border-white/10 dark:bg-slate-950/40 dark:text-slate-100" required /></div>
+                            <div className="col-span-1"><input type="number" min="1" value={row.learnersCount} onChange={e => handleUpdateBatchRow(idx, 'learnersCount', parseInt(e.target.value) || 1)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-right font-mono text-xs dark:border-white/10 dark:bg-slate-950/40 dark:text-slate-100" required /></div>
+                            <div className="col-span-2"><input type="number" step="0.01" min="0" value={row.pricePerLearner} onChange={e => handleUpdateBatchRow(idx, 'pricePerLearner', parseFloat(e.target.value) || 0)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-right font-mono text-xs dark:border-white/10 dark:bg-slate-950/40 dark:text-slate-100" required /></div>
+                            <div className="col-span-3"><input type="text" value={row.subjectName} onChange={e => handleUpdateBatchRow(idx, 'subjectName', e.target.value)} placeholder="e.g. Biology Paper I" className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs dark:border-white/10 dark:bg-slate-950/40 dark:text-slate-100" required /></div>
+                            <div className="col-span-1"><input type="number" min="1" value={row.pages} onChange={e => handleUpdateBatchRow(idx, 'pages', parseInt(e.target.value) || 1)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-right font-mono text-xs dark:border-white/10 dark:bg-slate-950/40 dark:text-slate-100" required /></div>
+                            <div className="col-span-1"><input type="number" min="1" value={row.copies} onChange={e => handleUpdateBatchRow(idx, 'copies', parseInt(e.target.value) || 1)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-right font-mono text-xs dark:border-white/10 dark:bg-slate-950/40 dark:text-slate-100" required /></div>
+                            <div className="col-span-2 flex items-center justify-end gap-1 font-mono text-xs font-semibold text-amber-700 dark:text-amber-300">
+                              <span>{formatCurrency(rowMatCost, currency)}</span>
+                              {batchRows.length > 1 && <button type="button" onClick={() => setBatchRows(prev => prev.filter((_, i) => i !== idx))} className="text-slate-400 hover:text-rose-500"><Trash2 className="h-3.5 w-3.5" /></button>}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-4 py-3 dark:border-white/10 dark:bg-white/[0.02]">
+                      <button type="button" onClick={handleAddBatchRow} className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:text-teal-800 dark:text-teal-300"><Plus className="h-3.5 w-3.5" />Add class / subject paper</button>
+                      <div className="flex flex-wrap gap-4 font-mono text-xs">
+                        <span className="text-slate-500 dark:text-slate-400">Cost <strong className="text-amber-700 dark:text-amber-300">{formatCurrency(batchPreview.matCost, currency)}</strong></span>
+                        <span className="text-slate-500 dark:text-slate-400">Billing <strong className="text-slate-900 dark:text-white">{formatCurrency(batchPreview.revenue, currency)}</strong></span>
+                        <span className="font-semibold text-emerald-700 dark:text-emerald-300">Profit {formatCurrency(batchPreview.profit, currency)}</span>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <label className="font-semibold text-slate-700 dark:text-slate-300">Billing Service Item</label>
-                  <select
-                    value={printingItemId}
-                    onChange={e => setPrintingItemId(e.target.value)}
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-3 py-2 text-xs outline-none"
-                  >
-                    {printServiceItems.map(item => (
-                      <option key={item.id} value={item.id}>
-                        {item.name}
-                      </option>
-                    ))}
-                  </select>
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 dark:border-white/10">
+                <span className="text-xs text-slate-500 dark:text-slate-400">{batchRows.length} paper{batchRows.length === 1 ? '' : 's'} queued</span>
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => setIsAddModalOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.04]">Cancel</button>
+                  <button type="submit" className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400">Queue {batchRows.length} Exam Paper Job{batchRows.length === 1 ? '' : 's'}</button>
                 </div>
-                <div className="space-y-1">
-                  <label className="font-semibold text-slate-700 dark:text-slate-300">Production Instructions</label>
-                  <input
-                    type="text"
-                    value={notes}
-                    onChange={e => setNotes(e.target.value)}
-                    placeholder="Optional sealing, packaging, or answer-sheet instructions"
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-3 py-2 text-xs outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setIsAddModalOpen(false)}
-                  className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold shadow-sm"
-                >
-                  Queue {batchRows.length} Exam Paper Job(s)
-                </button>
               </div>
             </form>
           </div>
         </div>
       )}
 
-      {/* Consolidated School Invoice Modal (Per-Learner Class Lines + Real Profit) */}
+      {/* Consolidated School Invoice Modal */}
       {isInvoiceReviewOpen && activeConsolidatedSchool && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-300 dark:border-slate-800 overflow-hidden flex flex-col max-h-[92vh]">
-            <div className="px-5 py-3 bg-[#0f3d63] text-white flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <FileText className="w-5 h-5 text-amber-400" />
-                <h2 className="font-bold text-base">
-                  Consolidated School Exam Invoice (Per-Learner Class Billing)
-                </h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md" onClick={() => setIsInvoiceReviewOpen(false)}>
+          <div role="dialog" aria-modal="true" aria-label="Invoice review" className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-[#0d1828]" onClick={e => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-4 border-b border-slate-200/80 bg-slate-950 px-6 py-5 text-white dark:border-white/10">
+              <div>
+                <p className="text-2xs font-semibold uppercase tracking-[0.22em] text-teal-200/80">Consolidated Invoice</p>
+                <h2 className="mt-1 text-xl font-semibold tracking-tight">School Exam Invoice Review</h2>
+                <p className="mt-1 text-xs text-slate-300">{activeConsolidatedSchool.companyName} · {selectedClassBillingGroups.length} class line(s) · {selectedPapers.length} paper(s)</p>
               </div>
-              <button
-                onClick={() => setIsInvoiceReviewOpen(false)}
-                className="p-1 text-white/80 hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <button type="button" onClick={() => setIsInvoiceReviewOpen(false)} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-xl bg-white/10 ring-1 ring-white/10 hover:bg-white/15"><X className="h-4 w-4" /></button>
             </div>
 
-            <form onSubmit={handleConfirmConsolidatedInvoice} className="p-5 space-y-4 text-xs overflow-y-auto">
-              <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                <div>
-                  <div className="text-[11px] text-slate-500 uppercase font-bold">School Customer</div>
-                  <div className="text-sm font-bold text-slate-900 dark:text-white">
-                    {activeConsolidatedSchool.companyName}
+            <form id="exam-invoice-form" onSubmit={handleConfirmConsolidatedInvoice} className="min-h-0 flex-1 overflow-y-auto bg-slate-50/70 p-5 dark:bg-[#0b1220]">
+              <div className="grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
+                <aside className="space-y-4">
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
+                    <div className="text-2xs font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">School</div>
+                    <div className="mt-2 text-sm font-semibold text-slate-900 dark:text-white">{activeConsolidatedSchool.companyName}</div>
+                    <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{selectedClassBillingGroups.length} classes · {selectedPapers.length} papers</div>
                   </div>
-                  <div className="text-[11px] text-slate-500">
-                    {selectedClassBillingGroups.length} class billing line(s) covering{' '}
-                    {selectedPapers.length} subject examination paper(s)
-                  </div>
-                </div>
-                <div className="text-right font-mono">
-                  <div className="text-[11px] text-slate-500">Total Invoice</div>
-                  <div className="text-lg font-bold text-blue-600 dark:text-blue-400 tabular-nums">
-                    {formatCurrency(consolidatedTotal, currency)}
-                  </div>
-                  <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold">
-                    Real Profit: {formatCurrency(consolidatedProfit, currency)} (
-                    {consolidatedSubtotal > 0
-                      ? ((consolidatedProfit / consolidatedSubtotal) * 100).toFixed(1)
-                      : '0.0'}
-                    %)
-                  </div>
-                </div>
-              </div>
-
-              {/* Class-Grouped Billing Breakdown */}
-              <div className="border border-slate-200 dark:border-slate-800 rounded-lg divide-y divide-slate-100 dark:divide-slate-800 max-h-56 overflow-y-auto">
-                {selectedClassBillingGroups.map((grp, idx) => (
-                  <div key={idx} className="px-3.5 py-2.5 flex items-center justify-between gap-3">
-                    <div>
-                      <div className="font-semibold text-slate-900 dark:text-white">
-                        {grp.className} · {grp.learnersCount} learners ×{' '}
-                        {formatCurrency(grp.pricePerLearner, currency)}/learner
-                      </div>
-                      <div className="text-[11px] text-slate-500">
-                        Subjects: {grp.papers.map(p => `${p.subjectName} (${p.pages}pp)`).join(', ')}
-                      </div>
-                      <div className="text-[10px] font-mono text-amber-700 dark:text-amber-400">
-                        Paper + Toner Cost: {formatCurrency(grp.materialCost, currency)} · Class Profit:{' '}
-                        {formatCurrency(grp.classAmount - grp.materialCost, currency)}
-                      </div>
-                    </div>
-                    <div className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">
-                      {formatCurrency(grp.classAmount, currency)}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Optional Prepaid Printing Contract Settlement */}
-              {schoolActiveContracts.length > 0 && (
-                <div className="p-3.5 rounded-lg bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200 dark:border-indigo-900 space-y-3">
-                  <div className="font-bold text-indigo-900 dark:text-indigo-200">
-                    Optional: Deduct from School Prepaid Printing Contract
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="space-y-1">
-                      <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                        Select Active Contract
-                      </label>
-                      <select
-                        value={selectedContractId}
-                        onChange={e => {
-                          setSelectedContractId(e.target.value);
-                          const ctr = schoolActiveContracts.find(c => c.id === e.target.value);
-                          const firstPending = ctr?.assessments.find(a => a.status === 'pending');
-                          setSelectedAssessmentNumber(firstPending ? firstPending.assessmentNumber : '');
-                        }}
-                        className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5 text-xs outline-none"
-                      >
-                        <option value="">-- Standard Invoice (Bill to A/R) --</option>
-                        {schoolActiveContracts.map(c => (
-                          <option key={c.id} value={c.id}>
-                            {c.contractNumber} (Bal: {formatCurrency(c.remainingBalance, currency)})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {selectedContractId && (
-                      <div className="space-y-1">
-                        <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                          Contract Assessment Milestone to Deduct
-                        </label>
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03] space-y-3">
+                    <label className="block"><span className="text-xs font-medium text-slate-600 dark:text-slate-300">Invoice memo</span>
+                      <textarea value={invoiceNotes} onChange={e => setInvoiceNotes(e.target.value)} rows={3} placeholder="Optional note on the invoice" className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-950/40 dark:text-slate-100" />
+                    </label>
+                    <label className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-950/40">
+                      <span className="text-slate-700 dark:text-slate-200">Apply sales tax ({(companyProfile.salesTaxRate * 100).toFixed(1)}%)</span>
+                      <input type="checkbox" checked={invoiceIncludeTax} onChange={e => setInvoiceIncludeTax(e.target.checked)} className="h-4 w-4 accent-teal-600" />
+                    </label>
+                    {schoolActiveContracts.length > 0 && (
+                      <div className="space-y-2">
+                        <div className="text-xs font-medium text-slate-600 dark:text-slate-300">Prepaid contract</div>
                         <select
-                          value={selectedAssessmentNumber}
-                          onChange={e =>
-                            setSelectedAssessmentNumber(
-                              e.target.value ? Number(e.target.value) : ''
-                            )
-                          }
-                          className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5 text-xs outline-none"
-                          required
+                          value={selectedContractId}
+                          onChange={e => {
+                            setSelectedContractId(e.target.value);
+                            const ctr = schoolActiveContracts.find(c => c.id === e.target.value);
+                            const firstPending = ctr?.assessments.find(a => a.status === 'pending');
+                            setSelectedAssessmentNumber(firstPending ? firstPending.assessmentNumber : '');
+                          }}
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-950/40 dark:text-slate-100"
                         >
-                          {schoolActiveContracts
-                            .find(c => c.id === selectedContractId)
-                            ?.assessments.filter(a => a.status === 'pending')
-                            .map(a => (
-                              <option key={a.assessmentNumber} value={a.assessmentNumber}>
-                                #{a.assessmentNumber}: {a.label} ({a.scheduledDate} · {formatCurrency(a.agreedAmount, currency)})
-                              </option>
-                            ))}
+                          <option value="">-- Standard Invoice (Bill to A/R) --</option>
+                          {schoolActiveContracts.map(c => <option key={c.id} value={c.id}>{c.contractNumber} (Bal: {formatCurrency(c.remainingBalance, currency)})</option>)}
                         </select>
+                        {selectedContractId && (
+                          <select value={selectedAssessmentNumber} onChange={e => setSelectedAssessmentNumber(e.target.value ? Number(e.target.value) : '')} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-950/40 dark:text-slate-100" required>
+                            {schoolActiveContracts.find(c => c.id === selectedContractId)?.assessments.filter(a => a.status === 'pending').map(a => (
+                              <option key={a.assessmentNumber} value={a.assessmentNumber}>#{a.assessmentNumber}: {a.label} ({a.scheduledDate} · {formatCurrency(a.agreedAmount, currency)})</option>
+                            ))}
+                          </select>
+                        )}
                       </div>
                     )}
                   </div>
-                </div>
-              )}
+                </aside>
 
-              <div className="flex items-center justify-between gap-4">
-                <label className="flex items-center gap-2 cursor-pointer text-slate-700 dark:text-slate-300 font-medium">
-                  <input
-                    type="checkbox"
-                    checked={invoiceIncludeTax}
-                    onChange={e => setInvoiceIncludeTax(e.target.checked)}
-                    className="rounded border-slate-300 text-blue-600"
-                  />
-                  <span>Apply Sales Tax ({(companyProfile.salesTaxRate * 100).toFixed(1)}%)</span>
-                </label>
-              </div>
+                <section className="space-y-4">
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
+                    <div className="flex flex-wrap gap-2">
+                      {selectedClassBillingGroups.map((grp, idx) => <span key={idx} className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 dark:bg-white/[0.06] dark:text-slate-200">{grp.className}</span>)}
+                    </div>
+                    <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 dark:border-white/10">
+                      <table className="w-full text-sm">
+                        <thead className="bg-slate-50 text-2xs uppercase tracking-[0.12em] text-slate-500 dark:bg-white/[0.02] dark:text-slate-400">
+                          <tr><th className="px-3 py-2 text-left font-semibold">Class</th><th className="px-3 py-2 text-left font-semibold">Learners × Rate</th><th className="px-3 py-2 text-right font-semibold">Amount</th></tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06]">
+                          {selectedClassBillingGroups.map((grp, idx) => (
+                            <tr key={idx}>
+                              <td className="px-3 py-2.5"><div className="font-medium text-slate-900 dark:text-white">{grp.className}</div><div className="text-xs text-slate-500 dark:text-slate-400">{grp.papers.map(p => `${p.subjectName} (${p.pages}pp)`).join(', ')}</div></td>
+                              <td className="px-3 py-2.5 font-mono text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">{grp.learnersCount} × {formatCurrency(grp.pricePerLearner, currency)}</td>
+                              <td className="px-3 py-2.5 text-right font-mono font-semibold text-slate-900 dark:text-white whitespace-nowrap">{formatCurrency(grp.classAmount, currency)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
 
-              <div className="space-y-1">
-                <label className="font-semibold text-slate-700 dark:text-slate-300">Invoice Memo</label>
-                <input
-                  type="text"
-                  value={invoiceNotes}
-                  onChange={e => setInvoiceNotes(e.target.value)}
-                  placeholder="Optional custom note on the consolidated invoice"
-                  className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-3 py-2 text-xs outline-none"
-                />
-              </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
+                      <div className="text-xs font-medium text-slate-600 dark:text-slate-300">Discount</div>
+                      <div className="mt-2 flex items-center gap-2">
+                        <div className="flex rounded-lg bg-slate-100 p-0.5 dark:bg-white/[0.06]">
+                          {(['K', '%'] as const).map(mode => (
+                            <button key={mode} type="button" onClick={() => setInvDiscountMode(mode)} className={`h-8 w-8 rounded-md text-xs font-semibold ${invDiscountMode === mode ? 'bg-slate-900 text-white dark:bg-teal-500 dark:text-slate-950' : 'text-slate-600 dark:text-slate-300'}`}>{mode}</button>
+                          ))}
+                        </div>
+                        <input type="number" min="0" step={invDiscountMode === '%' ? '0.1' : '0.01'} value={invDiscount} onChange={e => setInvDiscount(e.target.value)} placeholder="0" className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-mono dark:border-white/10 dark:bg-slate-950/40 dark:text-slate-100" />
+                      </div>
+                    </div>
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
+                      <div className="text-xs font-medium text-slate-600 dark:text-slate-300">Charge</div>
+                      <input type="number" min="0" step="0.01" value={invCharge} onChange={e => setInvCharge(e.target.value)} placeholder="0.00" className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-mono dark:border-white/10 dark:bg-slate-950/40 dark:text-slate-100" />
+                    </div>
+                  </div>
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setIsInvoiceReviewOpen(false)}
-                  className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow-sm"
-                >
-                  Generate Consolidated School Invoice
-                </button>
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
+                    <div className="space-y-2 text-sm">
+                      <div className="flex justify-between text-slate-500 dark:text-slate-400"><span>Subtotal</span><span className="font-mono text-slate-900 dark:text-white">{formatCurrency(consolidatedSubtotal, currency)}</span></div>
+                      {invDiscountAmount > 0 && <div className="flex justify-between text-slate-500 dark:text-slate-400"><span>Discount{invDiscountMode === '%' ? ` (${invDiscount}%)` : ''}</span><span className="font-mono text-rose-600">−{formatCurrency(invDiscountAmount, currency)}</span></div>}
+                      {invChargeAmount > 0 && <div className="flex justify-between text-slate-500 dark:text-slate-400"><span>Charge</span><span className="font-mono text-slate-900 dark:text-white">+{formatCurrency(invChargeAmount, currency)}</span></div>}
+                      <div className="flex justify-between text-slate-500 dark:text-slate-400"><span>Tax</span><span className="font-mono text-slate-900 dark:text-white">{formatCurrency(consolidatedTax, currency)}</span></div>
+                      <div className="border-t border-slate-200 pt-3 dark:border-white/10 flex items-end justify-between">
+                        <span className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">Total due</span>
+                        <span className="text-2xl font-semibold font-mono text-slate-900 dark:text-white">{formatCurrency(invPreviewTotal, currency)}</span>
+                      </div>
+                      <div className="text-right text-xs font-medium text-emerald-700 dark:text-emerald-300">Real profit: {formatCurrency(consolidatedProfit, currency)} ({consolidatedSubtotal > 0 ? ((consolidatedProfit / consolidatedSubtotal) * 100).toFixed(1) : '0.0'}%)</div>
+                    </div>
+                  </div>
+                </section>
               </div>
             </form>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-6 py-4 dark:border-white/10 dark:bg-[#0d1828]">
+              <span className="text-xs text-slate-500 dark:text-slate-400">{selectedClassBillingGroups.length} class line{selectedClassBillingGroups.length === 1 ? '' : 's'} · {selectedPapers.length} paper{selectedPapers.length === 1 ? '' : 's'}</span>
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => setIsInvoiceReviewOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.04]">Cancel</button>
+                <button type="submit" form="exam-invoice-form" className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400">Save &amp; Finalise</button>
+              </div>
+            </div>
           </div>
         </div>
       )}
 
       {/* Production Timeline & Audit Modal */}
       {timelinePaper && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-300 dark:border-slate-800 overflow-hidden flex flex-col max-h-[88vh]">
-            <div className="px-5 py-3 bg-[#0f3d63] text-white flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <History className="w-5 h-5 text-amber-400" />
-                <h2 className="font-bold text-base">
-                  Production Timeline — {timelinePaper.jobNumber}
-                </h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md" onClick={() => setTimelinePaper(null)}>
+          <div role="dialog" aria-modal="true" aria-label="Exam dialog" className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-[#0d1828]" onClick={e => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-4 border-b border-slate-200/80 bg-slate-950 px-6 py-5 text-white dark:border-white/10">
+              <div>
+                <p className="text-2xs font-semibold uppercase tracking-[0.22em] text-teal-200/80">Audit Trail</p>
+                <h2 className="mt-1 text-xl font-semibold tracking-tight">Production Timeline</h2>
+                <p className="mt-1 text-xs text-slate-300">{timelinePaper.jobNumber} · append-only production events</p>
               </div>
-              <button onClick={() => setTimelinePaper(null)} className="p-1 text-white/80 hover:text-white">
-                <X className="w-5 h-5" />
-              </button>
+              <button type="button" onClick={() => setTimelinePaper(null)} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-xl bg-white/10 ring-1 ring-white/10 hover:bg-white/15"><X className="h-4 w-4" /></button>
             </div>
-            <div className="p-5 overflow-y-auto text-xs space-y-3">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800">
-                  <div className="text-[10px] uppercase text-slate-500 font-bold">Status</div>
-                  <div className="font-bold text-slate-900 dark:text-white">{timelinePaper.status}</div>
-                </div>
-                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800">
-                  <div className="text-[10px] uppercase text-slate-500 font-bold">QC</div>
-                  <div className="font-bold text-slate-900 dark:text-white">{timelinePaper.qcStatus || 'pending'}</div>
-                </div>
-                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800">
-                  <div className="text-[10px] uppercase text-slate-500 font-bold">Good / Spoiled</div>
-                  <div className="font-bold text-slate-900 dark:text-white">
-                    {timelinePaper.goodCopies ?? 0} / {timelinePaper.spoiledCopies ?? 0}
-                  </div>
-                </div>
-                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800">
-                  <div className="text-[10px] uppercase text-slate-500 font-bold">Production version</div>
-                  <div className="font-bold text-slate-900 dark:text-white">
-                    v{timelinePaper.productionVersion ?? 1}
-                  </div>
-                </div>
-              </div>
-              {timelineLoading && <div className="text-slate-500">Loading authoritative events…</div>}
-              {!timelineLoading && timelineEvents.length === 0 && (
-                <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-300">
-                  No production events have been recorded for this paper yet.
-                </div>
-              )}
-              <div className="border border-slate-200 dark:border-slate-800 rounded-lg divide-y divide-slate-100 dark:divide-slate-800">
-                {timelineEvents.map(ev => (
-                  <div key={ev.id} className="p-3 flex items-start justify-between gap-4">
-                    <div>
-                      <div className="font-bold text-slate-900 dark:text-white">
-                        {ev.eventType}
-                        {ev.fromStatus || ev.toStatus
-                          ? ` · ${ev.fromStatus || '—'} → ${ev.toStatus || '—'}`
-                          : ''}
-                      </div>
-                      {ev.reason && <div className="text-[11px] text-slate-500 mt-0.5">{ev.reason}</div>}
-                      <div className="text-[10px] font-mono text-slate-400 mt-1">
-                        {ev.journalTxnId ? `Journal #${ev.journalTxnId} · ` : ''}
-                        {ev.invoiceId ? `Invoice #${ev.invoiceId} · ` : ''}
-                        {ev.quantityDelta != null ? `Qty ${ev.quantityDelta} · ` : ''}
-                        actor #{ev.actorUserId ?? '—'}
-                      </div>
-                    </div>
-                    <div className="text-[10px] font-mono text-slate-400 whitespace-nowrap">
-                      {String(ev.createdAt).slice(0, 19).replace('T', ' ')}
-                    </div>
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-slate-50/70 p-5 dark:bg-[#0b1220]">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {[
+                  ['Status', timelinePaper.status],
+                  ['QC', timelinePaper.qcStatus || 'pending'],
+                  ['Good / Spoiled', `${timelinePaper.goodCopies ?? 0} / ${timelinePaper.spoiledCopies ?? 0}`],
+                  ['Version', `v${timelinePaper.productionVersion ?? 1}`],
+                ].map(([label, value]) => (
+                  <div key={label} className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-white/10 dark:bg-white/[0.03]">
+                    <div className="text-2xs font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">{label}</div>
+                    <div className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">{value}</div>
                   </div>
                 ))}
               </div>
+              {timelineLoading && <div className="text-sm text-slate-500 dark:text-slate-400">Loading authoritative events…</div>}
+              {!timelineLoading && timelineEvents.length === 0 && (
+                <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200">No production events have been recorded for this paper yet.</div>
+              )}
+              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-white/[0.03]">
+                <div className="divide-y divide-slate-100 dark:divide-white/[0.06]">
+                  {timelineEvents.map(ev => (
+                    <div key={ev.id} className="flex items-start justify-between gap-4 p-4">
+                      <div>
+                        <div className="font-medium text-slate-900 dark:text-white">{ev.eventType}{ev.fromStatus || ev.toStatus ? ` · ${ev.fromStatus || '—'} → ${ev.toStatus || '—'}` : ''}</div>
+                        {ev.reason && <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{ev.reason}</div>}
+                        <div className="mt-1 font-mono text-2xs text-slate-400">{ev.journalTxnId ? `Journal #${ev.journalTxnId} · ` : ''}{ev.invoiceId ? `Invoice #${ev.invoiceId} · ` : ''}{ev.quantityDelta != null ? `Qty ${ev.quantityDelta} · ` : ''}actor #{ev.actorUserId ?? '—'}</div>
+                      </div>
+                      <div className="whitespace-nowrap font-mono text-2xs text-slate-400">{String(ev.createdAt).slice(0, 19).replace('T', ' ')}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center justify-between border-t border-slate-200 bg-white px-6 py-4 dark:border-white/10 dark:bg-[#0d1828]">
+              <span className="text-xs text-slate-500 dark:text-slate-400">{timelineEvents.length} event{timelineEvents.length === 1 ? '' : 's'}</span>
+              <button type="button" onClick={() => setTimelinePaper(null)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.04]">Close</button>
             </div>
           </div>
         </div>
@@ -2008,54 +1625,28 @@ export const ExaminationView: React.FC = () => {
 
       {/* Controlled Cancellation Modal */}
       {cancelTarget && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <form
-            onSubmit={handleCancelExamPaper}
-            className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-300 dark:border-slate-800 overflow-hidden"
-          >
-            <div className="px-5 py-3 bg-rose-700 text-white flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Ban className="w-5 h-5" />
-                <h2 className="font-bold text-base">Cancel {cancelTarget.jobNumber}</h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md" onClick={() => setCancelTarget(null)}>
+          <form role="dialog" aria-modal="true" aria-label="Cancel exam paper" onSubmit={handleCancelExamPaper} className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-[#0d1828]" onClick={e => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-4 border-b border-rose-200/60 bg-rose-50 px-6 py-5 dark:border-rose-500/10 dark:bg-rose-500/10">
+              <div>
+                <p className="text-2xs font-semibold uppercase tracking-[0.22em] text-rose-600 dark:text-rose-300">Sensitive Action</p>
+                <h2 className="mt-1 text-xl font-semibold tracking-tight text-slate-900 dark:text-white">Cancel {cancelTarget.jobNumber}</h2>
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">Releases reservations and writes off non-recoverable WIP.</p>
               </div>
-              <button type="button" onClick={() => setCancelTarget(null)} className="p-1 text-white/80 hover:text-white">
-                <X className="w-5 h-5" />
-              </button>
+              <button type="button" onClick={() => setCancelTarget(null)} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-xl bg-white/70 text-slate-700 ring-1 ring-slate-200 hover:bg-white dark:bg-white/10 dark:text-white dark:ring-white/10"><X className="h-4 w-4" /></button>
             </div>
-            <div className="p-5 space-y-3 text-xs">
-              <p className="text-slate-600 dark:text-slate-300">
-                The server releases material reservations, returns unused issued material and writes off
-                non-recoverable WIP. The record is retained with an append-only cancellation event.
-                Delivered, dispatched and invoiced papers cannot be cancelled.
-              </p>
-              <div className="space-y-1">
-                <label className="font-semibold text-slate-700 dark:text-slate-300">
-                  Cancellation reason (required)
-                </label>
-                <textarea
-                  value={cancelReason}
-                  onChange={e => setCancelReason(e.target.value)}
-                  rows={3}
-                  required
-                  className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-3 py-2 text-xs outline-none"
-                  placeholder="Why is this examination paper being cancelled?"
-                />
-              </div>
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setCancelTarget(null)}
-                  className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300"
-                >
-                  Keep Paper
-                </button>
-                <button
-                  type="submit"
-                  disabled={examActionBusy || !cancelReason.trim()}
-                  className="px-5 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white font-bold"
-                >
-                  {examActionBusy ? 'Cancelling…' : 'Cancel Paper'}
-                </button>
+            <div className="space-y-4 p-6">
+              <p className="text-sm text-slate-600 dark:text-slate-300">Material reservations are released and unused issued material is returned. The record is retained with an append-only cancellation event. Delivered, dispatched and invoiced papers cannot be cancelled.</p>
+              <label className="block">
+                <span className="text-xs font-medium text-slate-700 dark:text-slate-200">Cancellation reason <span className="text-rose-600">*</span></span>
+                <textarea id="cancel-reason" value={cancelReason} onChange={e => setCancelReason(e.target.value)} rows={3} required className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-950/40 dark:text-slate-100" placeholder="Why is this examination paper being cancelled?" />
+              </label>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 dark:border-white/10">
+                <span className="text-xs text-slate-500 dark:text-slate-400">This cannot be undone from here</span>
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => setCancelTarget(null)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.04]">Keep Paper</button>
+                  <button type="submit" disabled={examActionBusy || !cancelReason.trim()} className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-500 disabled:opacity-50">{examActionBusy ? 'Cancelling…' : 'Cancel Paper'}</button>
+                </div>
               </div>
             </div>
           </form>
@@ -2064,61 +1655,32 @@ export const ExaminationView: React.FC = () => {
 
       {/* Controlled Reprint Modal */}
       {reprintTarget && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <form
-            onSubmit={handleReprintExamPaper}
-            className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-300 dark:border-slate-800 overflow-hidden"
-          >
-            <div className="px-5 py-3 bg-[#0f3d63] text-white flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <RotateCcw className="w-5 h-5 text-amber-400" />
-                <h2 className="font-bold text-base">Raise Reprint — {reprintTarget.jobNumber}</h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md" onClick={() => setReprintTarget(null)}>
+          <form role="dialog" aria-modal="true" aria-label="Reprint exam paper" onSubmit={handleReprintExamPaper} className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-[#0d1828]" onClick={e => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-4 border-b border-slate-200/80 bg-slate-950 px-6 py-5 text-white dark:border-white/10">
+              <div>
+                <p className="text-2xs font-semibold uppercase tracking-[0.22em] text-teal-200/80">Controlled Reprint</p>
+                <h2 className="mt-1 text-xl font-semibold tracking-tight">Raise Reprint</h2>
+                <p className="mt-1 text-xs text-slate-300">{reprintTarget.jobNumber} · new production record linked to original</p>
               </div>
-              <button type="button" onClick={() => setReprintTarget(null)} className="p-1 text-white/80 hover:text-white">
-                <X className="w-5 h-5" />
-              </button>
+              <button type="button" onClick={() => setReprintTarget(null)} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-xl bg-white/10 ring-1 ring-white/10 hover:bg-white/15"><X className="h-4 w-4" /></button>
             </div>
-            <div className="p-5 space-y-3 text-xs">
-              <p className="text-slate-600 dark:text-slate-300">
-                A reprint creates a new production record linked to the original. The original paper,
-                its costs and its invoice are never modified.
-              </p>
-              <div className="space-y-1">
-                <label className="font-semibold text-slate-700 dark:text-slate-300">Reprint reason (required)</label>
-                <textarea
-                  value={reprintReason}
-                  onChange={e => setReprintReason(e.target.value)}
-                  rows={3}
-                  required
-                  className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-3 py-2 text-xs outline-none"
-                  placeholder="e.g. QC failure, damaged in transit, exam office shortage"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="font-semibold text-slate-700 dark:text-slate-300">Reprint copies</label>
-                <input
-                  type="number"
-                  min="1"
-                  value={reprintCopies}
-                  onChange={e => setReprintCopies(parseInt(e.target.value) || 0)}
-                  className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-3 py-2 text-xs font-mono outline-none"
-                />
-              </div>
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setReprintTarget(null)}
-                  className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300"
-                >
-                  Close
-                </button>
-                <button
-                  type="submit"
-                  disabled={examActionBusy || !reprintReason.trim()}
-                  className="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-bold"
-                >
-                  {examActionBusy ? 'Creating reprint…' : 'Create Reprint Job'}
-                </button>
+            <div className="space-y-4 p-6">
+              <p className="text-sm text-slate-600 dark:text-slate-300">The original paper, its costs and its invoice are never modified.</p>
+              <label className="block">
+                <span className="text-xs font-medium text-slate-700 dark:text-slate-200">Reprint reason <span className="text-rose-600">*</span></span>
+                <textarea id="reprint-reason" value={reprintReason} onChange={e => setReprintReason(e.target.value)} rows={3} required className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-950/40 dark:text-slate-100" placeholder="For example QC failure, damaged in transit or exam office shortage" />
+              </label>
+              <label className="block">
+                <span className="text-xs font-medium text-slate-700 dark:text-slate-200">Reprint copies</span>
+                <input id="reprint-copies" type="number" min="1" value={reprintCopies} onChange={e => setReprintCopies(parseInt(e.target.value) || 0)} className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-mono dark:border-white/10 dark:bg-slate-950/40 dark:text-slate-100" />
+              </label>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 dark:border-white/10">
+                <span className="text-xs text-slate-500 dark:text-slate-400">Original job stays untouched</span>
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => setReprintTarget(null)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.04]">Close</button>
+                  <button type="submit" disabled={examActionBusy || !reprintReason.trim()} className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400">{examActionBusy ? 'Creating reprint…' : 'Create Reprint Job'}</button>
+                </div>
               </div>
             </div>
           </form>
@@ -2127,58 +1689,35 @@ export const ExaminationView: React.FC = () => {
 
       {/* Examination Reconciliation Modal */}
       {reconciliationOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-300 dark:border-slate-800 overflow-hidden flex flex-col max-h-[88vh]">
-            <div className="px-5 py-3 bg-[#0f3d63] text-white flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-amber-400" />
-                <h2 className="font-bold text-base">Examination Reconciliation</h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md" onClick={() => setReconciliationOpen(false)}>
+          <div role="dialog" aria-modal="true" aria-label="Exam dialog" className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-[#0d1828]" onClick={e => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-4 border-b border-slate-200/80 bg-slate-950 px-6 py-5 text-white dark:border-white/10">
+              <div>
+                <p className="text-2xs font-semibold uppercase tracking-[0.22em] text-teal-200/80">Read-only Checks</p>
+                <h2 className="mt-1 text-xl font-semibold tracking-tight">Examination Reconciliation</h2>
+                <p className="mt-1 text-xs text-slate-300">Production, invoicing and stock consistency checks.</p>
               </div>
-              <button onClick={() => setReconciliationOpen(false)} className="p-1 text-white/80 hover:text-white">
-                <X className="w-5 h-5" />
-              </button>
+              <button type="button" onClick={() => setReconciliationOpen(false)} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-xl bg-white/10 ring-1 ring-white/10 hover:bg-white/15"><X className="h-4 w-4" /></button>
             </div>
-            <div className="p-5 overflow-y-auto text-xs space-y-2">
-              {!reconciliation && <div className="text-slate-500">Reading authoritative records…</div>}
+            <div className="min-h-0 flex-1 space-y-2 overflow-y-auto bg-slate-50/70 p-5 dark:bg-[#0b1220]">
+              {!reconciliation && <div className="text-sm text-slate-500 dark:text-slate-400">Reading authoritative records…</div>}
               {reconciliation?.checks?.map((check: any) => (
-                <div
-                  key={check.key}
-                  className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3"
-                >
+                <div key={check.key} className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
                   <div>
-                    <div className="font-semibold text-slate-900 dark:text-white">{check.label}</div>
-                    {check.detail && (
-                      <div className="text-[10px] font-mono text-slate-500 mt-0.5">
-                        {Object.entries(check.detail)
-                          .map(([k, v]) => `${k}: ${v}`)
-                          .join(' · ')}
-                      </div>
-                    )}
+                    <div className="font-medium text-slate-900 dark:text-white">{check.label}</div>
+                    {check.detail && <div className="mt-1 font-mono text-2xs text-slate-400">{Object.entries(check.detail).map(([k, v]) => `${k}: ${v}`).join(' · ')}</div>}
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold tabular-nums text-slate-700 dark:text-slate-200">
-                      {check.value}
-                    </span>
-                    <span
-                      className={`px-2 py-0.5 rounded-full font-bold uppercase text-[9px] ${
-                        check.status === 'critical'
-                          ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
-                          : check.status === 'attention'
-                            ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
-                            : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
-                      }`}
-                    >
-                      {check.status}
-                    </span>
+                    <span className="font-mono text-sm font-semibold text-slate-900 dark:text-white">{typeof check.value === 'object' && check.value !== null ? (check.value.count ?? JSON.stringify(check.value)) : check.value}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-2xs font-semibold uppercase ${check.status === 'critical' ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300' : check.status === 'attention' ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'}`}>{check.status}</span>
                   </div>
                 </div>
               ))}
-              {reconciliation && (
-                <div className="text-[10px] font-mono text-slate-400 pt-2">
-                  Generated {String(reconciliation.generatedAt).slice(0, 19).replace('T', ' ')} ·{' '}
-                  {reconciliation.criticalCount} critical · {reconciliation.attentionCount} attention
-                </div>
-              )}
+              {reconciliation && <div className="pt-2 font-mono text-2xs text-slate-400">Generated {String(reconciliation.generatedAt).slice(0, 19).replace('T', ' ')} · {reconciliation.criticalCount} critical · {reconciliation.attentionCount} attention</div>}
+            </div>
+            <div className="flex items-center justify-between border-t border-slate-200 bg-white px-6 py-4 dark:border-white/10 dark:bg-[#0d1828]">
+              <span className="text-xs text-slate-500 dark:text-slate-400">{reconciliation ? `${reconciliation.checks?.length ?? 0} checks run` : 'Reading records…'}</span>
+              <button type="button" onClick={() => setReconciliationOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.04]">Close</button>
             </div>
           </div>
         </div>
@@ -2186,6 +1725,6 @@ export const ExaminationView: React.FC = () => {
       {workflowGroupId != null && (
         <ExamGroupWorkflowModal groupId={workflowGroupId} onClose={() => setWorkflowGroupId(null)} />
       )}
-    </div>
+    </PageShell>
   );
 };

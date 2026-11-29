@@ -201,7 +201,7 @@ export async function getPosCatalogAndOrders(tx: Transaction, companyId: number)
       name: comp?.name || 'Printing Press',
       phone: comp?.phone || '',
       currencySymbol: comp?.currency_symbol || 'K',
-      baseCurrency: comp?.base_currency || 'ZMW',
+      baseCurrency: comp?.base_currency || 'MWK',
       defaultTaxRate: Number(comp?.sales_tax_rate ?? 0),
     },
     items: itemsRes.rows.map(it => ({
@@ -1641,7 +1641,7 @@ export async function closePosShift(
      WHERE company_id = $1 AND id = $11`,
     [
       companyId,
-      formatDecimal4(openingFloat4 + netCashSales4),
+      formatDecimal4(openingFloat4 + netCashSales4 < 0n ? 0n : openingFloat4 + netCashSales4),
       formatDecimal4(cashIn4),
       formatDecimal4(cashOut4),
       formatDecimal4(cashRefunds4),
@@ -2243,7 +2243,12 @@ export async function createPosRefund(
     [companyId, input.posOrderId, formatDecimal4(amount4)]
   );
 
-  if (po.journal_txn_id) {
+  // Only reverse the original sale journal when the order is now fully
+  // refunded; a partial refund must not wipe the whole sale from the GL.
+  const orderTotal4 = parseDecimal4((po as any).total ?? 0);
+  const priorRefunded4 = parseDecimal4((po as any).refunded_amount ?? 0);
+  const fullyRefunded = orderTotal4 > 0n && priorRefunded4 + amount4 >= orderTotal4;
+  if (po.journal_txn_id && fullyRefunded) {
     await reverseJournalEntry(tx, companyId, actor, Number(po.journal_txn_id), {
       reason: input.reason?.trim() || `Refund POS Order #${input.posOrderId}`,
     });

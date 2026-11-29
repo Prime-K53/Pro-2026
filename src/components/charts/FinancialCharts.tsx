@@ -64,7 +64,7 @@ export const MonthlyCashflowChart: React.FC<MonthlyCashflowChartProps> = ({
     <div className="space-y-3">
       {/* Legend & Hovered Readout */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex items-center gap-4 text-[11px] font-medium text-slate-600 dark:text-slate-400">
+        <div className="flex items-center gap-4 text-2xs font-medium text-slate-600 dark:text-slate-400">
           <span className="flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-xs bg-blue-600 inline-block" />
             <span>Revenue</span>
@@ -79,7 +79,7 @@ export const MonthlyCashflowChart: React.FC<MonthlyCashflowChartProps> = ({
           </span>
         </div>
 
-        <div className="font-mono text-[11px] tabular-nums text-slate-700 dark:text-slate-300 h-4">
+        <div className="font-mono text-2xs tabular-nums text-slate-700 dark:text-slate-300 h-4">
           {hoveredIdx !== null ? (
             <span>
               <strong className="text-slate-900 dark:text-white">{data[hoveredIdx].month} 2026:</strong>{' '}
@@ -120,7 +120,7 @@ export const MonthlyCashflowChart: React.FC<MonthlyCashflowChartProps> = ({
                   x={padLeft - 8}
                   y={y + 3}
                   textAnchor="end"
-                  className="fill-slate-400 dark:fill-slate-500 font-mono text-[9px]"
+                  className="fill-slate-400 dark:fill-slate-500 font-mono text-2xs"
                 >
                   {sym}{Math.round(val / 1000)}k
                 </text>
@@ -183,7 +183,7 @@ export const MonthlyCashflowChart: React.FC<MonthlyCashflowChartProps> = ({
                   x={cx}
                   y={chartHeight - 8}
                   textAnchor="middle"
-                  className={`font-sans text-[10px] ${
+                  className={`font-sans text-2xs ${
                     isHovered
                       ? 'fill-slate-900 dark:fill-white font-bold'
                       : 'fill-slate-500 dark:fill-slate-400'
@@ -296,7 +296,7 @@ export const ExpenseBreakdownDonut: React.FC<ExpenseBreakdownDonutProps> = ({
 
         {/* Center Readout */}
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-          <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+          <span className="text-2xs font-semibold text-slate-400 uppercase tracking-wider">
             {activeSlice !== null ? slices[activeSlice].label.split(' ')[0] : 'Total Outflow'}
           </span>
           <span className="font-mono text-sm font-bold text-slate-900 dark:text-white tabular-nums mt-0.5">
@@ -305,7 +305,7 @@ export const ExpenseBreakdownDonut: React.FC<ExpenseBreakdownDonutProps> = ({
             })}
           </span>
           {activeSlice !== null && (
-            <span className="font-mono text-[10px] text-blue-600 dark:text-blue-400 font-semibold">
+            <span className="font-mono text-2xs text-blue-600 dark:text-blue-400 font-semibold">
               {((slices[activeSlice].amount / total) * 100).toFixed(1)}%
             </span>
           )}
@@ -333,7 +333,7 @@ export const ExpenseBreakdownDonut: React.FC<ExpenseBreakdownDonutProps> = ({
                 </span>
               </div>
               <div className="flex items-center gap-3 font-mono tabular-nums shrink-0 ml-2">
-                <span className="text-[11px] text-slate-400">{pct.toFixed(1)}%</span>
+                <span className="text-2xs text-slate-400">{pct.toFixed(1)}%</span>
                 <span className="font-bold text-slate-900 dark:text-white">
                   {sym}{slice.amount.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
                 </span>

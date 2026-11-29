@@ -271,7 +271,7 @@ export const MarketingMessagesTab: React.FC<MarketingMessagesTabProps> = ({ onDa
         recipientName: directName.trim() || 'Customer',
         recipientPhone: directPhone.trim(),
         channel: 'whatsapp',
-        body: directBody.trim(),
+        messageBody: directBody.trim(),
       });
       setDirectBody('');
       triggerShortcutNotice('Customer WhatsApp message logged & link ready', 'success');
@@ -508,7 +508,7 @@ export const MarketingMessagesTab: React.FC<MarketingMessagesTabProps> = ({ onDa
                     <tr key={rule.id}>
                       <td>
                         <div className="font-semibold text-slate-900 dark:text-white">{rule.name}</div>
-                        <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                        <div className="mt-0.5 text-2xs text-slate-500 dark:text-slate-400">
                           {rule.templateName} · Delay {rule.delayHours}h
                         </div>
                       </td>
@@ -637,7 +637,7 @@ export const MarketingMessagesTab: React.FC<MarketingMessagesTabProps> = ({ onDa
               </FormField>
 
               <div className="rounded-xl border border-emerald-200/70 bg-emerald-50/60 p-3 text-xs text-emerald-950 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-100">
-                <div className="mb-1 text-[10px] font-bold tracking-wider text-emerald-700 uppercase dark:text-emerald-300">
+                <div className="mb-1 text-2xs font-bold tracking-wider text-emerald-700 uppercase dark:text-emerald-300">
                   Live WhatsApp Preview
                 </div>
                 <p className="leading-relaxed whitespace-pre-wrap">{previewInterpolated}</p>
@@ -738,7 +738,7 @@ export const MarketingMessagesTab: React.FC<MarketingMessagesTabProps> = ({ onDa
                       <tr key={c.id}>
                         <td>
                           <div className="font-semibold text-slate-900 dark:text-white">{c.name}</div>
-                          <div className="mt-0.5 text-[11px] text-slate-500">
+                          <div className="mt-0.5 text-2xs text-slate-500">
                             {c.promoCode ? `Promo ${c.promoCode} · ` : ''}
                             {c.dispatchedAt ? new Date(c.dispatchedAt).toLocaleDateString() : 'Draft'}
                           </div>
@@ -863,7 +863,7 @@ export const MarketingMessagesTab: React.FC<MarketingMessagesTabProps> = ({ onDa
                           <div className="font-semibold text-slate-900 dark:text-white">
                             {m.recipientName}
                           </div>
-                          <div className="font-mono text-[11px] text-slate-500">
+                          <div className="font-mono text-2xs text-slate-500">
                             {m.recipientPhone || 'No phone'}
                           </div>
                         </td>
@@ -883,6 +883,7 @@ export const MarketingMessagesTab: React.FC<MarketingMessagesTabProps> = ({ onDa
                             <option value="sent">Sent</option>
                             <option value="delivered">Delivered</option>
                             <option value="clicked">Clicked</option>
+                            <option value="failed">Failed</option>
                           </select>
                         </td>
                         <td className="text-right">
@@ -898,7 +899,7 @@ export const MarketingMessagesTab: React.FC<MarketingMessagesTabProps> = ({ onDa
                               Open WhatsApp
                             </a>
                           ) : (
-                            <span className="text-[11px] text-slate-400">No phone</span>
+                            <span className="text-2xs text-slate-400">No phone</span>
                           )}
                         </td>
                       </tr>
@@ -1001,7 +1002,7 @@ export const MarketingMessagesTab: React.FC<MarketingMessagesTabProps> = ({ onDa
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="font-semibold text-slate-900 dark:text-white">{tpl.name}</div>
-                      <div className="mt-0.5 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+                      <div className="mt-0.5 text-2xs font-semibold tracking-wider text-slate-400 uppercase">
                         {tpl.category} · {tpl.channel}
                       </div>
                     </div>

@@ -2905,6 +2905,8 @@ async function hydrateContract(
     customerAcceptanceId:
       row.customer_acceptance_id != null ? Number(row.customer_acceptance_id) : undefined,
     depositInvoiceId: row.deposit_invoice_id != null ? Number(row.deposit_invoice_id) : undefined,
+    depositBackendInvoiceId:
+      row.deposit_invoice_id != null ? Number(row.deposit_invoice_id) : undefined,
     depositInvoiceNumber: row.deposit_invoice_number ?? undefined,
     unallocatedAmount: row.unallocated_amount != null ? toNum(row.unallocated_amount) : undefined,
     allocatedAmount: row.allocated_amount != null ? toNum(row.allocated_amount) : undefined,

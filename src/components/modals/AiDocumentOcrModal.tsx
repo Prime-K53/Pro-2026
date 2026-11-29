@@ -284,20 +284,42 @@ export const AiDocumentOcrModal: React.FC = () => {
     }
   };
 
-  const inputCls = 'w-full bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5 text-xs';
+  const inputCls = 'app-input';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-black/60 p-4" onClick={close}>
-      <div className="w-full max-w-3xl bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-pop overflow-hidden flex flex-col max-h-[92vh]" onClick={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between gap-3 px-5 py-3 bg-slate-900 text-white">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-amber-300" />
-            <span className="font-bold text-sm">AI Document OCR — {KIND_LABELS[kind]} Capture</span>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm" onClick={close}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ocr-modal-title"
+        className="modal-themed flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]"
+        onClick={e => e.stopPropagation()}
+      >
+        <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
+              <Sparkles className="h-5 w-5" strokeWidth={1.8} />
+            </span>
+            <div className="min-w-0">
+              <h2 id="ocr-modal-title" className="text-[22px] leading-tight tracking-[0.2px]">
+                Scan a Document
+              </h2>
+              <p className="mt-0.5 text-caption leading-relaxed opacity-80">
+                Capture a {KIND_LABELS[kind].toLowerCase()} image and review the extracted lines before posting
+              </p>
+            </div>
           </div>
-          <button onClick={close} className="text-white/80 hover:text-white"><X className="w-5 h-5" /></button>
+          <button
+            type="button"
+            onClick={close}
+            aria-label="Close"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white transition-colors"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
         </div>
 
-        <div className="p-5 space-y-4 overflow-y-auto text-xs">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 text-body">
           {error && (
             <div className="flex items-center gap-2 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200">
               <AlertTriangle className="w-4 h-4 shrink-0" /><span>{error}</span>
@@ -305,35 +327,45 @@ export const AiDocumentOcrModal: React.FC = () => {
           )}
 
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 p-0.5">
+            <div className="inline-flex items-center gap-0.5 rounded-[10px] bg-[#e3f1ef] p-[3px] dark:bg-[#123433]" role="group" aria-label="Document type">
               {(['invoice', 'quote', 'receipt', 'supplier_bill'] as Kind[]).map(k => (
-                <button key={k} onClick={() => setKind(k)} className={`px-3 py-1 rounded font-semibold ${kind === k ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300'}`}>
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={kind === k}
+                  onClick={() => setKind(k)}
+                  className={`rounded-lg px-3 py-1.5 text-caption font-semibold transition-colors ${
+                    kind === k
+                      ? 'bg-[#14706b] text-white shadow-sm'
+                      : 'text-[#5d7573] hover:text-[#0f4c4a] dark:text-[#8faba8] dark:hover:text-white'
+                  }`}
+                >
                   {KIND_LABELS[k]}
                 </button>
               ))}
             </div>
             <input ref={fileRef} type="file" accept="image/png,image/jpeg" onChange={handleFile} className="hidden" />
-            <button onClick={() => fileRef.current?.click()} disabled={scanning} className="btn btn-secondary">
+            <button onClick={() => fileRef.current?.click()} disabled={scanning} className="btn btn-secondary modal-btn-secondary">
               {scanning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
               {scanning ? 'Scanning…' : 'Upload document'}
             </button>
             {!cameraOn && (
-              <button onClick={startCamera} disabled={scanning} className="btn btn-secondary">
+              <button onClick={startCamera} disabled={scanning} className="btn btn-secondary modal-btn-secondary">
                 <Camera className="w-4 h-4" /> Use camera
               </button>
             )}
-            {fileName && <span className="text-slate-500">{fileName}</span>}
-            {model && <span className="ml-auto text-[10px] text-slate-400">model: {model}{duplicate ? ' · duplicate' : ''}</span>}
+            {fileName && <span className="text-[#5d7573] dark:text-[#8faba8]">{fileName}</span>}
+            {model && <span className="ml-auto text-2xs text-[#5d7573] dark:text-[#8faba8]">model: {model}{duplicate ? ' · duplicate' : ''}</span>}
           </div>
 
           {cameraOn && (
             <div className="space-y-2">
-              <video ref={videoRef} className="w-full max-h-64 rounded-lg bg-black object-contain" playsInline muted />
+              <video ref={videoRef} className="max-h-64 w-full rounded-lg bg-black object-contain" playsInline muted />
               <div className="flex gap-2">
-                <button onClick={capturePhoto} disabled={scanning} className="btn btn-primary">
-                  <Camera className="w-4 h-4" /> Capture &amp; Scan
+                <button onClick={capturePhoto} disabled={scanning} className="btn modal-btn-primary">
+                  <Camera className="w-4 h-4" /> Capture &amp; scan
                 </button>
-                <button onClick={stopCamera} className="btn btn-secondary">Cancel</button>
+                <button onClick={stopCamera} className="btn btn-secondary modal-btn-secondary">Stop camera</button>
               </div>
             </div>
           )}
@@ -384,45 +416,56 @@ export const AiDocumentOcrModal: React.FC = () => {
               </div>
 
               <div className="space-y-2">
+                <div className="grid grid-cols-12 gap-2 text-2xs font-semibold uppercase tracking-[0.1em] text-[#5d7573] dark:text-[#8faba8]">
+                  <span className="col-span-6">Description</span>
+                  <span className="col-span-2 text-right">Qty</span>
+                  <span className="col-span-2 text-right">Rate</span>
+                  <span className="col-span-2" />
+                </div>
                 {lines.map((l, i) => (
                   <div key={i} className="grid grid-cols-12 gap-2 items-center">
-                    <input value={l.description} onChange={e => updateLine(i, { description: e.target.value })} placeholder="Description" className="col-span-6 bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2 py-1" />
-                    <input type="number" min="0" step="0.0001" value={l.quantity} onChange={e => updateLine(i, { quantity: Number(e.target.value) })} className="col-span-2 bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2 py-1" />
-                    <input type="number" min="0" step="0.0001" value={l.rate} onChange={e => updateLine(i, { rate: Number(e.target.value) })} className="col-span-2 bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2 py-1" />
-                    <button type="button" onClick={() => setLines(p => p.filter((_, j) => j !== i))} className="col-span-2 text-rose-500 text-[11px]">Remove</button>
+                    <input aria-label="Line description" value={l.description} onChange={e => updateLine(i, { description: e.target.value })} placeholder="Description" className="app-input col-span-6" />
+                    <input aria-label="Line quantity" type="number" min="0" step="0.0001" value={l.quantity} onChange={e => updateLine(i, { quantity: Number(e.target.value) })} className="app-input col-span-2 text-right font-mono tabular-nums" />
+                    <input aria-label="Line rate" type="number" min="0" step="0.0001" value={l.rate} onChange={e => updateLine(i, { rate: Number(e.target.value) })} className="app-input col-span-2 text-right font-mono tabular-nums" />
+                    <button type="button" aria-label={`Remove line ${i + 1}`} onClick={() => setLines(p => p.filter((_, j) => j !== i))} className="col-span-2 rounded-md py-1 text-2xs font-semibold text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10">Remove</button>
                   </div>
                 ))}
-                <button type="button" onClick={() => setLines(p => [...p, { description: '', quantity: 1, rate: 0, amount: 0 }])} className="text-[11px] font-semibold text-blue-600">+ Add line</button>
+                <button type="button" onClick={() => setLines(p => [...p, { description: '', quantity: 1, rate: 0, amount: 0 }])} className="text-2xs font-semibold text-[#14706b] dark:text-[#2aa39b]">+ Add line</button>
               </div>
 
-              <div className="flex items-center justify-between border-t border-slate-200 dark:border-slate-800 pt-3">
-                <div className="font-mono text-[11px] text-slate-500">
+              <div className="modal-paper flex items-center justify-between p-3">
+                <div className="font-mono text-2xs text-[#5d7573] dark:text-[#8faba8]">
                   Subtotal {currency}{subtotal.toFixed(2)} · Tax {currency}{tax.toFixed(2)}
                 </div>
-                <div className="font-mono font-bold text-sm">Total {currency}{total.toFixed(2)}</div>
+                <div className="font-mono text-[15px] font-semibold tabular-nums">Total {currency}{total.toFixed(2)}</div>
               </div>
 
-              <label className="space-y-1 block">
-                <span className="font-semibold text-slate-600 dark:text-slate-300">Notes</span>
-                <input value={notes} onChange={e => setNotes(e.target.value)} className={inputCls} placeholder="Optional notes" />
-              </label>
-
-              <div className="flex justify-end gap-2 border-t border-slate-200 dark:border-slate-800 pt-3">
-                <button onClick={close} className="btn btn-secondary">Cancel</button>
-                <button onClick={handleConfirm} disabled={posting} className="btn btn-primary disabled:opacity-50">
-                  {posting ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
-                  {posting ? 'Creating…' : kind === 'receipt' || kind === 'supplier_bill' ? 'Done' : `Create ${KIND_LABELS[kind]}`}
-                </button>
+              <div>
+                <label htmlFor="ocr-notes" className="app-label">Notes</label>
+                <input id="ocr-notes" value={notes} onChange={e => setNotes(e.target.value)} className={inputCls} placeholder="Optional notes" />
               </div>
             </>
           )}
 
           {!result && !scanning && (
-            <div className="p-10 flex flex-col items-center gap-2 text-slate-500">
+            <div className="flex flex-col items-center gap-2 p-10 text-[#5d7573] dark:text-[#8faba8]">
               <Upload className="w-8 h-8" />
-              <span>Upload a PNG/JPG of a quote or invoice to extract it with AI.</span>
+              <span>Upload a PNG or JPG of a quote, invoice or receipt to extract it with AI.</span>
             </div>
           )}
+        </div>
+
+        <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] px-[22px] py-3.5 dark:border-white/10">
+          <span className="modal-status">
+            {result ? `${lines.length} extracted line${lines.length === 1 ? '' : 's'} ready to review` : 'Nothing is posted until you confirm'}
+          </span>
+          <div className="flex items-center gap-2.5">
+            <button type="button" onClick={close} className="btn btn-secondary modal-btn-secondary">Cancel</button>
+            <button onClick={handleConfirm} disabled={posting || !result} className="btn modal-btn-primary disabled:opacity-50">
+              {posting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileText className="w-3.5 h-3.5" />}
+              {posting ? 'Posting…' : kind === 'receipt' || kind === 'supplier_bill' ? 'Post Document' : `Create ${KIND_LABELS[kind]}`}
+            </button>
+          </div>
         </div>
       </div>
     </div>

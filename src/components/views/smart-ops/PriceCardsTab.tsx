@@ -73,7 +73,7 @@ interface PriceRow {
   unitLabel: string;
 }
 
-export const PriceCardsTab: React.FC = () => {
+export const PriceCardsTab: React.FC<{ onDataChanged?: () => void | Promise<void> }> = ({ onDataChanged }) => {
   const { triggerShortcutNotice } = useAccounting();
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -137,11 +137,17 @@ export const PriceCardsTab: React.FC = () => {
 
   const calcPromoPrice = (basePrice: number): number | null => {
     if (!activePromo || basePrice <= 0) return null;
+    const cap = (activePromo as any).maxDiscountAmount != null && (activePromo as any).maxDiscountAmount !== '' ? Number((activePromo as any).maxDiscountAmount) : null;
+    const applyCap = (price: number): number => {
+      if (cap == null || cap <= 0) return price;
+      const maxDiscount = Math.min(cap, basePrice);
+      return Math.max(0, basePrice - Math.min(basePrice - price, maxDiscount));
+    };
     if (activePromo.discountType === 'percent') {
-      return Math.max(0, Math.round(basePrice * (1 - activePromo.discountValue / 100) * 100) / 100);
+      return applyCap(Math.max(0, Math.round(basePrice * (1 - activePromo.discountValue / 100) * 100) / 100));
     }
-    if (activePromo.discountType === 'fixed_amount') {
-      return Math.max(0, Math.round((basePrice - activePromo.discountValue) * 100) / 100);
+    if (activePromo.discountType === 'fixed_amount' || activePromo.discountType === 'bundle') {
+      return applyCap(Math.max(0, Math.round((basePrice - activePromo.discountValue) * 100) / 100));
     }
     return null;
   };
@@ -368,6 +374,7 @@ export const PriceCardsTab: React.FC = () => {
         showVariants,
       });
       triggerShortcutNotice('Price card layout preset saved', 'success');
+      await onDataChanged?.();
     } catch (err: any) {
       triggerShortcutNotice(err?.message || 'Failed to save preset', 'error');
     } finally {
@@ -513,7 +520,7 @@ export const PriceCardsTab: React.FC = () => {
 
               <div className="border-t border-slate-200/70 pt-3 dark:border-white/[0.06]">
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
+                  <span className="text-2xs font-bold tracking-wider text-slate-500 uppercase">
                     Live POS Items ({selectedItemIds.length} selected)
                   </span>
                   <select
@@ -551,7 +558,7 @@ export const PriceCardsTab: React.FC = () => {
                             <div className="truncate font-semibold text-slate-900 dark:text-white">
                               {item.name}
                             </div>
-                            <div className="font-mono text-[10px] text-slate-500">
+                            <div className="font-mono text-2xs text-slate-500">
                               {item.sku} · {item.variants.length > 0 ? `${item.variants.length} variants` : item.unitLabel}
                             </div>
                           </div>

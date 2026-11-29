@@ -1,4 +1,4 @@
-import { Router, Request, Response } from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
 import { ServerDatabase } from '../db.ts';
 import { createAuthMiddleware } from '../middleware/auth.ts';
 import { csrfProtection } from '../middleware/csrf.ts';
@@ -847,10 +847,10 @@ export function createPrintingRouter(db: ServerDatabase): Router {
     }
   });
 
-  router.get('/printing/contracts/:id', requirePermission('printing:read'), async (req: Request, res: Response) => {
+  router.get('/printing/contracts/:id', requirePermission('printing:read'), async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = Number(req.params.id);
-      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid contract id' });
+      if (!Number.isInteger(id) || id <= 0) return next();
       const contract = await db.withCompanyDb(req.auth!.companyId, tx =>
         getPrintingContract(tx, req.auth!.companyId, id)
       );
@@ -1411,6 +1411,8 @@ export function createPrintingRouter(db: ServerDatabase): Router {
     qc_hold: 'exams:qc',
     packed: 'exams:dispatch',
     dispatched: 'exams:dispatch',
+    delivered: 'exams:deliver',
+    invoiced: 'exams:invoice',
   };
 
   router.patch('/printing/exam-papers/:id/status', async (req: Request, res: Response) => {

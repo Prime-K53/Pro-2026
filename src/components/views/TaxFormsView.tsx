@@ -195,7 +195,7 @@ export const TaxFormsView: React.FC = () => {
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
             <label className="font-semibold text-slate-600 dark:text-slate-300">Period From:</label>
-            <input
+            <input aria-label="Period From:"
               type="date"
               value={startDate}
               onChange={e => setStartDate(e.target.value)}
@@ -204,7 +204,7 @@ export const TaxFormsView: React.FC = () => {
           </div>
           <div className="flex items-center gap-2">
             <label className="font-semibold text-slate-600 dark:text-slate-300">To:</label>
-            <input
+            <input aria-label="To:"
               type="date"
               value={endDate}
               onChange={e => setEndDate(e.target.value)}
@@ -212,7 +212,7 @@ export const TaxFormsView: React.FC = () => {
             />
           </div>
         </div>
-        <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+        <div className="text-2xs font-mono text-slate-500 dark:text-slate-400">
           Company:{' '}
           <strong className="text-slate-800 dark:text-slate-200">
             {activeCompany?.name || companyProfile.legalName}
@@ -287,7 +287,7 @@ export const TaxFormsView: React.FC = () => {
                 <div className="surface-header flex-wrap gap-2">
                   <div>
                     <h3 className="text-sm font-semibold text-slate-900 dark:text-white">GL Account Tax Line Mappings</h3>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">Maps Chart of Accounts lines to statutory tax reporting schedules.</p>
+                    <p className="text-2xs text-slate-500 dark:text-slate-400">Maps Chart of Accounts lines to statutory tax reporting schedules.</p>
                   </div>
                   {canWriteTax && (
                     <form onSubmit={handleSaveTaxMapping} className="flex flex-wrap items-center gap-2 text-xs">
@@ -389,13 +389,13 @@ export const TaxFormsView: React.FC = () => {
               }}>Add Filing Period</button>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs"><thead className="text-[10px] uppercase text-slate-500"><tr><th className="py-1">Jurisdiction</th><th>Period</th><th>Status</th><th>Due</th><th className="text-right">Action</th></tr></thead>
+              <table className="w-full text-left text-xs"><thead className="text-2xs uppercase text-slate-500"><tr><th className="py-1">Jurisdiction</th><th>Period</th><th>Status</th><th>Due</th><th className="text-right">Action</th></tr></thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">{filingPeriods.length === 0 ? <tr><td colSpan={5} className="py-3 text-slate-400">No filing periods.</td></tr> : filingPeriods.map((p: any) => (
-                  <tr key={p.id}><td className="py-1">{p.jurisdiction}</td><td className="font-mono">{p.period_start || p.periodStart} → {p.period_end || p.periodEnd}</td><td>{p.status}</td><td className="font-mono">{p.due_date || p.dueDate || '-'}</td><td className="text-right">{p.status !== 'filed' && <button className="text-[11px] text-brand underline" onClick={async () => { await commercialApi.fileTaxFilingPeriod(Number(p.id), `FILE-${p.id}`); setFilingPeriods(await commercialApi.listTaxFilingPeriods().catch(() => [])); }}>Mark Filed</button>}</td></tr>
+                  <tr key={p.id}><td className="py-1">{p.jurisdiction}</td><td className="font-mono">{p.period_start || p.periodStart} → {p.period_end || p.periodEnd}</td><td>{p.status}</td><td className="font-mono">{p.due_date || p.dueDate || '-'}</td><td className="text-right">{p.status !== 'filed' && <button className="text-2xs text-brand underline" onClick={async () => { await commercialApi.fileTaxFilingPeriod(Number(p.id), `FILE-${p.id}`); setFilingPeriods(await commercialApi.listTaxFilingPeriods().catch(() => [])); }}>Mark Filed</button>}</td></tr>
                 ))}</tbody>
               </table>
             </div>
-            <div className="text-[11px] text-slate-500">Account mappings configured: {taxMappings.length}</div>
+            <div className="text-2xs text-slate-500">Account mappings configured: {taxMappings.length}</div>
           </div>
         </div>
       )}
@@ -411,7 +411,7 @@ export const TaxFormsView: React.FC = () => {
               </div>
             </div>
             <div className="text-right font-mono text-xs">
-              <div className="text-[10px] uppercase font-bold text-slate-500">Employer</div>
+              <div className="text-2xs uppercase font-bold text-slate-500">Employer</div>
               <div className="font-bold">{companyProfile.legalName}</div>
               <div className="text-slate-600">TPIN: {companyProfile.ein}</div>
             </div>
@@ -429,7 +429,7 @@ export const TaxFormsView: React.FC = () => {
             />
             <Row label="7. Net pay to employees" value={formatCurrency(totalNetPay, currency)} highlight />
             <div className="border-t pt-3">
-              <div className="text-[10px] uppercase font-bold text-slate-500 mb-1">
+              <div className="text-2xs uppercase font-bold text-slate-500 mb-1">
                 Employer contributions (informational)
               </div>
               <Row label="8. Employer pension contribution" value={formatCurrency(totalPensionEmployer, currency)} />
@@ -437,7 +437,7 @@ export const TaxFormsView: React.FC = () => {
             </div>
           </div>
 
-          <div className="p-3 bg-slate-50 border rounded-lg text-[11px] text-slate-600">
+          <div className="p-3 bg-slate-50 border rounded-lg text-2xs text-slate-600">
             Draft computed from {runsInRange.length} payroll run(s). Reconcile to the PAYE
             liability account (2100) before filing.
           </div>
@@ -473,7 +473,7 @@ export const TaxFormsView: React.FC = () => {
             <Row label="Net pay disbursed" value={formatCurrency(totalNetPay, currency)} highlight />
           </div>
 
-          <div className="p-3 bg-slate-50 border rounded-lg text-[11px] text-slate-600">
+          <div className="p-3 bg-slate-50 border rounded-lg text-2xs text-slate-600">
             Draft computed from {runsInRange.length} payroll run(s). Verify against the payroll
             liability accounts before the annual ZRA filing.
           </div>
@@ -509,50 +509,50 @@ export const TaxFormsView: React.FC = () => {
 
             <div className="grid grid-cols-12 border border-slate-800">
               <div className="col-span-6 p-2 border-r border-b border-slate-800">
-                <span className="text-[10px] font-bold uppercase text-slate-500">Employee</span>
+                <span className="text-2xs font-bold uppercase text-slate-500">Employee</span>
                 <div className="font-mono font-bold text-sm mt-1">
                   {selectedEmp ? `${selectedEmp.firstName} ${selectedEmp.lastName}` : '—'}
                 </div>
                 <div className="text-slate-600">{selectedEmp?.title || ''}</div>
               </div>
               <div className="col-span-6 p-2 border-b border-slate-800">
-                <span className="text-[10px] font-bold uppercase text-slate-500">Employer TPIN</span>
+                <span className="text-2xs font-bold uppercase text-slate-500">Employer TPIN</span>
                 <div className="font-mono font-bold text-sm mt-1">{companyProfile.ein}</div>
               </div>
 
               <div className="col-span-3 p-2 border-r border-b border-slate-800 bg-slate-50 font-mono">
-                <span className="text-[10px] font-bold uppercase text-slate-500">Gross wages</span>
+                <span className="text-2xs font-bold uppercase text-slate-500">Gross wages</span>
                 <div className="font-bold text-sm mt-1">{formatCurrency(empTotals.wages, currency)}</div>
               </div>
               <div className="col-span-3 p-2 border-r border-b border-slate-800 bg-slate-50 font-mono">
-                <span className="text-[10px] font-bold uppercase text-slate-500">PAYE withheld</span>
+                <span className="text-2xs font-bold uppercase text-slate-500">PAYE withheld</span>
                 <div className="font-bold text-sm mt-1">{formatCurrency(empTotals.paye, currency)}</div>
               </div>
               <div className="col-span-3 p-2 border-r border-b border-slate-800 bg-slate-50 font-mono">
-                <span className="text-[10px] font-bold uppercase text-slate-500">Employee pension</span>
+                <span className="text-2xs font-bold uppercase text-slate-500">Employee pension</span>
                 <div className="font-bold text-sm mt-1">{formatCurrency(empTotals.pension, currency)}</div>
               </div>
               <div className="col-span-3 p-2 border-b border-slate-800 bg-slate-50 font-mono">
-                <span className="text-[10px] font-bold uppercase text-slate-500">Other deductions</span>
+                <span className="text-2xs font-bold uppercase text-slate-500">Other deductions</span>
                 <div className="font-bold text-sm mt-1">{formatCurrency(empTotals.other, currency)}</div>
               </div>
 
               <div className="col-span-6 p-2 border-r border-slate-800">
-                <span className="text-[10px] font-bold uppercase text-slate-500">Employer</span>
+                <span className="text-2xs font-bold uppercase text-slate-500">Employer</span>
                 <div className="font-bold mt-1">{companyProfile.legalName}</div>
-                <div className="text-[11px] text-slate-600">
+                <div className="text-2xs text-slate-600">
                   {[companyProfile.address, companyProfile.cityStateZip].filter(Boolean).join(', ')}
                 </div>
               </div>
               <div className="col-span-6 p-2 bg-emerald-50 font-mono">
-                <span className="text-[10px] font-bold uppercase text-emerald-800">Net pay</span>
+                <span className="text-2xs font-bold uppercase text-emerald-800">Net pay</span>
                 <div className="font-black text-base mt-1 text-emerald-800">
                   {formatCurrency(empTotals.net, currency)}
                 </div>
               </div>
             </div>
 
-            <div className="text-[11px] text-slate-500">
+            <div className="text-2xs text-slate-500">
               Draft — computed from {runsInRange.length} payroll run(s) for the selected period.
               Not a filed return.
             </div>
@@ -589,7 +589,7 @@ export const TaxFormsView: React.FC = () => {
                 </div>
               </div>
               <div className="font-mono text-xs text-right">
-                <span className="text-[10px] uppercase font-bold text-slate-500 block">Period</span>
+                <span className="text-2xs uppercase font-bold text-slate-500 block">Period</span>
                 <span className="font-bold">{periodLabel}</span>
               </div>
             </div>
@@ -597,13 +597,13 @@ export const TaxFormsView: React.FC = () => {
             <div className="border-2 border-slate-800 rounded-lg overflow-hidden bg-slate-50">
               <div className="grid grid-cols-12 text-slate-900">
                 <div className="col-span-6 p-3 border-r-2 border-b-2 border-slate-800 bg-white space-y-1">
-                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  <span className="text-2xs font-bold uppercase text-slate-500 block">
                     PAYER
                   </span>
                   <div className="font-bold text-sm text-slate-900">{companyProfile.legalName}</div>
                   <div className="text-slate-700">{companyProfile.address}</div>
                   <div className="text-slate-700">{companyProfile.cityStateZip}</div>
-                  <div className="text-slate-600 text-[11px] font-mono">TPIN: {companyProfile.ein}</div>
+                  <div className="text-slate-600 text-2xs font-mono">TPIN: {companyProfile.ein}</div>
                 </div>
 
                 <div className="col-span-6 border-b-2 border-slate-800 p-3 bg-amber-50/50 flex flex-col justify-between">
@@ -616,36 +616,36 @@ export const TaxFormsView: React.FC = () => {
                 </div>
 
                 <div className="col-span-3 p-2.5 border-r border-b border-slate-800 font-mono">
-                  <span className="text-[10px] font-bold uppercase text-slate-500 block">PAYER TIN</span>
+                  <span className="text-2xs font-bold uppercase text-slate-500 block">PAYER TIN</span>
                   <div className="font-bold text-sm mt-1">{companyProfile.ein}</div>
                 </div>
 
                 <div className="col-span-3 p-2.5 border-r-2 border-b border-slate-800 font-mono">
-                  <span className="text-[10px] font-bold uppercase text-slate-500 block">RECIPIENT TIN</span>
+                  <span className="text-2xs font-bold uppercase text-slate-500 block">RECIPIENT TIN</span>
                   <div className="font-bold text-sm mt-1">{selectedVendor?.einOrSsn || '—'}</div>
                 </div>
 
                 <div className="col-span-6 p-3 border-r-2 border-b border-slate-800 bg-white space-y-1">
-                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  <span className="text-2xs font-bold uppercase text-slate-500 block">
                     RECIPIENT
                   </span>
                   <div className="font-bold text-sm text-slate-900">{selectedVendor?.companyName || '—'}</div>
                   <div className="text-xs text-slate-700">Attn: {selectedVendor?.name || '—'}</div>
-                  <div className="text-slate-600 text-[11px]">{selectedVendor?.address || '—'}</div>
+                  <div className="text-slate-600 text-2xs">{selectedVendor?.address || '—'}</div>
                 </div>
 
                 <div className="col-span-6 p-3 bg-slate-100 font-mono">
-                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  <span className="text-2xs font-bold uppercase text-slate-500 block">
                     Basis
                   </span>
-                  <div className="text-[11px] text-slate-700 mt-1">
+                  <div className="text-2xs text-slate-700 mt-1">
                     Sum of recorded bill payments to this vendor in the selected period.
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="text-[11px] text-slate-500 flex items-center justify-between border-t pt-3">
+            <div className="text-2xs text-slate-500 flex items-center justify-between border-t pt-3">
               <span>Draft — computed from the purchase ledger. Not a filed return.</span>
               <span className="font-mono">Review before submission</span>
             </div>

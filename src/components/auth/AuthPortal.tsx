@@ -192,7 +192,7 @@ export const AuthPortal: React.FC = () => {
                     <Icon className="h-4 w-4 text-brand-100" />
                   </span>
                   <div className="min-w-0">
-                    <div className="text-[13px] font-semibold text-white">{title}</div>
+                    <div className="text-body font-semibold text-white">{title}</div>
                     <div className="mt-0.5 text-xs leading-relaxed text-brand-200">{body}</div>
                   </div>
                 </div>
@@ -200,7 +200,7 @@ export const AuthPortal: React.FC = () => {
             </div>
           </div>
 
-          <div className="relative mt-8 border-t border-white/15 pt-5 text-[11px] text-brand-200">
+          <div className="relative mt-8 border-t border-white/15 pt-5 text-2xs text-brand-200">
             Printing Management System · Double-Entry Accounting &amp; Exam Production
           </div>
         </div>
@@ -310,7 +310,7 @@ export const AuthPortal: React.FC = () => {
                       placeholder="Enter the 6-digit code from your authenticator"
                       className={inputClass}
                     />
-                    <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    <p className="mt-1 text-2xs text-slate-500 dark:text-slate-400">
                       You can also use one of your saved backup codes.
                     </p>
                   </div>
@@ -326,7 +326,7 @@ export const AuthPortal: React.FC = () => {
                     (see src/config/featureFlags.ts). */}
                 {DEMO_MODE && (
                   <div className="border-t border-slate-200/80 pt-5 dark:border-white/[0.06]">
-                    <div className="mb-2.5 text-[10px] font-bold tracking-[0.09em] text-slate-500 uppercase dark:text-slate-400">
+                    <div className="mb-2.5 text-2xs font-bold tracking-[0.09em] text-slate-500 uppercase dark:text-slate-400">
                       Evaluate Role-Based Access (fills login fields)
                     </div>
                     <div className="flex flex-wrap gap-1.5">

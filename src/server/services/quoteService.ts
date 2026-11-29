@@ -113,11 +113,15 @@ async function loadQuote(tx: Transaction, companyId: number, id: number, forUpda
     tax_rate: string;
     valid_until: string | null;
     notes: string | null;
+    customer_name?: string;
+    created_at?: string;
   }>(
-    `SELECT id, quote_number, customer_id, title, status, current_version,
-            total::text AS total, tax_rate::text AS tax_rate, valid_until::text AS valid_until, notes
-       FROM quotes
-      WHERE company_id = $1 AND id = $2
+    `SELECT q.id, q.quote_number, q.customer_id, q.title, q.status, q.current_version,
+            q.total::text AS total, q.tax_rate::text AS tax_rate, q.valid_until::text AS valid_until, q.notes,
+            c.company_name AS customer_name, q.created_at::text AS created_at
+       FROM quotes q
+       JOIN customers c ON c.company_id = q.company_id AND c.id = q.customer_id
+      WHERE q.company_id = $1 AND q.id = $2
       ${forUpdate ? 'FOR UPDATE' : ''}`,
     [companyId, id]
   );
@@ -133,7 +137,7 @@ async function expireOverdueQuotes(tx: Transaction, companyId: number): Promise<
     `UPDATE quotes
         SET status = 'expired', updated_at = NOW()
       WHERE company_id = $1
-        AND status IN ('draft', 'sent', 'accepted')
+        AND status IN ('draft', 'sent')
         AND valid_until IS NOT NULL
         AND valid_until < CURRENT_DATE`,
     [companyId]
@@ -351,7 +355,7 @@ export async function convertQuoteToInvoice(
     description: String(l.description || ''),
     quantity: String(l.quantity ?? 1),
     rate: String(l.rate ?? 0),
-    taxable: false,
+    taxable: true,
   }));
   if (lines.length === 0) {
     throw new AccountingError(409, 'Quote has no lines to convert', 'QUOTE_NO_LINES');

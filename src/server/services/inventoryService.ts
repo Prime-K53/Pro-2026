@@ -1,6 +1,7 @@
 import type { Transaction } from '@electric-sql/pglite';
 import { AccountingError, postJournalEntry, type ActorContext } from './accountingEngine.ts';
 import { formatDecimal4, parseDecimal4 } from '../lib/decimal.ts';
+import { formatDecimal6, parseDecimal6 } from './commercialHelpers.ts';
 import { writeAuditLog } from '../audit.ts';
 import {
   consumeApprovalRequest,
@@ -165,8 +166,9 @@ export async function adjustInventoryStock(
     avg_cost: string;
     on_hand: string;
     asset_account_id: number;
+    location: string | null;
   }>(
-    `SELECT id, sku, name, item_type, unit_cost::text, avg_cost::text, on_hand::text, asset_account_id
+    `SELECT id, sku, name, item_type, unit_cost::text, avg_cost::text, on_hand::text, asset_account_id, location
        FROM inventory_items
       WHERE company_id = $1 AND id = $2
       FOR UPDATE`,
@@ -279,10 +281,37 @@ export async function adjustInventoryStock(
   await tx.query(
     `UPDATE inventory_items
         SET on_hand = $3::NUMERIC(19,6),
-            avg_cost = CASE WHEN $4 > 0 THEN $5::NUMERIC(19,6) ELSE avg_cost END
+            avg_cost = CASE WHEN $4 > 0 AND $6::NUMERIC(19,6) = 0 THEN $5::NUMERIC(19,6) ELSE avg_cost END
       WHERE company_id = $1 AND id = $2`,
-    [companyId, id, formatDecimal4(nextOnHand4), unitCost4, formatDecimal4(unitCost4)]
+    [companyId, id, formatDecimal4(nextOnHand4), unitCost4, formatDecimal4(unitCost4), formatDecimal4(prevOnHand4)]
   );
+
+  // Keep the per-location balance in sync with on_hand (G1): apply the same
+  // delta to the item's home location, creating the row if it does not exist.
+  {
+    const loc = item.location || 'Main';
+    const balRes = await tx.query<{ id: number; qty: string }>(
+      `SELECT id, qty::text FROM stock_balances
+        WHERE company_id = $1 AND item_id = $2 AND variant_id IS NULL AND lower(location) = lower($3)
+        FOR UPDATE`,
+      [companyId, id, loc]
+    );
+    if (balRes.rows.length > 0) {
+      const newBal = parseDecimal4(balRes.rows[0].qty) + delta4;
+      await tx.query(
+        `UPDATE stock_balances SET qty = $3::NUMERIC(19,6), updated_at = now()
+          WHERE company_id = $1 AND id = $2`,
+        [companyId, balRes.rows[0].id, formatDecimal4(newBal < 0n ? 0n : newBal)]
+      );
+    } else {
+      const newBal = nextOnHand4 < 0n ? 0n : nextOnHand4;
+      await tx.query(
+        `INSERT INTO stock_balances (company_id, item_id, variant_id, location, qty, updated_at)
+         VALUES ($1, $2, NULL, $3, $4::NUMERIC(19,6), now())`,
+        [companyId, id, loc, formatDecimal4(newBal)]
+      );
+    }
+  }
 
   await tx.query(
     `INSERT INTO inventory_movements (
@@ -366,6 +395,9 @@ export interface UpdateInventoryItemInput {
   usageUnit?: string | null;
   conversionFactor?: string | number | null;
   barcode?: string | null;
+  cogsAccountId?: number | null;
+  incomeAccountId?: number | null;
+  assetAccountId?: number | null;
 }
 
 export async function updateInventoryItem(
@@ -382,7 +414,8 @@ export async function updateInventoryItem(
 
   const current = await tx.query<Record<string, any>>(
     `SELECT id, sku, name, description, unit_cost::text, avg_cost::text, sales_price::text,
-            reorder_point::text, purchase_unit, usage_unit, conversion_factor::text, item_type
+            reorder_point::text, purchase_unit, usage_unit, conversion_factor::text, item_type,
+            cogs_account_id, income_account_id, asset_account_id
        FROM inventory_items
       WHERE company_id = $1 AND id = $2
       FOR UPDATE`,
@@ -474,6 +507,29 @@ export async function updateInventoryItem(
     }
   }
 
+  const resolveAccount = async (
+    provided: number | null | undefined,
+    current: number | null,
+    label: string
+  ): Promise<number | null> => {
+    if (provided === undefined || provided === null) return current ?? null;
+    const aid = Number(provided);
+    if (!Number.isInteger(aid) || aid <= 0) {
+      throw new AccountingError(400, `${label} is invalid`, 'INVALID_ACCOUNT');
+    }
+    const r = await tx.query<{ id: number }>(
+      `SELECT id FROM accounts WHERE company_id = $1 AND id = $2 AND is_active = TRUE LIMIT 1`,
+      [companyId, aid]
+    );
+    if (r.rows.length === 0) {
+      throw new AccountingError(400, `${label} not found in active company`, 'ACCOUNT_NOT_FOUND');
+    }
+    return aid;
+  };
+  const cogsAccountId = await resolveAccount(input.cogsAccountId, item.cogs_account_id ?? null, 'COGS account');
+  const incomeAccountId = await resolveAccount(input.incomeAccountId, item.income_account_id ?? null, 'Income account');
+  const assetAccountId = await resolveAccount(input.assetAccountId, item.asset_account_id ?? null, 'Asset account');
+
   const updated = await tx.query<Record<string, any>>(
     `UPDATE inventory_items
         SET sku = $11,
@@ -485,11 +541,15 @@ export async function updateInventoryItem(
             purchase_unit = $8,
             usage_unit = $9,
             conversion_factor = $10::NUMERIC(19,6),
-            barcode = $12
+            barcode = $12,
+            cogs_account_id = $13,
+            income_account_id = $14,
+            asset_account_id = $15
       WHERE company_id = $1 AND id = $2
       RETURNING id, sku, name, description, unit_cost::text, avg_cost::text, sales_price::text,
-                on_hand::text, reorder_point::text, purchase_unit, usage_unit, conversion_factor::text, barcode`,
-    [companyId, id, name, description, reorderPoint, unitCost, salesPrice, purchaseUnit, usageUnit, conversionFactor, sku, barcode]
+                on_hand::text, reorder_point::text, purchase_unit, usage_unit, conversion_factor::text, barcode,
+                cogs_account_id, income_account_id, asset_account_id`,
+    [companyId, id, name, description, reorderPoint, unitCost, salesPrice, purchaseUnit, usageUnit, conversionFactor, sku, barcode, cogsAccountId, incomeAccountId, assetAccountId]
   );
 
   await writeAuditLog(tx, {
@@ -511,5 +571,159 @@ export async function updateInventoryItem(
   });
 
   return updated.rows[0];
+}
+
+export interface BomLineInput {
+  rawMaterialItemId: number;
+  quantityPerUnit: string | number;
+  notes?: string | null;
+}
+
+/**
+ * Replace the full bill-of-materials component set for a printed_product /
+ * printing_service item in one transaction. Validates parent type, component
+ * existence/type, positive quantities, no self-reference and no duplicates;
+ * the DB trigger additionally guarantees every component is a raw material.
+ */
+export async function replaceItemBom(
+  tx: Transaction,
+  companyId: number,
+  actor: ActorContext,
+  itemId: number,
+  lines: BomLineInput[]
+): Promise<{ itemId: number; componentCount: number }> {
+  const id = Number(itemId);
+  if (!Number.isInteger(id) || id <= 0) {
+    throw new AccountingError(400, 'Invalid inventory item id', 'INVALID_ITEM_ID');
+  }
+
+  const itemRes = await tx.query<{ id: number; item_type: string; sku: string }>(
+    `SELECT id, item_type, sku FROM inventory_items
+      WHERE company_id = $1 AND id = $2
+      FOR UPDATE`,
+    [companyId, id]
+  );
+  if (itemRes.rows.length === 0) {
+    throw new AccountingError(404, 'Inventory item not found', 'ITEM_NOT_FOUND');
+  }
+  const item = itemRes.rows[0];
+  if (!['printed_product', 'printing_service'].includes(item.item_type)) {
+    throw new AccountingError(
+      400,
+      'A bill of materials is only valid for printed_product or printing_service items',
+      'BOM_PARENT_TYPE_INVALID'
+    );
+  }
+
+  const seen = new Set<number>();
+  const parsed: { raw: number; qty: string; notes: string | null }[] = [];
+  for (const line of lines) {
+    const raw = Number(line.rawMaterialItemId);
+    if (!Number.isInteger(raw) || raw <= 0) {
+      throw new AccountingError(400, 'Invalid raw material id', 'INVALID_RAW_MATERIAL');
+    }
+    if (raw === id) {
+      throw new AccountingError(400, 'A BOM component cannot reference its parent item', 'BOM_SELF_REFERENCE');
+    }
+    const qty6 = parseDecimal6(line.quantityPerUnit);
+    if (qty6 <= 0n) {
+      throw new AccountingError(400, 'BOM quantity per unit must be greater than zero', 'INVALID_BOM_QUANTITY');
+    }
+    if (seen.has(raw)) {
+      throw new AccountingError(400, 'Duplicate raw material in BOM', 'DUPLICATE_BOM_COMPONENT');
+    }
+    seen.add(raw);
+    parsed.push({ raw, qty: formatDecimal6(qty6), notes: line.notes ?? null });
+  }
+
+  for (const p of parsed) {
+    const rm = await tx.query<{ item_type: string }>(
+      `SELECT item_type FROM inventory_items WHERE company_id = $1 AND id = $2`,
+      [companyId, p.raw]
+    );
+    if (rm.rows.length === 0) {
+      throw new AccountingError(400, `Raw material ${p.raw} not found`, 'RAW_MATERIAL_NOT_FOUND');
+    }
+    if (rm.rows[0].item_type !== 'raw_material') {
+      throw new AccountingError(400, `Component ${p.raw} is not a raw material`, 'BOM_COMPONENT_NOT_RAW');
+    }
+  }
+
+  await tx.query(`DELETE FROM item_bom_components WHERE company_id = $1 AND parent_item_id = $2`, [companyId, id]);
+  for (const p of parsed) {
+    await tx.query(
+      `INSERT INTO item_bom_components (
+         company_id, parent_item_id, raw_material_item_id, quantity_per_unit, notes, created_by
+       ) VALUES ($1, $2, $3, $4::NUMERIC(19,6), $5, $6)`,
+      [companyId, id, p.raw, p.qty, p.notes, actor.userId]
+    );
+  }
+
+  await writeAuditLog(tx, {
+    companyId,
+    actorUserId: actor.userId,
+    actorUsername: actor.username,
+    action: 'ITEM_BOM_UPDATED',
+    tableName: 'item_bom_components',
+    recordId: id,
+    newValues: { itemId: id, sku: item.sku, componentCount: parsed.length },
+  });
+
+  return { itemId: id, componentCount: parsed.length };
+}
+
+export interface VariantInput {
+  sku: string;
+  name?: string | null;
+  unitCost?: number | string | null;
+  salesPrice?: number | string | null;
+  onHand?: number | string | null;
+  reorderPoint?: number | string | null;
+}
+
+/** Replace an item's variant set (stationery / printed_product) atomically. */
+export async function replaceItemVariants(
+  tx: Transaction,
+  companyId: number,
+  actor: ActorContext,
+  itemId: number,
+  variants: VariantInput[]
+): Promise<{ itemId: number; variantCount: number }> {
+  const id = Number(itemId);
+  if (!Number.isInteger(id) || id <= 0) throw new AccountingError(400, 'Invalid inventory item id', 'INVALID_ITEM_ID');
+  const itemRes = await tx.query<{ id: number; item_type: string; sku: string }>(
+    `SELECT id, item_type, sku FROM inventory_items WHERE company_id=$1 AND id=$2 FOR UPDATE`,
+    [companyId, id]
+  );
+  if (!itemRes.rows.length) throw new AccountingError(404, 'Inventory item not found', 'ITEM_NOT_FOUND');
+  if (!['stationery', 'printed_product'].includes(itemRes.rows[0].item_type)) {
+    throw new AccountingError(400, 'Variants are only valid for stationery or printed_product items', 'VARIANTS_PARENT_TYPE_INVALID');
+  }
+  const seen = new Set<string>();
+  const parsed = variants.map(v => {
+    const sku = String(v.sku || '').trim();
+    if (!sku) throw new AccountingError(400, 'Variant SKU is required', 'INVALID_VARIANT_SKU');
+    const key = sku.toLowerCase();
+    if (seen.has(key)) throw new AccountingError(400, `Duplicate variant SKU ${sku}`, 'DUPLICATE_VARIANT_SKU');
+    seen.add(key);
+    return {
+      sku,
+      name: String(v.name || sku).trim(),
+      unitCost: formatDecimal4(parseDecimal4(v.unitCost ?? 0)),
+      salesPrice: formatDecimal4(parseDecimal4(v.salesPrice ?? 0)),
+      onHand: formatDecimal4(parseDecimal4(v.onHand ?? 0)),
+      reorderPoint: formatDecimal4(parseDecimal4(v.reorderPoint ?? 0)),
+    };
+  });
+  await tx.query(`DELETE FROM item_variants WHERE company_id=$1 AND item_id=$2`, [companyId, id]);
+  for (const v of parsed) {
+    await tx.query(
+      `INSERT INTO item_variants (company_id, item_id, variant_name, sku, unit_cost, sales_price, on_hand, reorder_point)
+       VALUES ($1,$2,$3,$4,$5::NUMERIC(19,6),$6::NUMERIC(19,4),$7::NUMERIC(19,6),$8::NUMERIC(19,6))`,
+      [companyId, id, v.name, v.sku, v.unitCost, v.salesPrice, v.onHand, v.reorderPoint]
+    );
+  }
+  await writeAuditLog(tx, { companyId, actorUserId: actor.userId, actorUsername: actor.username, action: 'ITEM_VARIANTS_UPDATED', tableName: 'item_variants', recordId: id, newValues: { itemId: id, variantCount: parsed.length } });
+  return { itemId: id, variantCount: parsed.length };
 }
 

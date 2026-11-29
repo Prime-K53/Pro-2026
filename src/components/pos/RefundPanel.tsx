@@ -228,7 +228,7 @@ export const RefundPanel: React.FC = () => {
           )}
         </div>
 
-        <p className="flex items-start gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+        <p className="flex items-start gap-2 text-2xs text-slate-500 dark:text-slate-400">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
           Refunds reverse the original journal entry. A refund cannot be recorded twice for the
           same order, and the total refunded can never exceed the order total.

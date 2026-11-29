@@ -465,10 +465,10 @@ export async function getPrintingJobEfficiency(
   const res = await tx.query<any>(
     `SELECT pj.id, pj.job_number, pj.status,
             COALESCE(pj.total_cost, 0)::text AS total_cost,
-            COALESCE(pj.total_revenue, 0)::text AS total_revenue,
-            (COALESCE(pj.total_revenue, 0) - COALESCE(pj.total_cost, 0))::text AS margin,
-            CASE WHEN COALESCE(pj.total_revenue, 0) > 0
-                 THEN ((pj.total_revenue - pj.total_cost) / pj.total_revenue * 100)::text
+            COALESCE(pj.manual_selling_price, 0)::text AS total_revenue,
+            COALESCE(pj.profit, 0)::text AS margin,
+            CASE WHEN COALESCE(pj.manual_selling_price, 0) > 0
+                 THEN (pj.profit / pj.manual_selling_price * 100)::text
                  ELSE '0' END AS margin_pct
        FROM printing_jobs pj
       WHERE pj.company_id = $1

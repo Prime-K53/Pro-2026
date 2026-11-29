@@ -138,7 +138,7 @@ function buildBankSections(
       key: 'related',
       title: 'Related records',
       content: (
-        <div className="flex flex-wrap gap-2 text-[11px]">
+        <div className="flex flex-wrap gap-2 text-2xs">
           {tx.journalTxnId != null && (
             <button
               type="button"
@@ -283,7 +283,7 @@ function BankRegisterInner({
             reasonLabel: 'Void reason',
           },
           execute: async (_ctx, helpers) => {
-            await commercialApi.voidBankTransaction(tx.id, helpers.reason || 'Voided in register');
+            await commercialApi.voidBankTransaction(tx.id, helpers.reason || 'Voided in register', `bank-void-${tx.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
             notify(`Voided ${bankRefLabel(tx)} & reversed GL`);
             await reload();
           },
@@ -398,7 +398,7 @@ function BankRegisterInner({
           <button
             type="button"
             onClick={exportSelected}
-            className="inline-flex items-center gap-1 rounded-md border border-slate-300 dark:border-slate-700 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="inline-flex items-center gap-1 rounded-md border border-slate-300 dark:border-slate-700 px-2.5 py-1 text-2xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <Download className="w-3.5 h-3.5" /> Export selected
           </button>
@@ -408,7 +408,7 @@ function BankRegisterInner({
       <div className="surface overflow-hidden">
         <div className="overflow-x-auto">
           <table className="data-table w-full text-left text-xs border-collapse">
-            <thead className="bg-slate-50 dark:bg-white/[0.04] text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-white/[0.08] uppercase tracking-wider font-semibold text-[11px]">
+            <thead className="bg-slate-50 dark:bg-white/[0.04] text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-white/[0.08] uppercase tracking-wider font-semibold text-2xs">
               <tr>
                 <th className="px-3 py-2.5 w-8">
                   <input
@@ -467,14 +467,14 @@ function BankRegisterInner({
                       <td className={`${cellPad} font-bold whitespace-nowrap align-top`}>
                         {refLabel}
                         {tx.reconciliationId && (
-                          <span className="ml-1 text-[10px] text-emerald-600" title="Reconciled">[R]</span>
+                          <span className="ml-1 text-2xs text-emerald-600" title="Reconciled">[R]</span>
                         )}
                       </td>
                       <td className={`${cellPad} font-sans align-top`}>
                         <div className="font-semibold text-slate-900 dark:text-white">{tx.payee}</div>
-                        <div className="text-[11px] text-slate-500 italic">{tx.memo || tx.type}</div>
+                        <div className="text-2xs text-slate-500 italic">{tx.memo || tx.type}</div>
                       </td>
-                      <td className={`${cellPad} font-sans text-[11px] text-slate-600 dark:text-slate-400 align-top`}>
+                      <td className={`${cellPad} font-sans text-2xs text-slate-600 dark:text-slate-400 align-top`}>
                         {tx.offsetAccountName || tx.category || '—'}
                       </td>
                       <td className={`${cellPad} text-center align-top`}>
@@ -523,7 +523,7 @@ function BankRegisterInner({
         statusBadge={
           detail ? (
             <span
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold ${
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-2xs font-bold ${
                 detail.status === 'posted'
                   ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                   : detail.status === 'voided'
@@ -563,7 +563,7 @@ function BankRegisterInner({
               notice={audit.notice}
             />
           ) : (
-            <p className="text-[11px] text-slate-500">
+            <p className="text-2xs text-slate-500">
               You need the <span className="font-mono">audit:read</span> permission to view audit history.
             </p>
           )
@@ -743,7 +743,7 @@ export const BankingRegisterView: React.FC = () => {
         printLater: expPrintLater,
         memo: expMemo || undefined,
         lines: [{ accountId: expOffsetAcctId, amount: expAmount, memo: expMemo || undefined }],
-      });
+      }, `bank-exp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
       triggerShortcutNotice(`Posted ${expType} for ${expPayee} to GL`);
       setModalKind(null);
       setExpPayee('');
@@ -766,7 +766,7 @@ export const BankingRegisterView: React.FC = () => {
         receivedFrom: depFrom || 'Cash / Customer Deposit',
         memo: depMemo || undefined,
         lines: [{ accountId: depSourceAcctId, amount: depAmount, memo: depMemo || undefined }],
-      });
+      }, `bank-dep-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
       triggerShortcutNotice(`Recorded Bank Deposit to GL`);
       setModalKind(null);
       await loadData();
@@ -788,7 +788,7 @@ export const BankingRegisterView: React.FC = () => {
         amount: xferAmount,
         txnDate: xferDate,
         memo: xferMemo || undefined,
-      });
+      }, `bank-xfer-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
       triggerShortcutNotice('Funds transfer posted to GL');
       setModalKind(null);
       await loadData();
@@ -942,7 +942,7 @@ export const BankingRegisterView: React.FC = () => {
               <div className="font-mono text-lg font-bold text-slate-900 dark:text-slate-100 mt-2 tabular-nums">
                 {formatCurrency(b.glBalance, currency)}
               </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Next Check #: {b.nextCheckNumber}</div>
+              <div className="text-2xs text-slate-500 dark:text-slate-400 mt-1">Next Check #: {b.nextCheckNumber}</div>
             </button>
           );
         })}
@@ -986,7 +986,7 @@ export const BankingRegisterView: React.FC = () => {
                 <div key={item.id} className="p-3.5 flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div className="font-semibold text-slate-900 dark:text-white">{item.payee}</div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">{item.date} · {item.memo || 'Imported feed item'}</div>
+                    <div className="text-2xs text-slate-500 dark:text-slate-400 font-mono">{item.date} · {item.memo || 'Imported feed item'}</div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className={`font-mono font-bold tabular-nums ${item.amount >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
@@ -1015,6 +1015,21 @@ export const BankingRegisterView: React.FC = () => {
                       }}
                     >
                       Add to Register
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={async () => {
+                        try {
+                          await commercialApi.dismissDuplicateBankTransaction(item.id);
+                          triggerShortcutNotice(`Dismissed ${item.payee}`);
+                          await loadData();
+                        } catch (err: any) {
+                          setErrorMsg(err?.message);
+                        }
+                      }}
+                    >
+                      Dismiss
                     </Button>
                   </div>
                 </div>
@@ -1255,7 +1270,7 @@ export const BankingRegisterView: React.FC = () => {
               rows={7}
               value={importText}
               onChange={e => setImportText(e.target.value)}
-              className="app-input app-input-mono text-[11px]"
+              className="app-input app-input-mono text-2xs"
               required
             />
             <label className="inline-flex items-center gap-2 cursor-pointer text-xs text-slate-700 dark:text-slate-200">
@@ -1306,7 +1321,7 @@ export const BankingRegisterView: React.FC = () => {
                   <div key={r.id} className="p-3 flex items-center justify-between gap-3">
                     <div>
                       <div className="font-semibold text-slate-900 dark:text-white">{r.name}</div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">When {r.matchField} matches "{r.matchPattern}" → {r.targetAccountName}</div>
+                      <div className="text-2xs text-slate-500 dark:text-slate-400">When {r.matchField} matches "{r.matchPattern}" → {r.targetAccountName}</div>
                     </div>
                     <Button
                       variant="ghost"

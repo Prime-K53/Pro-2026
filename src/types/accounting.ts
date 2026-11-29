@@ -103,6 +103,7 @@ export interface InventoryItem {
   cogsAccountId: string;
   incomeAccountId: string;
   bomLines?: BomComponent[]; // Supported on printed_product AND printing_service (Quick Photocopy, Type & Printing, etc.)
+  bomComponentCount?: number; // Server-provided BOM line count (for list display when bomLines isn't loaded)
   variants?: ItemVariant[]; // Supported on stationery AND printed_product
 }
 

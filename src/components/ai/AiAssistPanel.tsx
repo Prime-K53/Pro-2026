@@ -61,7 +61,7 @@ export const AiAssistPanel: React.FC<AiAssistPanelProps> = ({
           <Sparkles className="h-4 w-4 text-amber-500" />
           {title}
         </span>
-        <span className="text-[11px] text-slate-500">{open ? 'Hide' : 'Ask'}</span>
+        <span className="text-2xs text-slate-500">{open ? 'Hide' : 'Ask'}</span>
       </button>
 
       {open && (
@@ -74,7 +74,7 @@ export const AiAssistPanel: React.FC<AiAssistPanelProps> = ({
                   type="button"
                   onClick={() => ask(s)}
                   disabled={loading}
-                  className="rounded-full bg-white px-2.5 py-1 text-[11px] font-medium text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50 disabled:opacity-50 dark:bg-slate-800 dark:text-brand-200 dark:ring-white/10"
+                  className="rounded-full bg-white px-2.5 py-1 text-2xs font-medium text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50 disabled:opacity-50 dark:bg-slate-800 dark:text-brand-200 dark:ring-white/10"
                 >
                   {s}
                 </button>
@@ -107,21 +107,21 @@ export const AiAssistPanel: React.FC<AiAssistPanelProps> = ({
           </div>
 
           {error && (
-            <div className="flex items-center gap-2 rounded-lg bg-rose-50 px-2.5 py-1.5 text-[11px] text-rose-700 dark:bg-rose-950/40 dark:text-rose-200">
+            <div className="flex items-center gap-2 rounded-lg bg-rose-50 px-2.5 py-1.5 text-2xs text-rose-700 dark:bg-rose-950/40 dark:text-rose-200">
               <AlertTriangle className="h-3.5 w-3.5" />
               {error}
             </div>
           )}
 
           {answer && (
-            <div className="rounded-lg bg-white p-2.5 text-[11px] leading-relaxed text-slate-700 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-200 dark:ring-white/10">
+            <div className="rounded-lg bg-white p-2.5 text-2xs leading-relaxed text-slate-700 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-200 dark:ring-white/10">
               <pre className="whitespace-pre-wrap break-words font-sans">{answer}</pre>
               {claims.length > 0 && (
                 <div className="mt-1.5 flex flex-wrap gap-1">
                   {claims.map((c, i) => (
                     <span
                       key={i}
-                      className="inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200"
+                      className="inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-2xs text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200"
                     >
                       <CheckCircle2 className="h-3 w-3" />
                       {c.metric} = {c.amount}
@@ -130,7 +130,7 @@ export const AiAssistPanel: React.FC<AiAssistPanelProps> = ({
                 </div>
               )}
               {abstained && claims.length === 0 && (
-                <div className="mt-1 text-[10px] text-amber-600">Not verified from records.</div>
+                <div className="mt-1 text-2xs text-amber-600">Not verified from records.</div>
               )}
             </div>
           )}

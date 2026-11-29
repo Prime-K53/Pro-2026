@@ -487,7 +487,8 @@ export async function transferStock(
     const dstRes = await tx.query<{ id: number; qty: string }>(
       `SELECT id, qty::text AS qty FROM stock_balances
         WHERE company_id = $1 AND item_id = $2 AND COALESCE(variant_id, 0) = COALESCE($3, 0)
-          AND lower(location) = lower($4)`,
+          AND lower(location) = lower($4)
+        FOR UPDATE`,
       [companyId, itemId, variantId, dstLocation]
     );
     if (dstRes.rows.length === 0) {
@@ -755,8 +756,14 @@ export async function postStockCount(
 
   for (const row of lineRes.rows as Array<Record<string, any>>) {
     const item = await requireStockedItem(tx, companyId, row.item_id);
-    const variance4 = parseDecimal4(row.variance_qty);
+    const counted4 = parseDecimal4(row.counted_qty);
     const unitCost4 = parseDecimal4(row.unit_cost);
+    const prevOnHand4 = parseDecimal4(item.on_hand);
+    // Recompute the variance against the LIVE on_hand, not the draft-time
+    // snapshot, so posting sets the item to the counted quantity even if stock
+    // moved between draft and post (G5).
+    const variance4 = counted4 - prevOnHand4;
+    const nextOnHand4 = counted4;
     if (variance4 === 0n) {
       applied.push({
         itemId: Number(item.id),
@@ -771,9 +778,6 @@ export async function postStockCount(
       continue;
     }
 
-    const prevOnHand4 = parseDecimal4(item.on_hand);
-    const nextOnHand4 = prevOnHand4 + variance4;
-
     if (nextOnHand4 < 0n) {
       throw new AccountingError(
         409,
@@ -787,6 +791,32 @@ export async function postStockCount(
         WHERE company_id = $1 AND id = $2`,
       [companyId, item.id, formatDecimal4(nextOnHand4)]
     );
+
+    // Keep the per-location balance in sync with the counted on_hand (G1).
+    {
+      const loc = item.location || DEFAULT_LOCATION;
+      const balRes = await tx.query<{ id: number; qty: string }>(
+        `SELECT id, qty::text FROM stock_balances
+          WHERE company_id = $1 AND item_id = $2 AND variant_id IS NULL AND lower(location) = lower($3)
+          FOR UPDATE`,
+        [companyId, item.id, loc]
+      );
+      if (balRes.rows.length > 0) {
+        const newBal = parseDecimal4(balRes.rows[0].qty) + variance4;
+        await tx.query(
+          `UPDATE stock_balances SET qty = $3::NUMERIC(19,6), updated_at = now()
+            WHERE company_id = $1 AND id = $2`,
+          [companyId, balRes.rows[0].id, formatDecimal4(newBal < 0n ? 0n : newBal)]
+        );
+      } else {
+        const newBal = variance4 < 0n ? 0n : variance4;
+        await tx.query(
+          `INSERT INTO stock_balances (company_id, item_id, variant_id, location, qty, updated_at)
+           VALUES ($1, $2, NULL, $3, $4::NUMERIC(19,6), now())`,
+          [companyId, item.id, loc, formatDecimal4(newBal)]
+        );
+      }
+    }
 
     await tx.query(
       `INSERT INTO inventory_movements (

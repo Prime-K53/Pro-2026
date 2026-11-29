@@ -524,6 +524,12 @@ export const smartOpsApi = {
     });
     return res.code;
   },
+  trackReferralClick: async (codeId: number, channel?: string) => {
+    return requestJson(`/api/smart-ops/referrals/codes/${codeId}/click`, {
+      method: 'POST',
+      body: JSON.stringify({ channel }),
+    });
+  },
 
   recordManualReferral: async (payload: Record<string, unknown>) => {
     const res = await requestJson<{ event: any }>('/api/smart-ops/referrals/events', {

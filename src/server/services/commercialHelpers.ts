@@ -34,7 +34,7 @@ export async function resolveCommercialContext(
     `SELECT base_currency FROM companies WHERE id = $1 LIMIT 1`,
     [companyId]
   );
-  const baseCurrency = compRes.rows[0]?.base_currency || 'ZMW';
+  const baseCurrency = compRes.rows[0]?.base_currency || 'MWK';
 
   const acctsRes = await tx.query<{
     id: number;
@@ -457,6 +457,90 @@ export async function generateNextDocNumber(
     const candidate = `${prefix}-${seq + i}`;
     const exists = await tx.query<{ id: number }>(
       `SELECT id FROM ${tableName} WHERE company_id = $1 AND ${columnName} = $2 LIMIT 1`,
+      [companyId, candidate]
+    );
+    if (exists.rows.length === 0) return candidate;
+  }
+  return `${prefix}-${Date.now()}`;
+}
+
+/**
+ * Read-only preview of the next number `generateNextDocNumber` would allocate.
+ * Mirrors that function's math (MAX(id)+1, then +1000 offset) exactly so the UI
+ * shows what the commit path will produce on an idle system. Never inserts or
+ * updates any row, so opening a form does not consume a number.
+ */
+export async function previewNextDocNumber(
+  tx: Transaction,
+  companyId: number,
+  tableName: string,
+  columnName: string,
+  prefix: string
+): Promise<string> {
+  void columnName;
+  const res = await tx.query<{ cnt: string | null }>(
+    `SELECT (MAX(id) + 1)::text AS cnt FROM ${tableName} WHERE company_id = $1`,
+    [companyId]
+  );
+  const seq = Number(res.rows[0]?.cnt ?? 0) + 1000;
+  return `${prefix}-${seq}`;
+}
+
+export type SkuItemType =
+  | 'raw_material'
+  | 'printed_product'
+  | 'stationery'
+  | 'printing_service';
+
+export const SKU_PREFIX: Record<SkuItemType, string> = {
+  raw_material: 'RAW',
+  printed_product: 'PRT',
+  stationery: 'STN',
+  printing_service: 'SRV',
+};
+
+function skuPrefix(itemType: string): string {
+  return SKU_PREFIX[itemType as SkuItemType] || 'SKU';
+}
+
+/**
+ * Read-only preview of the next auto-generated SKU for an item type. Mirrors
+ * `generateSkuCode`'s math (MAX(id)+1 over inventory_items) without consuming.
+ */
+export async function previewSkuCode(
+  tx: Transaction,
+  companyId: number,
+  itemType: string
+): Promise<string> {
+  const res = await tx.query<{ cnt: string | null }>(
+    `SELECT (MAX(id) + 1)::text AS cnt FROM inventory_items WHERE company_id = $1`,
+    [companyId]
+  );
+  const seq = Number(res.rows[0]?.cnt ?? 0) + 1;
+  return `${skuPrefix(itemType)}-${String(seq).padStart(4, '0')}`;
+}
+
+/**
+ * Allocate the next auto-generated SKU for an item type. Race-safe: locks the
+ * company row, then probes for a free case-insensitive code (mirrors
+ * `generateNextDocNumber`). Used when the caller leaves the SKU blank.
+ */
+export async function generateSkuCode(
+  tx: Transaction,
+  companyId: number,
+  itemType: string
+): Promise<string> {
+  await tx.query(`SELECT id FROM companies WHERE id = $1 FOR UPDATE`, [companyId]);
+  const res = await tx.query<{ cnt: string | null }>(
+    `SELECT (MAX(id) + 1)::text AS cnt FROM inventory_items WHERE company_id = $1`,
+    [companyId]
+  );
+  const start = Number(res.rows[0]?.cnt ?? 0) + 1;
+  const prefix = skuPrefix(itemType);
+  for (let i = 0; i < 40; i++) {
+    const candidate = `${prefix}-${String(start + i).padStart(4, '0')}`;
+    const exists = await tx.query<{ id: number }>(
+      `SELECT id FROM inventory_items WHERE company_id = $1 AND LOWER(sku) = LOWER($2) LIMIT 1`,
       [companyId, candidate]
     );
     if (exists.rows.length === 0) return candidate;

@@ -266,7 +266,7 @@ export const InboxView: React.FC = () => {
                         <td>
                           <StatusBadge tone={statusTone(m.status)}>{m.status}</StatusBadge>
                           {m.error && (
-                            <div className="text-[10px] text-rose-500">{m.error}</div>
+                            <div className="text-2xs text-rose-500">{m.error}</div>
                           )}
                         </td>
                         <td className="whitespace-nowrap text-right text-xs text-slate-500">

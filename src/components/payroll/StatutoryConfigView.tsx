@@ -206,6 +206,7 @@ export const StatutoryConfigView: React.FC = () => {
                       onClick={() => removeBand(b.id)}
                       className="p-1 text-rose-500 hover:bg-rose-50 rounded"
                       title="Remove band"
+                      aria-label="Remove band"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>

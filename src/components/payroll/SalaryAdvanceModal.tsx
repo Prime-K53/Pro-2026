@@ -186,7 +186,7 @@ export const SalaryAdvanceModal: React.FC<{ onClose?: () => void }> = ({ onClose
               </FormField>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="text-2xs text-slate-500 dark:text-slate-400">
                 {Number(form.amount) > 0 && Number(form.repaymentMonths) > 0 ? (
                   <>
                     Instalment{' '}

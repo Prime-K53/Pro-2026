@@ -72,7 +72,7 @@ export const DamageQuantityControl: React.FC<DamageQuantityControlProps> = ({
       <button
         type="button"
         onClick={onSelectAll}
-        className="btn-secondary shrink-0 px-2 py-1.5 text-[10px]"
+        className="btn-secondary shrink-0 px-2 py-1.5 text-2xs"
       >
         All
       </button>
@@ -167,9 +167,9 @@ export const StockDamageModal: React.FC<StockDamageModalProps> = ({
       >
         <ModalBody columns={2}>
           <FormSection title="Item">
-            <div className="surface space-y-1 p-4 text-xs">
-              <div className="text-sm font-bold text-slate-900 dark:text-white">{item.name}</div>
-              <div className="font-mono text-[11px] text-slate-500">SKU {item.sku}</div>
+            <div className="surface space-y-1 p-4 text-body">
+              <div className="text-body font-bold text-slate-900 dark:text-white">{item.name}</div>
+              <div className="font-mono text-2xs text-slate-500">SKU {item.sku}</div>
               <div className="flex justify-between gap-3 pt-2 text-slate-600 dark:text-slate-300">
                 <span>On hand</span>
                 <span className="font-mono font-bold">{onHand}</span>
@@ -190,7 +190,7 @@ export const StockDamageModal: React.FC<StockDamageModalProps> = ({
               />
             </FormField>
             {exceedsOnHand && (
-              <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+              <p className="text-2xs font-semibold text-rose-600 dark:text-rose-400">
                 Quantity exceeds the {onHand} on hand.
               </p>
             )}
@@ -231,13 +231,13 @@ export const StockDamageModal: React.FC<StockDamageModalProps> = ({
             </FormField>
 
             <div className="surface p-4">
-              <div className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.09em] text-slate-500">
+              <div className="mb-1.5 text-2xs font-bold uppercase tracking-[0.09em] text-slate-500">
                 Value to write off
               </div>
               <div className="font-mono text-lg font-bold text-rose-600 dark:text-rose-400">
                 {formatCurrency(estimatedValue)}
               </div>
-              <p className="mt-1 text-[10px] text-slate-400">
+              <p className="mt-1 text-2xs text-slate-400">
                 Preview only. The server recomputes this from the stored moving average when it posts.
               </p>
             </div>
@@ -248,7 +248,7 @@ export const StockDamageModal: React.FC<StockDamageModalProps> = ({
           </div>
 
           {error && (
-            <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700 lg:col-span-2 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+            <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-body text-rose-700 lg:col-span-2 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>{error}</span>
             </div>

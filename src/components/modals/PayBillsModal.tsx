@@ -1,23 +1,23 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useAccounting } from '../../context/AccountingContext';
 import { formatCurrency } from '../../utils/currency';
 import { commercialApi, ApiBill, ApiVendor } from '../../services/commercialApi';
 import { accountingApi, ApiAccount } from '../../services/accountingApi';
-import { CheckCircle2, DollarSign, CheckSquare, Square } from 'lucide-react';
+import { CheckCircle2, DollarSign, Landmark, StickyNote } from 'lucide-react';
 import {
-  Button,
-  DataTableShell,
-  EmptyState,
   FormField,
+  FormSection,
   InlineAlert,
   LoadingState,
+  ModalBody,
   ModalHeader,
   ModalShell,
+  SummaryRow,
 } from '../common/ui';
 
 export const PayBillsModal: React.FC = () => {
   const { isPayBillsOpen, setIsPayBillsOpen, companyProfile, triggerShortcutNotice } = useAccounting();
-  const currency = companyProfile.currency || 'K';
+  const baseCurrency = companyProfile.currency || 'K';
 
   const [bills, setBills] = useState<ApiBill[]>([]);
   const [vendors, setVendors] = useState<ApiVendor[]>([]);
@@ -26,16 +26,20 @@ export const PayBillsModal: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [selectedVendorId, setSelectedVendorId] = useState<string>('');
+  const [allocations, setAllocations] = useState<Record<string, { checked: boolean; amount: number }>>({});
   const [selectedBankId, setSelectedBankId] = useState<string>('');
-  const [selectedBillIds, setSelectedBillIds] = useState<string[]>([]);
   const [paymentDate, setPaymentDate] = useState(new Date().toISOString().split('T')[0]);
-  const [startingCheckNum, setStartingCheckNum] = useState(3510);
   const [paymentMethod, setPaymentMethod] = useState<'Check' | 'ACH' | 'Credit Card'>('Check');
+  const idemRef = useRef('');
 
   useEffect(() => {
     if (!isPayBillsOpen) return;
+    idemRef.current = `billpay-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     setLoading(true);
     setError(null);
+    setSelectedVendorId('');
+    setAllocations({});
     Promise.all([
       commercialApi.listBills().catch(() => [] as ApiBill[]),
       commercialApi.listVendors().catch(() => [] as ApiVendor[]),
@@ -44,59 +48,66 @@ export const PayBillsModal: React.FC = () => {
       const unpaid = bs.filter(b => b.status !== 'voided' && (b.balanceDue || 0) > 0);
       setBills(unpaid);
       setVendors(vs);
-      const banks = accts.filter(a => a.account_type === 'Bank');
+      const banks = accts.filter(a => a.account_type === 'Bank' || a.account_type === 'OtherCurrentAsset');
       setBankAccounts(banks);
-      setSelectedBillIds(unpaid.map(b => String(b.id)));
-      if (banks.length && !selectedBankId) setSelectedBankId(String(banks[0].id));
+      if (banks.length) setSelectedBankId(String(banks[0].id));
       setLoading(false);
     }).catch(err => { setError(err?.message || 'Failed to load data'); setLoading(false); });
   }, [isPayBillsOpen]);
 
-  useEffect(() => {
-    if (!isPayBillsOpen) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setIsPayBillsOpen(false);
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isPayBillsOpen, setIsPayBillsOpen]);
+  const vendorBills = useMemo(
+    () => bills.filter(b => String(b.vendorId) === selectedVendorId),
+    [bills, selectedVendorId]
+  );
+  const selectedVendor = vendors.find(v => String(v.id) === selectedVendorId) || null;
+  const displayCurrency = vendorBills[0]?.currencyCode || baseCurrency;
 
-  if (!isPayBillsOpen) return null;
+  const totalAllocated = Object.values(allocations).reduce((s, a) => s + (a.checked ? Number(a.amount) || 0 : 0), 0);
+  const checkedCount = Object.values(allocations).filter(a => a.checked).length;
 
-  const unpaidBills = bills;
-  const bankAccountsList = bankAccounts;
-  const currentBank = bankAccounts.find(a => String(a.id) === selectedBankId);
-
-  const toggleBill = (id: string) => {
-    setSelectedBillIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+  const handleVendorChange = (id: string) => {
+    setSelectedVendorId(id);
+    setAllocations({});
   };
-  const selectAll = () => setSelectedBillIds(unpaidBills.map(b => String(b.id)));
-  const clearAll = () => setSelectedBillIds([]);
+  const toggleBill = (b: ApiBill) => {
+    const key = String(b.id);
+    setAllocations(prev => {
+      const cur = prev[key];
+      if (cur?.checked) {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      }
+      return { ...prev, [key]: { checked: true, amount: Number(b.balanceDue || 0) } };
+    });
+  };
+  const setAllocAmount = (billId: string | number, amount: number) =>
+    setAllocations(prev => ({ ...prev, [String(billId)]: { checked: true, amount } }));
+  const selectAll = () => {
+    const next: Record<string, { checked: boolean; amount: number }> = {};
+    for (const b of vendorBills) next[String(b.id)] = { checked: true, amount: Number(b.balanceDue || 0) };
+    setAllocations(next);
+  };
+  const clearAll = () => setAllocations({});
 
-  const selectedBills = unpaidBills.filter(b => selectedBillIds.includes(String(b.id)));
-  const totalPaymentAmount = selectedBills.reduce((sum, b) => sum + (b.balanceDue || 0), 0);
-
-  const handlePaySelectedBills = async (e: React.FormEvent) => {
+  const handlePay = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (selectedBills.length === 0) return;
+    if (!selectedVendorId || totalAllocated <= 0 || checkedCount === 0) return;
     setSubmitting(true);
     setError(null);
     try {
-      const allocs = selectedBills.map(b => ({ billId: b.id, amount: String(b.balanceDue || 0) }));
-      const vendorId = selectedBills[0].vendorId;
       await commercialApi.recordBillPayment({
-        vendorId,
+        vendorId: Number(selectedVendorId),
         paymentDate,
         bankAccountId: selectedBankId ? Number(selectedBankId) : undefined,
-        checkNumber: paymentMethod === 'Check' ? `CHK-${startingCheckNum}` : undefined,
-        currencyCode: selectedBills[0].currencyCode || 'ZMW',
-        exchangeRate: selectedBills[0].exchangeRate || 1,
-        allocations: allocs,
-      });
-      triggerShortcutNotice?.(`Disbursed payments for ${selectedBills.length} bills totaling ${formatCurrency(totalPaymentAmount, currency)}`);
+        checkNumber: undefined,
+        currencyCode: displayCurrency,
+        exchangeRate: vendorBills[0]?.exchangeRate || 1,
+        allocations: vendorBills
+          .filter(b => allocations[String(b.id)]?.checked)
+          .map(b => ({ billId: b.id, amount: String(allocations[String(b.id)].amount) })),
+      }, idemRef.current);
+      triggerShortcutNotice?.(`Disbursed ${formatCurrency(totalAllocated, displayCurrency)} to ${selectedVendor?.companyName || 'vendor'}`);
       setIsPayBillsOpen(false);
     } catch (err: any) {
       setError(err?.message || 'Bill payment failed');
@@ -106,136 +117,125 @@ export const PayBillsModal: React.FC = () => {
   };
 
   return (
-    <ModalShell
-      open={isPayBillsOpen}
-      onClose={() => setIsPayBillsOpen(false)}
-      titleId="pay-bills-title"
-      size="4xl"
-    >
+    <ModalShell open={isPayBillsOpen} onClose={() => setIsPayBillsOpen(false)} titleId="pay-bills-title" size="4xl">
       <ModalHeader
-        title="Pay Bills (Batch Disbursement)"
-        subtitle="Select open vendor bills to settle from a bank or cash account"
-        icon={<DollarSign className="w-5 h-5" strokeWidth={1.75} />}
+        title="Pay Bills"
+        subtitle="Select a vendor, then tick the bills to settle (multi-bill allocation)"
+        icon={<DollarSign className="h-5 w-5" strokeWidth={1.75} />}
         tone="amber"
         titleId="pay-bills-title"
         onClose={() => setIsPayBillsOpen(false)}
       />
-      <form onSubmit={handlePaySelectedBills} className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
-        {loading && <LoadingState label="Loading unpaid vendor bills…" rows={3} />}
-        {error && (
-          <InlineAlert tone="error" onDismiss={() => setError(null)}>
-            {error}
-          </InlineAlert>
+      <form id="pay-bills-form" onSubmit={handlePay} className="flex min-h-0 flex-1 flex-col">
+        {loading && <div className="p-5"><LoadingState label="Loading unpaid vendor bills…" rows={3} /></div>}
+        {error && <div className="px-5 pt-2"><InlineAlert tone="error" onDismiss={() => setError(null)}>{error}</InlineAlert></div>}
+
+        {!loading && bills.length === 0 && (
+          <div className="flex flex-col items-center justify-center px-4 py-14 text-center">
+            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400">
+              <CheckCircle2 className="h-6 w-6" />
+            </div>
+            <div className="text-body font-semibold text-slate-800 dark:text-slate-100">No open vendor bills</div>
+            <p className="mt-1.5 max-w-sm text-body text-slate-500 dark:text-slate-400">All vendor bills are paid in full.</p>
+          </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/[0.08]">
-          <FormField label="Payment Account" required>
-            <select value={selectedBankId} onChange={e => setSelectedBankId(e.target.value)} className="app-input" required>
-              {bankAccountsList.map(b => (
-                <option key={b.id} value={b.id}>{b.code} - {b.name}</option>
-              ))}
-            </select>
-          </FormField>
-          <FormField label="Payment Date" required>
-            <input type="date" value={paymentDate} onChange={e => setPaymentDate(e.target.value)} className="app-input app-input-mono" required />
-          </FormField>
-          <FormField label="Method">
-            <select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value as any)} className="app-input">
-              <option value="Check">Check</option>
-              <option value="ACH">ACH / Electronic Transfer</option>
-              <option value="Credit Card">Credit Card</option>
-            </select>
-          </FormField>
-        </div>
+        {!loading && bills.length > 0 && (
+          <ModalBody columns={2}>
+            {/* LEFT: payment details */}
+            <div className="space-y-4">
+              <FormSection title="Payment Details" icon={<Landmark className="h-3 w-3" />} aside>
+                <div className="space-y-2.5">
+                  <FormField label="Vendor" required>
+                    <select value={selectedVendorId} onChange={e => handleVendorChange(e.target.value)} className="app-input" required>
+                      <option value="">-- Select a vendor --</option>
+                      {vendors.map(v => (
+                        <option key={v.id} value={v.id}>
+                          {v.companyName || v.name} ({bills.filter(b => String(b.vendorId) === String(v.id)).length} open)
+                        </option>
+                      ))}
+                    </select>
+                  </FormField>
+                  <FormField label="Payment Account" required>
+                    <select value={selectedBankId} onChange={e => setSelectedBankId(e.target.value)} className="app-input" required>
+                      {bankAccounts.map(b => <option key={b.id} value={b.id}>{b.code} — {b.name}</option>)}
+                    </select>
+                  </FormField>
+                  <FormField label="Payment Date" required>
+                    <input type="date" value={paymentDate} onChange={e => setPaymentDate(e.target.value)} className="app-input" required />
+                  </FormField>
+                  <FormField label="Method">
+                    <select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value as any)} className="app-input">
+                      <option value="Check">Check</option>
+                      <option value="ACH">ACH / Electronic Transfer</option>
+                      <option value="Credit Card">Credit Card</option>
+                    </select>
+                  </FormField>
+                </div>
+              </FormSection>
+              <FormSection title="Summary" icon={<StickyNote className="h-3 w-3" />} aside>
+                <SummaryRow label="Bills selected" value={String(checkedCount)} />
+                <SummaryRow label="Total to disburse" value={formatCurrency(totalAllocated, displayCurrency)} tone="rose" emphasis />
+              </FormSection>
+            </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={selectAll}>
-            Select All ({unpaidBills.length})
-          </Button>
-          <Button variant="secondary" size="sm" onClick={clearAll}>
-            Clear Selection
-          </Button>
-        </div>
-
-        <DataTableShell className="border border-slate-200 dark:border-white/[0.08] rounded-xl">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-white/[0.04] uppercase tracking-wider font-bold text-[11px] text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-white/[0.08]">
-              <tr>
-                <th className="px-3 py-2.5 w-14 text-center">Pay</th>
-                <th className="px-3 py-2.5">Bill #</th>
-                <th className="px-3 py-2.5">Vendor</th>
-                <th className="px-3 py-2.5">Due Date</th>
-                <th className="px-3 py-2.5 text-right">Balance Due</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06] font-mono">
-              {unpaidBills.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="p-4">
-                    <EmptyState
-                      title="All vendor bills are paid in full"
-                      description="There are no open accounts payable balances remaining."
-                      icon={<CheckCircle2 className="w-5 h-5 text-emerald-600" strokeWidth={1.75} />}
-                    />
-                  </td>
-                </tr>
-              ) : (
-                unpaidBills.map(b => {
-                  const vendor = vendors.find(v => v.id === b.vendorId);
-                  const isSelected = selectedBillIds.includes(String(b.id));
-                  return (
-                    <tr
-                      key={b.id}
-                      onClick={() => toggleBill(String(b.id))}
-                      className={`cursor-pointer transition-colors ${isSelected ? 'bg-brand-50/70 dark:bg-brand-500/10' : 'hover:bg-slate-50 dark:hover:bg-white/[0.03]'}`}
-                    >
-                      <td className="px-3 py-2.5 text-center">
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() => toggleBill(String(b.id))}
-                          onClick={e => e.stopPropagation()}
-                          aria-label={`Select bill ${b.billNumber}`}
-                          className="sr-only"
-                        />
-                        {isSelected ? (
-                          <CheckSquare className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mx-auto" strokeWidth={1.75} aria-hidden="true" />
-                        ) : (
-                          <Square className="w-4 h-4 text-slate-400 dark:text-slate-600 mx-auto" strokeWidth={1.75} aria-hidden="true" />
-                        )}
-                      </td>
-                      <td className="px-3 py-2.5 font-bold text-slate-900 dark:text-white">{b.billNumber}</td>
-                      <td className="px-3 py-2.5 font-sans font-semibold text-slate-900 dark:text-white">{vendor?.companyName}</td>
-                      <td className="px-3 py-2.5 text-slate-600 dark:text-slate-400 tabular-nums">{b.dueDate}</td>
-                      <td className="px-3 py-2.5 text-right font-bold tabular-nums text-rose-700 dark:text-rose-400">{formatCurrency(b.balanceDue, currency)}</td>
-                    </tr>
-                  );
-                })
+            {/* RIGHT: vendor open bills */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="text-body font-semibold text-slate-800 dark:text-slate-100">
+                  Open Bills {selectedVendor ? `— ${selectedVendor.companyName || selectedVendor.name}` : ''}
+                </div>
+                {vendorBills.length > 0 && (
+                  <div className="flex gap-2 text-2xs font-semibold">
+                    <button type="button" onClick={selectAll} className="text-brand-600 hover:underline">Select all</button>
+                    <button type="button" onClick={clearAll} className="text-slate-500 hover:underline">Clear</button>
+                  </div>
+                )}
+              </div>
+              {!selectedVendorId && (
+                <div className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-body text-slate-500 dark:border-white/15">
+                  Select a vendor to see their open bills.
+                </div>
               )}
-            </tbody>
-          </table>
-        </DataTableShell>
+              {selectedVendorId && vendorBills.length === 0 && (
+                <div className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-body text-slate-500 dark:border-white/15">
+                  This vendor has no open bills.
+                </div>
+              )}
+              <div className="space-y-2">
+                {vendorBills.map(b => {
+                  const a = allocations[String(b.id)];
+                  return (
+                    <div key={b.id} className={`flex items-center gap-3 rounded-lg border p-2.5 ${a?.checked ? 'border-amber-300 bg-amber-50/40 dark:border-amber-500/30 dark:bg-amber-500/5' : 'border-slate-200 dark:border-white/10'}`}>
+                      <input type="checkbox" checked={!!a?.checked} onChange={() => toggleBill(b)} className="h-4 w-4 shrink-0 accent-amber-600" aria-label={`Pay bill ${b.billNumber}`} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-body font-semibold text-slate-800 dark:text-slate-100">{b.billNumber}</span>
+                          <span className="text-2xs text-slate-500 dark:text-slate-400">due {b.dueDate}</span>
+                        </div>
+                        <div className="text-2xs text-slate-500 dark:text-slate-400">Balance {formatCurrency(Number(b.balanceDue || 0), displayCurrency)}</div>
+                      </div>
+                      <input type="number" min="0.01" step="0.01" value={a?.amount ?? b.balanceDue ?? 0} disabled={!a?.checked} onChange={e => setAllocAmount(String(b.id), parseFloat(e.target.value) || 0)} className="app-input w-32 font-mono disabled:opacity-50" aria-label={`Amount for bill ${b.billNumber}`} />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </ModalBody>
+        )}
 
-        <div className="text-right font-mono">
-          <div className="text-xs font-sans text-slate-600 dark:text-slate-400">Total Selected to Disburse:</div>
-          <div className="text-2xl font-black text-rose-700 dark:text-rose-400 tabular-nums">{formatCurrency(totalPaymentAmount, currency)}</div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-white/[0.08]">
-          <Button variant="secondary" onClick={() => setIsPayBillsOpen(false)}>
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            variant="danger"
-            loading={submitting}
-            loadingLabel="Processing…"
-            disabled={selectedBills.length === 0}
-          >
-            Pay Selected Bills ({selectedBills.length})
-          </Button>
+        <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] px-[22px] py-3.5 dark:border-white/10">
+          <span className="modal-status">{checkedCount} bill{checkedCount === 1 ? '' : 's'} selected</span>
+          <div className="flex items-center gap-2.5">
+            <button type="button" onClick={() => setIsPayBillsOpen(false)} className="btn btn-secondary modal-btn-secondary">Cancel</button>
+            <button type="submit" form="pay-bills-form" disabled={checkedCount === 0 || submitting} className="btn modal-btn-danger">
+              {submitting ? 'Processing…' : `Pay ${checkedCount} bill${checkedCount === 1 ? '' : 's'}`}
+            </button>
+          </div>
         </div>
       </form>
     </ModalShell>
   );
 };
+
+export default PayBillsModal;

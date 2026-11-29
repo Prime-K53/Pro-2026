@@ -264,17 +264,43 @@ export function Tabs<T extends string>({
       aria-label={ariaLabel}
       className={`inline-flex flex-wrap items-center gap-1 rounded-lg border border-slate-200 bg-slate-100/80 p-1 dark:border-white/[0.08] dark:bg-white/[0.04] ${className}`}
     >
-      {tabs.map(tab => {
+      {tabs.map((tab, index) => {
         const selected = tab.id === value;
+        const focusTab = (nextIndex: number) => {
+          const next = tabs[(nextIndex + tabs.length) % tabs.length];
+          onChange(next.id);
+          requestAnimationFrame(() => {
+            document.getElementById(`tab-${next.id}`)?.focus();
+          });
+        };
+        const onKeyDown = (e: React.KeyboardEvent) => {
+          if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            focusTab(index + 1);
+          } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            focusTab(index - 1);
+          } else if (e.key === 'Home') {
+            e.preventDefault();
+            focusTab(0);
+          } else if (e.key === 'End') {
+            e.preventDefault();
+            focusTab(tabs.length - 1);
+          }
+        };
         return (
           <button
             key={tab.id}
+            id={`tab-${tab.id}`}
             type="button"
             role="tab"
             aria-selected={selected}
+            aria-controls={`panel-${tab.id}`}
+            tabIndex={selected ? 0 : -1}
             disabled={tab.disabled}
             onClick={() => onChange(tab.id)}
-            className={`inline-flex min-h-[32px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-[12px] font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 ${
+            onKeyDown={onKeyDown}
+            className={`inline-flex min-h-[32px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-caption font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 ${
               selected
                 ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white'
                 : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
@@ -284,7 +310,7 @@ export function Tabs<T extends string>({
             <span>{tab.label}</span>
             {tab.badge !== undefined && (
               <span
-                className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
+                className={`rounded px-1.5 py-0.5 font-mono text-2xs font-bold tabular-nums ${
                   selected
                     ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300'
                     : 'bg-slate-200/80 text-slate-700 dark:bg-white/10 dark:text-slate-300'
@@ -335,7 +361,7 @@ export const PageHeader: React.FC<{
         </h1>
       </div>
       {subtitle && (
-        <p className="mt-1.5 max-w-3xl text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">
+        <p className="mt-1.5 max-w-3xl text-body leading-relaxed text-slate-600 dark:text-slate-300">
           {subtitle}
         </p>
       )}
@@ -373,22 +399,44 @@ export const MetricTile: React.FC<{
       ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300'
       : 'bg-slate-100 text-slate-600 dark:bg-white/[0.08] dark:text-slate-300';
 
+  const topRule =
+    tone === 'blue'
+      ? 'bg-brand-500/70'
+      : tone === 'emerald'
+      ? 'bg-emerald-500/70'
+      : tone === 'amber'
+      ? 'bg-amber-500/70'
+      : tone === 'rose'
+      ? 'bg-rose-500/70'
+      : 'bg-slate-300/70 dark:bg-white/10';
+
   return (
-    <div className={`surface flex items-center justify-between gap-3 ${compact ? 'p-3.5' : 'p-4'}`}>
+    <div
+      className={`surface flex items-center justify-between gap-3 ${
+        compact ? 'p-3.5' : 'surface-hover relative min-h-[124px] overflow-hidden p-5'
+      }`}
+    >
+      {!compact && <span className={`absolute inset-x-0 top-0 h-[2px] ${topRule}`} aria-hidden="true" />}
       <div className="min-w-0">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        <div
+          className={`font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 ${
+            compact ? 'text-2xs' : 'text-body tracking-[-0.01em] normal-case'
+          }`}
+        >
           {label}
         </div>
-        <div className={`mt-1 font-mono ${compact ? 'text-base' : 'text-xl'} font-bold tabular-nums ${valueTone}`}>
+        <div
+          className={`mt-1 font-mono font-bold tabular-nums ${compact ? 'text-base' : 'text-[26px] leading-none tracking-[-0.02em]'} ${valueTone}`}
+        >
           {value}
         </div>
         {hint && (
-          <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{hint}</div>
+          <div className="mt-1 text-2xs text-slate-500 dark:text-slate-400">{hint}</div>
         )}
       </div>
       {icon && (
         <div
-          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${iconTone}`}
+          className={`flex shrink-0 items-center justify-center rounded-lg ${compact ? 'h-10 w-10' : 'h-8 w-8'} ${iconTone}`}
           aria-hidden="true"
         >
           {icon}
@@ -418,7 +466,7 @@ export const Panel: React.FC<{
             </h2>
           )}
           {description && (
-            <p className="mt-0.5 text-[12px] leading-relaxed text-slate-600 dark:text-slate-400">
+            <p className="mt-0.5 text-caption leading-relaxed text-slate-600 dark:text-slate-400">
               {description}
             </p>
           )}
@@ -483,7 +531,7 @@ export const StatCard: React.FC<{
     <div className="surface surface-hover relative flex min-h-[124px] flex-col justify-between overflow-hidden p-5">
       <span className={`absolute inset-x-0 top-0 h-[2px] ${topRule}`} aria-hidden="true" />
       <div className="flex items-start justify-between gap-3">
-        <span className="text-[13px] font-medium tracking-[-0.01em] text-slate-600 dark:text-slate-300">
+        <span className="text-body font-medium tracking-[-0.01em] text-slate-600 dark:text-slate-300">
           {label}
         </span>
         {icon && (
@@ -503,9 +551,9 @@ export const StatCard: React.FC<{
         </div>
       )}
       {(hint || trend) && (
-        <div className="mt-2.5 flex min-h-[18px] flex-wrap items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400">
+        <div className="mt-2.5 flex min-h-[18px] flex-wrap items-center gap-1.5 text-2xs text-slate-600 dark:text-slate-400">
           {trend && trend.direction !== 'neutral' && (
-            <span className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[11px] font-semibold ${trendBadge}`}>
+            <span className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-2xs font-semibold ${trendBadge}`}>
               {trend.direction === 'up' ? '▲' : '▼'} {trend.value}
             </span>
           )}
@@ -535,7 +583,7 @@ export const EmptyState: React.FC<{
     </div>
     <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</div>
     {description && (
-      <p className="mt-1.5 max-w-md text-[13px] leading-relaxed text-slate-600 dark:text-slate-400">
+      <p className="mt-1.5 max-w-md text-body leading-relaxed text-slate-600 dark:text-slate-400">
         {description}
       </p>
     )}
@@ -593,7 +641,7 @@ export const ErrorState: React.FC<{
       <AlertTriangle className="h-5 w-5" strokeWidth={1.75} />
     </div>
     <div className="text-sm font-semibold text-rose-900 dark:text-rose-100">{title}</div>
-    <p className="mt-1 max-w-md text-[13px] leading-relaxed text-rose-800 dark:text-rose-200">
+    <p className="mt-1 max-w-md text-body leading-relaxed text-rose-800 dark:text-rose-200">
       {message}
     </p>
     {onRetry && (
@@ -626,7 +674,7 @@ export const InlineAlert: React.FC<{
   return (
     <div
       role={tone === 'error' ? 'alert' : 'status'}
-      className={`flex items-start justify-between gap-3 rounded-lg border p-3.5 text-[13px] leading-relaxed ${styles}`}
+      className={`flex items-start justify-between gap-3 rounded-lg border p-3.5 text-body leading-relaxed ${styles}`}
     >
       <span className="flex items-start gap-2.5">
         <Icon className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -638,7 +686,7 @@ export const InlineAlert: React.FC<{
           <button
             type="button"
             onClick={onDismiss}
-            className="rounded-md px-2 py-1 text-[11px] font-semibold underline underline-offset-2 opacity-80 transition-opacity hover:opacity-100"
+            className="rounded-md px-2 py-1 text-2xs font-semibold underline underline-offset-2 opacity-80 transition-opacity hover:opacity-100"
           >
             Dismiss
           </button>
@@ -667,6 +715,11 @@ interface ModalShellProps {
   children: React.ReactNode;
   className?: string;
   /**
+   * POS is intentionally a dedicated terminal surface and does not inherit the
+   * invoice-style dialog treatment used everywhere else.
+   */
+  variant?: 'standard' | 'pos';
+  /**
    * Optional guard consulted before the modal closes via Escape, overlay click
    * or the close button. Return `false` (or Promise<false>) to keep the modal
    * open (e.g. to prompt before discarding unsaved input).
@@ -682,6 +735,7 @@ export const ModalShell: React.FC<ModalShellProps> = ({
   children,
   className = '',
   beforeClose,
+  variant = 'standard',
 }) => {
   const panelRef = useRef<HTMLDivElement>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
@@ -710,10 +764,13 @@ export const ModalShell: React.FC<ModalShellProps> = ({
     if (!open) return;
     restoreFocusRef.current = document.activeElement as HTMLElement;
     const t = window.setTimeout(() => {
-      const focusable = panelRef.current?.querySelector<HTMLElement>(
-        'input, select, textarea, button, [tabindex]:not([tabindex="-1"])',
+      const preferred = panelRef.current?.querySelector<HTMLElement>(
+        'input:not([disabled]), select:not([disabled]), textarea:not([disabled])',
       );
-      (focusable || panelRef.current)?.focus();
+      const fallback = panelRef.current?.querySelector<HTMLElement>(
+        'button, [tabindex]:not([tabindex="-1"])',
+      );
+      (preferred || fallback || panelRef.current)?.focus();
     }, 50);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -745,12 +802,17 @@ export const ModalShell: React.FC<ModalShellProps> = ({
       document.body.style.overflow = prev;
       restoreFocusRef.current?.focus?.();
     };
-  }, [open, onClose]);
+    // Intentionally run only when the modal opens/closes. Re-running on every
+    // render (e.g. when `onClose` identity changes) would steal focus from the
+    // field the user is typing in and refocus the first control.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   if (!open) return null;
 
   return (
     <div
+      data-modal-variant={variant}
       className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-sm sm:p-6 md:p-8"
       onMouseDown={e => {
         if (e.target === e.currentTarget) void requestCloseRef.current();
@@ -762,7 +824,7 @@ export const ModalShell: React.FC<ModalShellProps> = ({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`animate-modal-enter relative flex max-h-[92vh] w-full ${widthClass[size]} flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-[#fcfcfd] shadow-2xl outline-none dark:border-white/[0.08] dark:bg-slate-900 ${className}`}
+        className={`animate-modal-enter relative flex max-h-[92vh] w-full ${widthClass[size]} flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-[#fcfcfd] shadow-2xl outline-none dark:border-white/[0.08] dark:bg-slate-900 ${variant !== 'pos' ? 'modal-themed' : ''} ${className}`}
       >
         {children}
       </div>
@@ -796,22 +858,22 @@ export const ModalHeader: React.FC<ModalHeaderProps> = ({
     slate: 'bg-slate-100 text-slate-600 ring-slate-200 dark:bg-white/[0.06] dark:text-slate-300 dark:ring-white/10',
   };
   return (
-    <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200/80 bg-white px-5 py-4 dark:border-white/[0.06] dark:bg-slate-900">
+    <div className="modal-head flex shrink-0 items-start justify-between gap-3 border-b border-slate-200/80 bg-white px-5 py-4 dark:border-white/[0.06] dark:bg-slate-900">
       <div className="flex min-w-0 items-start gap-3">
         {icon && (
           <span
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset ${toneClass[tone]}`}
+            className={`head-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset ${toneClass[tone]}`}
             aria-hidden="true"
           >
             {icon}
           </span>
         )}
         <div className="min-w-0">
-          <h2 id={titleId} className="truncate text-[19px] font-semibold leading-tight tracking-tight text-slate-900 dark:text-white">
+          <h2 id={titleId} className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white">
             {title}
           </h2>
           {subtitle && (
-            <p className="mt-0.5 text-[12px] leading-relaxed text-slate-600 dark:text-slate-400">
+            <p className="mt-0.5 text-caption leading-relaxed text-slate-600 dark:text-slate-400">
               {subtitle}
             </p>
           )}
@@ -830,7 +892,7 @@ export const ModalHeader: React.FC<ModalHeaderProps> = ({
 };
 
 interface ModalFooterProps {
-  onCancel: () => void;
+  onCancel?: () => void;
   submitLabel?: string;
   submitIcon?: React.ReactNode;
   onSubmit?: () => void;
@@ -838,6 +900,7 @@ interface ModalFooterProps {
   disabled?: boolean;
   busy?: boolean;
   left?: React.ReactNode;
+  right?: React.ReactNode;
   tone?: 'brand' | 'emerald' | 'rose' | 'slate';
 }
 
@@ -850,41 +913,48 @@ export const ModalFooter: React.FC<ModalFooterProps> = ({
   disabled,
   busy,
   left,
+  right,
   tone = 'brand',
 }) => {
   const submitClass: Record<string, string> = {
-    brand: 'btn btn-primary',
-    emerald: 'btn btn-emerald',
-    rose: 'btn bg-rose-600 text-white hover:bg-rose-700',
-    slate: 'btn bg-slate-800 text-white hover:bg-slate-700 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200',
+    brand: 'btn btn-primary modal-btn-primary',
+    emerald: 'btn btn-emerald modal-btn-primary',
+    rose: 'btn modal-btn-danger',
+    slate: 'btn modal-btn-primary',
   };
+  const showDefaultActions = Boolean(onCancel);
   return (
-    <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 bg-slate-50/60 px-5 py-3.5 dark:border-white/[0.06] dark:bg-white/[0.02]">
+    <div className="modal-foot flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 bg-slate-50/60 px-5 py-3.5 dark:border-white/[0.06] dark:bg-white/[0.02]">
       <div className="min-w-0">{left}</div>
       <div className="flex items-center gap-2">
-        <button type="button" onClick={onCancel} className="btn btn-secondary">
-          Cancel
-        </button>
-        <button
-          type="submit"
-          form={form}
-          onClick={onSubmit}
-          disabled={disabled || busy}
-          aria-busy={busy || undefined}
-          className={submitClass[tone]}
-        >
-          {busy ? (
-            <>
-              <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} aria-hidden="true" />
-              Saving…
-            </>
-          ) : (
-            <>
-              {submitIcon}
-              {submitLabel}
-            </>
-          )}
-        </button>
+        {right}
+        {showDefaultActions && (
+          <button type="button" onClick={onCancel} className="btn btn-secondary modal-btn-secondary">
+            Cancel
+          </button>
+        )}
+        {showDefaultActions && (
+          <button
+            type="submit"
+            form={form}
+            onClick={onSubmit}
+            disabled={disabled || busy}
+            aria-busy={busy || undefined}
+            className={submitClass[tone]}
+          >
+            {busy ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+                Saving…
+              </>
+            ) : (
+              <>
+                {submitIcon}
+                {submitLabel}
+              </>
+            )}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -910,6 +980,30 @@ export const ModalBody: React.FC<ModalBodyProps> = ({ children, className = '', 
   );
 };
 
+/**
+ * Uppercase micro-heading with a trailing hairline, matching the Create
+ * Invoice dialog's section rhythm. Use inside any standard modal body.
+ */
+export const ModalSectionTitle: React.FC<{
+  children: React.ReactNode;
+  className?: string;
+}> = ({ children, className = '' }) => (
+  <div className={`modal-section-title ${className}`}>
+    <span>{children}</span>
+  </div>
+);
+
+/**
+ * Footer status line: amber dot plus a short, factual sentence about what the
+ * dialog is about to do or what is selected.
+ */
+export const ModalStatus: React.FC<{
+  children: React.ReactNode;
+  className?: string;
+}> = ({ children, className = '' }) => (
+  <span className={`modal-status ${className}`}>{children}</span>
+);
+
 interface FormSectionProps {
   title?: string;
   icon?: React.ReactNode;
@@ -928,7 +1022,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
   <section className={aside ? `surface p-4 ${className}` : `space-y-3 ${className}`}>
     {title && (
       <h3
-        className={`flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-slate-600 dark:text-slate-300 ${
+        className={`flex items-center gap-1.5 text-2xs font-bold uppercase tracking-[0.08em] text-slate-600 dark:text-slate-300 ${
           aside ? 'mb-2.5' : ''
         }`}
       >
@@ -986,11 +1080,11 @@ export const FormField: React.FC<FormFieldProps> = ({
       </label>
       {control}
       {error ? (
-        <p id={hintId} className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+        <p id={hintId} className="mt-1 text-2xs font-medium text-rose-600 dark:text-rose-400">
           {error}
         </p>
       ) : hint ? (
-        <p id={hintId} className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
+        <p id={hintId} className="mt-1 text-2xs text-slate-600 dark:text-slate-400">
           {hint}
         </p>
       ) : null}
@@ -1020,8 +1114,52 @@ export const SummaryRow: React.FC<SummaryRowProps> = ({
   };
   return (
     <div className={`flex items-center justify-between gap-2 py-1 ${emphasis ? 'border-t border-slate-200/70 pt-2 dark:border-white/[0.06]' : ''}`}>
-      <span className="text-[12px] text-slate-600 dark:text-slate-400">{label}</span>
-      <span className={`font-mono text-[13px] font-semibold tabular-nums ${valueClass[tone]}`}>{value}</span>
+      <span className="text-caption text-slate-600 dark:text-slate-400">{label}</span>
+      <span className={`font-mono text-body font-semibold tabular-nums ${valueClass[tone]}`}>{value}</span>
+    </div>
+  );
+};
+
+/**
+ * Card — canonical surface card. Alias of {@link Panel} so views can adopt a
+ * single name for the standard bordered surface (Standard 01/05).
+ */
+export const Card = Panel;
+
+/**
+ * KpiCard — canonical KPI tile (label, value, hint, icon, tone, trend,
+ * loading). Alias of {@link StatCard} (Standard 01/05/09).
+ */
+export const KpiCard = StatCard;
+
+export interface DataTableProps {
+  /** <thead>/<tbody> rows. */
+  children: React.ReactNode;
+  /** Show skeleton rows while loading. */
+  loading?: boolean;
+  /** When set, render the shared EmptyState instead of the table. */
+  emptyTitle?: string;
+  emptyDescription?: string;
+  className?: string;
+}
+
+/**
+ * DataTable — standardized table shell (Standard 04/05/07/09): horizontal
+ * scroll on narrow viewports, consistent `.data-table` styling, and shared
+ * loading/empty states. Wrap `<thead>`/`<tbody>` as children.
+ */
+export const DataTable: React.FC<DataTableProps> = ({
+  children,
+  loading,
+  emptyTitle,
+  emptyDescription,
+  className,
+}) => {
+  if (loading) return <LoadingState rows={6} />;
+  if (emptyTitle) return <EmptyState title={emptyTitle} description={emptyDescription} />;
+  return (
+    <div className={`overflow-x-auto ${className || ''}`}>
+      <table className="data-table w-full">{children}</table>
     </div>
   );
 };

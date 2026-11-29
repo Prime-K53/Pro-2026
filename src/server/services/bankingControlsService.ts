@@ -43,7 +43,7 @@ export async function importBankReconciliationRules(tx: Transaction, companyId: 
 
 export async function getBankGlDrilldown(tx: Transaction, companyId: number, bankAccountId: number, limit = 100) {
   const res = await tx.query<any>(
-    `SELECT bt.id, bt.txn_date::text AS txn_date, bt.description, bt.amount::text, bt.status, bt.journal_txn_id,
+    `SELECT bt.id, bt.txn_date::text AS txn_date, COALESCE(bt.memo, bt.payee) AS description, bt.amount::text, bt.status, bt.journal_txn_id,
             jt.entry_number, jt.description AS journal_description
        FROM bank_transactions bt
        LEFT JOIN journal_transactions jt ON jt.company_id = bt.company_id AND jt.id = bt.journal_txn_id

@@ -17,7 +17,7 @@ import {
 import { SmartOpsOverview, smartOpsApi } from '../../services/smartOpsApi';
 import { useAccounting } from '../../context/AccountingContext';
 import { formatCurrency } from '../../utils/currency';
-import { InlineAlert, PageHeader, Panel, StatCard } from '../common/ui';
+import { InlineAlert, PageHeader, PageShell, Panel, StatCard } from '../common/ui';
 import { MarketingMessagesTab } from './smart-ops/MarketingMessagesTab';
 import { PriceCardsTab } from './smart-ops/PriceCardsTab';
 import { ReferralsTab } from './smart-ops/ReferralsTab';
@@ -148,7 +148,7 @@ export const SmartOperationsView: React.FC = () => {
         overview.promotions.activeCount === 0));
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-6 p-5 sm:p-7">
+    <PageShell>
       <PageHeader
         title="Smart Operations"
         subtitle="Customer growth, WhatsApp automation, live POS price cards, referral payouts, and full multi-tender POS checkout backed by double-entry GL posting."
@@ -301,7 +301,7 @@ export const SmartOperationsView: React.FC = () => {
             <StatCard
               label="Promo & Referral Discounts"
               value={formatCurrency(
-                (overview?.promotions.totalDiscount || 0) + (overview?.pos.posDiscounts || 0),
+                (overview?.pos.posDiscounts || 0),
                 currency
               )}
               hint={`${overview?.promotions.totalRedemptions || 0} redemptions posted to 4100`}
@@ -401,7 +401,7 @@ export const SmartOperationsView: React.FC = () => {
       )}
 
       {activeTab === 'marketing' && <MarketingMessagesTab onDataChanged={loadOverview} />}
-      {activeTab === 'price-cards' && <PriceCardsTab />}
+      {activeTab === 'price-cards' && <PriceCardsTab onDataChanged={loadOverview} />}
       {activeTab === 'referrals' && <ReferralsTab onDataChanged={loadOverview} />}
       {activeTab === 'shift' && (
         <div className="space-y-6">
@@ -417,6 +417,6 @@ export const SmartOperationsView: React.FC = () => {
         </div>
       )}
       {activeTab === 'promotions' && <PromotionsTab onDataChanged={loadOverview} />}
-    </div>
+    </PageShell>
   );
 };

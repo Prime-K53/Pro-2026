@@ -41,7 +41,7 @@ export const CustomerStatementModal: React.FC<CustomerStatementModalProps> = (pr
   if (!isOpen) return null;
 
   const customer = customers.find(c => c.id === selectedCustId) || customers[0];
-  const customerInvoices = invoices.filter(i => i.customerId === customer?.id);
+  const customerInvoices = invoices.filter(i => i.customerId === customer?.id && String((i as any).status) !== 'voided');
   const totalBalance = customer?.balance || 0;
 
   // Compute real aging from invoice due dates (not hardcoded percentages)
@@ -83,7 +83,7 @@ export const CustomerStatementModal: React.FC<CustomerStatementModalProps> = (pr
       />
 
       {/* Options Toolbar (no-print) */}
-      <div className="px-5 py-3 bg-slate-50 dark:bg-slate-900/80 border-b border-slate-200 dark:border-white/[0.07] flex flex-wrap items-center justify-between gap-4 text-xs no-print">
+      <div className="px-5 py-3 bg-slate-50 dark:bg-slate-900/80 border-b border-slate-200 dark:border-white/[0.07] flex flex-wrap items-center justify-between gap-4 text-body no-print">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
             <label htmlFor="statement-customer-select" className="font-semibold text-slate-700 dark:text-slate-300">
@@ -161,7 +161,7 @@ export const CustomerStatementModal: React.FC<CustomerStatementModalProps> = (pr
       </div>
 
       {/* Printable Document Body */}
-      <div className="p-6 sm:p-8 space-y-6 overflow-y-auto text-xs bg-white text-slate-900 font-sans">
+      <div className="p-6 sm:p-8 space-y-6 overflow-y-auto text-body bg-white text-slate-900 font-sans">
         {!customer ? (
           <EmptyState
             title="No customers available"
@@ -176,7 +176,7 @@ export const CustomerStatementModal: React.FC<CustomerStatementModalProps> = (pr
               <h1 className="text-xl font-black uppercase text-slate-900 tracking-tight">
                 {companyProfile.legalName}
               </h1>
-              <div className="text-slate-600 text-[11px] leading-relaxed mt-1">
+              <div className="text-slate-600 text-2xs leading-relaxed mt-1">
                 {companyProfile.address} · {companyProfile.cityStateZip}
                 <br />
                 Phone: {companyProfile.phone} · EIN: {companyProfile.ein}
@@ -185,42 +185,42 @@ export const CustomerStatementModal: React.FC<CustomerStatementModalProps> = (pr
 
             <div className="text-right">
               <div className="text-2xl font-black text-[#0f3d63] tracking-wider">STATEMENT</div>
-              <div className="font-mono text-xs font-bold text-slate-700 mt-1">
+              <div className="font-mono text-body font-bold text-slate-700 mt-1">
                 Statement Date: {statementDate}
               </div>
-              <div className="text-xs text-slate-500">Account: #{customer.id.toUpperCase()}</div>
+              <div className="text-body text-slate-500">Account: #{customer.id.toUpperCase()}</div>
             </div>
           </div>
 
           {/* Recipient Box */}
           <div className="p-4 rounded-lg bg-slate-50 border grid grid-cols-2 gap-4">
             <div>
-              <span className="text-[10px] uppercase font-bold text-slate-400">To:</span>
-              <div className="font-bold text-sm text-slate-900 mt-0.5">{customer.companyName}</div>
+              <span className="text-2xs uppercase font-bold text-slate-400">To:</span>
+              <div className="font-bold text-body text-slate-900 mt-0.5">{customer.companyName}</div>
               <div className="text-slate-600">Attn: {customer.name}</div>
               <div className="text-slate-600">{customer.billingAddress}</div>
             </div>
 
             <div className="font-mono text-right space-y-1">
               <div>
-                <span className="text-slate-500 font-sans text-[11px]">Payment Terms: </span>
+                <span className="text-slate-500 font-sans text-2xs">Payment Terms: </span>
                 <span className="font-semibold">{customer.terms}</span>
               </div>
               <div>
-                <span className="text-slate-500 font-sans text-[11px]">Total Balance Due: </span>
-                <span className="font-black text-blue-700 text-sm">{formatCurrency(totalBalance, currency)}</span>
+                <span className="text-slate-500 font-sans text-2xs">Total Balance Due: </span>
+                <span className="font-black text-blue-700 text-body">{formatCurrency(totalBalance, currency)}</span>
               </div>
             </div>
           </div>
 
           {/* Activity Table */}
           <div>
-            <h3 className="font-bold text-xs uppercase tracking-wider mb-2 text-slate-800">
+            <h3 className="font-bold text-body uppercase tracking-wider mb-2 text-slate-800">
               Transaction Activity
             </h3>
             <DataTableShell className="rounded-lg border border-slate-300">
             <table className="w-full text-left">
-              <thead className="bg-slate-100 font-bold text-[11px] uppercase text-slate-700 border-b border-slate-300">
+              <thead className="bg-slate-100 font-bold text-2xs uppercase text-slate-700 border-b border-slate-300">
                 <tr>
                   <th className="p-2 border-r">DATE</th>
                   <th className="p-2 border-r">TRANSACTION / INVOICE #</th>
@@ -231,7 +231,7 @@ export const CustomerStatementModal: React.FC<CustomerStatementModalProps> = (pr
                   <th className="p-2 text-right no-print">ACTIONS</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 font-mono text-xs">
+              <tbody className="divide-y divide-slate-200 font-mono text-body">
                 {customerInvoices.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="p-4 text-center text-slate-400 font-sans">
@@ -289,24 +289,24 @@ export const CustomerStatementModal: React.FC<CustomerStatementModalProps> = (pr
 
           {/* Aging Summary Buckets */}
           <div className="border border-slate-300 rounded overflow-hidden">
-            <div className="bg-slate-100 p-2 font-bold text-[11px] uppercase text-slate-700">
+            <div className="bg-slate-100 p-2 font-bold text-2xs uppercase text-slate-700">
               Aging Analysis
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-300 text-center font-mono tabular-nums p-3">
               <div className="py-1 sm:py-0">
-                <span className="text-[11px] font-sans text-slate-600">Current</span>
+                <span className="text-2xs font-sans text-slate-600">Current</span>
                 <div className="font-bold mt-1">{formatCurrency(agingBuckets.current, currency)}</div>
               </div>
               <div className="py-1 sm:py-0">
-                <span className="text-[11px] font-sans text-slate-600">1 - 30 Days</span>
+                <span className="text-2xs font-sans text-slate-600">1 - 30 Days</span>
                 <div className="font-bold mt-1">{formatCurrency(agingBuckets.d1_30, currency)}</div>
               </div>
               <div className="py-1 sm:py-0">
-                <span className="text-[11px] font-sans text-slate-600">31 - 60 Days</span>
+                <span className="text-2xs font-sans text-slate-600">31 - 60 Days</span>
                 <div className="font-bold mt-1">{formatCurrency(agingBuckets.d31_60, currency)}</div>
               </div>
               <div className="py-1 sm:py-0">
-                <span className="text-[11px] font-sans text-slate-600">60+ Days</span>
+                <span className="text-2xs font-sans text-slate-600">60+ Days</span>
                 <div className="font-bold mt-1 text-slate-700">{formatCurrency(agingBuckets.d61_90 + agingBuckets.d90plus, currency)}</div>
               </div>
             </div>
@@ -314,10 +314,10 @@ export const CustomerStatementModal: React.FC<CustomerStatementModalProps> = (pr
 
           {/* Remittance Tear-off Slip */}
           <div className="border-t-2 border-dashed border-slate-400 pt-4 space-y-2">
-            <div className="text-[11px] uppercase font-bold text-slate-600">
+            <div className="text-2xs uppercase font-bold text-slate-600">
               Please Detach and Return With Your Remittance
             </div>
-            <div className="flex flex-wrap justify-between items-center gap-2 text-xs font-mono">
+            <div className="flex flex-wrap justify-between items-center gap-2 text-body font-mono">
               <div>
                 Customer: <strong>{customer.companyName}</strong> · Account #{customer.id}
               </div>

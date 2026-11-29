@@ -11,6 +11,7 @@ import {
   InlineAlert,
   LoadingState,
   PageHeader,
+  PageShell,
   StatusBadge,
   Tabs,
 } from '../common/ui';
@@ -382,7 +383,7 @@ export const SettingsView: React.FC = () => {
   const disabled = !canEdit;
 
   return (
-    <div className="p-4 sm:p-6 space-y-6 max-w-5xl mx-auto text-xs">
+    <PageShell className="text-xs">
       <PageHeader
         title="Company Settings"
         subtitle="Legal identity, branding, financial defaults, document preferences, and unified design system standards. Changes are written to the server company record and captured in the audit trail."
@@ -457,7 +458,7 @@ export const SettingsView: React.FC = () => {
                   <Building2 className="w-4 h-4 text-blue-600" />
                   <span>Legal Entity & Contact Information</span>
                 </h2>
-                <p className="text-[11px] text-slate-500 mt-0.5">
+                <p className="text-2xs text-slate-500 mt-0.5">
                   These values appear on invoices, statements and tax reports issued by this company.
                 </p>
               </div>
@@ -470,22 +471,22 @@ export const SettingsView: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="app-label">Company Display Name</label>
-                <input type="text" value={name} onChange={e => setName(e.target.value)} className={fieldClass} disabled={disabled} required />
+                <input aria-label="Company Display Name" type="text" value={name} onChange={e => setName(e.target.value)} className={fieldClass} disabled={disabled} required />
               </div>
               <div>
                 <label className="app-label">Legal Entity Name</label>
-                <input type="text" value={legalName} onChange={e => setLegalName(e.target.value)} className={fieldClass} disabled={disabled} required />
+                <input aria-label="Legal Entity Name" type="text" value={legalName} onChange={e => setLegalName(e.target.value)} className={fieldClass} disabled={disabled} required />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
                 <label className="app-label">Tax Identification (EIN / TPIN)</label>
-                <input type="text" value={ein} onChange={e => setEin(e.target.value)} placeholder="XX-XXXXXXX" className="app-input app-input-mono" disabled={disabled} />
+                <input aria-label="Tax Identification (EIN / TPIN)" type="text" value={ein} onChange={e => setEin(e.target.value)} placeholder="XX-XXXXXXX" className="app-input app-input-mono" disabled={disabled} />
               </div>
               <div>
                 <label className="app-label">Accounting Method</label>
-                <input
+                <input aria-label="Accounting Method"
                   type="text"
                   value={serverSettings ? (serverSettings.accountingMethod === 'cash' ? 'Cash basis' : 'Accrual basis') : companyProfile.accountingMethod === 'cash' ? 'Cash basis' : 'Accrual basis'}
                   className={fieldClass}
@@ -495,7 +496,7 @@ export const SettingsView: React.FC = () => {
               </div>
               <div>
                 <label className="app-label">Default Currency</label>
-                <input
+                <input aria-label="Default Currency"
                   type="text"
                   value={serverSettings ? `${serverSettings.currencySymbol} (${serverSettings.baseCurrency})` : companyProfile.currency}
                   className="app-input app-input-mono"
@@ -505,37 +506,37 @@ export const SettingsView: React.FC = () => {
               </div>
               <div>
                 <label className="app-label">Default Sales Tax Rate (%)</label>
-                <input type="number" step="0.01" min="0" max="100" value={taxPercent} onChange={e => setTaxPercent(e.target.value)} className="app-input app-input-mono" disabled={disabled} />
+                <input aria-label="Default Sales Tax Rate (%)" type="number" step="0.01" min="0" max="100" value={taxPercent} onChange={e => setTaxPercent(e.target.value)} className="app-input app-input-mono" disabled={disabled} />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="app-label">Street Address</label>
-                <input type="text" value={address} onChange={e => setAddress(e.target.value)} className={fieldClass} disabled={disabled} placeholder="e.g. Along M5 Road, Mtakataka" />
+                <input aria-label="Street Address" type="text" value={address} onChange={e => setAddress(e.target.value)} className={fieldClass} disabled={disabled} placeholder="e.g. Along M5 Road, Mtakataka" />
               </div>
               <div>
                 <label className="app-label">City / State / Zip</label>
-                <input type="text" value={cityStateZip} onChange={e => setCityStateZip(e.target.value)} className={fieldClass} disabled={disabled} placeholder="e.g. Dedza, Malawi" />
+                <input aria-label="City / State / Zip" type="text" value={cityStateZip} onChange={e => setCityStateZip(e.target.value)} className={fieldClass} disabled={disabled} placeholder="e.g. Dedza, Malawi" />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label className="app-label">Contact Phone</label>
-                <input type="text" value={phone} onChange={e => setPhone(e.target.value)} className={fieldClass} disabled={disabled} />
+                <input aria-label="Contact Phone" type="text" value={phone} onChange={e => setPhone(e.target.value)} className={fieldClass} disabled={disabled} />
               </div>
               <div>
                 <label className="app-label">Accounting Email</label>
-                <input type="email" value={email} onChange={e => setEmail(e.target.value)} className={fieldClass} disabled={disabled} />
+                <input aria-label="Accounting Email" type="email" value={email} onChange={e => setEmail(e.target.value)} className={fieldClass} disabled={disabled} />
               </div>
               <div>
                 <label className="app-label">Website</label>
-                <input type="text" value={website} onChange={e => setWebsite(e.target.value)} className={fieldClass} disabled={disabled} />
+                <input aria-label="Website" type="text" value={website} onChange={e => setWebsite(e.target.value)} className={fieldClass} disabled={disabled} />
               </div>
             </div>
 
-            <p className="text-[11px] text-slate-500">
+            <p className="text-2xs text-slate-500">
               All contact and address fields are saved to the server company record and shared across every user in this
               company.
             </p>
@@ -550,7 +551,7 @@ export const SettingsView: React.FC = () => {
                 <Palette className="w-4 h-4 text-pink-600" />
                 <span>Branding & Appearance</span>
               </h2>
-              <p className="text-[11px] text-slate-500 mt-0.5">
+              <p className="text-2xs text-slate-500 mt-0.5">
                 Logo and signature appear on every printed document (invoices, contracts, statements). Theme controls the
                 workspace colour scheme.
               </p>
@@ -578,7 +579,7 @@ export const SettingsView: React.FC = () => {
                     )}
                   </div>
                 </div>
-                <p className="text-[11px] text-slate-500 mt-1">PNG or JPEG. Used on all PDF documents.</p>
+                <p className="text-2xs text-slate-500 mt-1">PNG or JPEG. Used on all PDF documents.</p>
               </div>
 
               <div>
@@ -602,7 +603,7 @@ export const SettingsView: React.FC = () => {
                     )}
                   </div>
                 </div>
-                <p className="text-[11px] text-slate-500 mt-1">PNG or JPEG. Printed on contracts and completion receipts.</p>
+                <p className="text-2xs text-slate-500 mt-1">PNG or JPEG. Printed on contracts and completion receipts.</p>
               </div>
             </div>
 
@@ -613,7 +614,7 @@ export const SettingsView: React.FC = () => {
                 <option value="slate">Slate</option>
                 <option value="midnight">Midnight</option>
               </select>
-              <p className="text-[11px] text-slate-500 mt-1">Saved to the server and shared across users.</p>
+              <p className="text-2xs text-slate-500 mt-1">Saved to the server and shared across users.</p>
             </div>
           </>
         )}
@@ -626,7 +627,7 @@ export const SettingsView: React.FC = () => {
                 <Landmark className="w-4 h-4 text-emerald-600" />
                 <span>Financial Defaults</span>
               </h2>
-              <p className="text-[11px] text-slate-500 mt-0.5">
+              <p className="text-2xs text-slate-500 mt-0.5">
                 Precision, deposit account and payment terms applied across accounting and printing documents.
               </p>
             </div>
@@ -667,7 +668,7 @@ export const SettingsView: React.FC = () => {
                   </option>
                 ))}
               </select>
-              <p className="text-[11px] text-slate-500 mt-1">Bank account used by default for deposits and payment receipts.</p>
+              <p className="text-2xs text-slate-500 mt-1">Bank account used by default for deposits and payment receipts.</p>
             </div>
 
             <div className="border-t border-slate-200 dark:border-slate-800 pt-4 space-y-3">
@@ -676,7 +677,7 @@ export const SettingsView: React.FC = () => {
                   <Printer className="w-4 h-4 text-purple-600" />
                   <span>Print Desk Pricing Defaults</span>
                 </h3>
-                <p className="text-[11px] text-slate-500 mt-0.5">
+                <p className="text-2xs text-slate-500 mt-0.5">
                   The only place these desk rates are set. The Quick Photocopy desk and the print job forms read them
                   automatically, so every operator quotes the same price.
                 </p>
@@ -684,13 +685,13 @@ export const SettingsView: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="app-label">Extra Typing / Finishing per Page ({companyProfile.currency})</label>
-                  <input type="number" step="0.01" min="0" value={extraTypingPerPage} onChange={e => setExtraTypingPerPage(e.target.value)} className="app-input app-input-mono" disabled={disabled} />
-                  <p className="text-[11px] text-slate-500 mt-1">Applied per document page for Type &amp; Print jobs only.</p>
+                  <input aria-label="Extra Typing / Finishing per Page ({companyProfile.currency})" type="number" step="0.01" min="0" value={extraTypingPerPage} onChange={e => setExtraTypingPerPage(e.target.value)} className="app-input app-input-mono" disabled={disabled} />
+                  <p className="text-2xs text-slate-500 mt-1">Applied per document page for Type &amp; Print jobs only.</p>
                 </div>
                 <div>
                   <label className="app-label">Manual Selling Price per Sheet ({companyProfile.currency})</label>
-                  <input type="number" step="0.01" min="0" value={sellingPricePerSheet} onChange={e => setSellingPricePerSheet(e.target.value)} className="app-input app-input-mono" disabled={disabled} />
-                  <p className="text-[11px] text-slate-500 mt-1">Selling rate multiplied by sheets used (duplex-aware).</p>
+                  <input aria-label="Manual Selling Price per Sheet ({companyProfile.currency})" type="number" step="0.01" min="0" value={sellingPricePerSheet} onChange={e => setSellingPricePerSheet(e.target.value)} className="app-input app-input-mono" disabled={disabled} />
+                  <p className="text-2xs text-slate-500 mt-1">Selling rate multiplied by sheets used (duplex-aware).</p>
                 </div>
               </div>
             </div>
@@ -705,7 +706,7 @@ export const SettingsView: React.FC = () => {
                 <FileText className="w-4 h-4 text-indigo-600" />
                 <span>Document Defaults</span>
               </h2>
-              <p className="text-[11px] text-slate-500 mt-0.5">
+              <p className="text-2xs text-slate-500 mt-0.5">
                 Footer text, numbering prefix and default tax code applied to generated documents.
               </p>
             </div>
@@ -719,19 +720,19 @@ export const SettingsView: React.FC = () => {
                 disabled={disabled}
                 placeholder="e.g. This is a computer-generated document. Scan QR Code to Verify. For enquiries contact +265 992 528 222"
               />
-              <p className="text-[11px] text-slate-500 mt-1">Printed at the foot of every page on invoices, receipts and statements.</p>
+              <p className="text-2xs text-slate-500 mt-1">Printed at the foot of every page on invoices, receipts and statements.</p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="app-label">Invoice Number Prefix</label>
-                <input type="text" value={invoiceNumberPrefix} onChange={e => setInvoiceNumberPrefix(e.target.value)} className="app-input app-input-mono" disabled={disabled} placeholder="e.g. INV" />
-                <p className="text-[11px] text-slate-500 mt-1">Prepended to generated invoice numbers.</p>
+                <input aria-label="Invoice Number Prefix" type="text" value={invoiceNumberPrefix} onChange={e => setInvoiceNumberPrefix(e.target.value)} className="app-input app-input-mono" disabled={disabled} placeholder="e.g. INV" />
+                <p className="text-2xs text-slate-500 mt-1">Prepended to generated invoice numbers.</p>
               </div>
               <div>
                 <label className="app-label">Default Tax Code</label>
-                <input type="text" value={defaultTaxCode} onChange={e => setDefaultTaxCode(e.target.value)} className="app-input app-input-mono" disabled={disabled} placeholder="e.g. VAT16" />
-                <p className="text-[11px] text-slate-500 mt-1">Applied to new invoices and bills by default.</p>
+                <input aria-label="Default Tax Code" type="text" value={defaultTaxCode} onChange={e => setDefaultTaxCode(e.target.value)} className="app-input app-input-mono" disabled={disabled} placeholder="e.g. VAT16" />
+                <p className="text-2xs text-slate-500 mt-1">Applied to new invoices and bills by default.</p>
               </div>
             </div>
           </>
@@ -745,7 +746,7 @@ export const SettingsView: React.FC = () => {
                 <Server className="w-4 h-4 text-purple-600" />
                 <span>Browser Working Copy</span>
               </h2>
-              <p className="text-[11px] text-slate-500 mt-0.5">
+              <p className="text-2xs text-slate-500 mt-0.5">
                 A convenience cache used for offline form state and quick comparison. It is not a backup of the server
                 ledger, and restoring it does not repost any journal entry.
               </p>
@@ -755,13 +756,13 @@ export const SettingsView: React.FC = () => {
               <button type="button" onClick={exportDataToJson} className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-blue-500 hover:bg-slate-50 dark:hover:bg-slate-850 flex flex-col items-center gap-2 text-center transition-colors">
                 <Download className="w-6 h-6 text-blue-600" />
                 <span className="font-bold text-slate-900 dark:text-white">Download working copy</span>
-                <span className="text-[11px] text-slate-500">JSON snapshot of this browser's cached lists</span>
+                <span className="text-2xs text-slate-500">JSON snapshot of this browser's cached lists</span>
               </button>
 
               <button type="button" onClick={() => fileInputRef.current?.click()} className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-emerald-500 hover:bg-slate-50 dark:hover:bg-slate-850 flex flex-col items-center gap-2 text-center transition-colors">
                 <Upload className="w-6 h-6 text-emerald-600" />
                 <span className="font-bold text-slate-900 dark:text-white">Restore working copy</span>
-                <span className="text-[11px] text-slate-500">Reload a JSON snapshot into this browser</span>
+                <span className="text-2xs text-slate-500">Reload a JSON snapshot into this browser</span>
               </button>
 
               {import.meta.env.DEV && (
@@ -780,7 +781,7 @@ export const SettingsView: React.FC = () => {
                 >
                   <RefreshCw className="w-6 h-6 text-amber-600" strokeWidth={1.75} />
                   <span className="font-bold text-slate-900 dark:text-white">Reload demo data</span>
-                  <span className="text-[11px] text-slate-600 dark:text-slate-400">Populate demo lists in this browser only (dev-only)</span>
+                  <span className="text-2xs text-slate-600 dark:text-slate-400">Populate demo lists in this browser only (dev-only)</span>
                 </button>
               )}
             </div>
@@ -791,7 +792,7 @@ export const SettingsView: React.FC = () => {
                   <AlertTriangle className="w-3.5 h-3.5" strokeWidth={1.75} />
                   Clear browser working copy
                 </div>
-                <div className="text-[11px] text-slate-600 dark:text-slate-400">
+                <div className="text-2xs text-slate-600 dark:text-slate-400">
                   Removes cached lists and preferences from this browser. Server records, journals and attachments are untouched.
                 </div>
               </div>
@@ -824,7 +825,7 @@ export const SettingsView: React.FC = () => {
                   <Layers className="w-4 h-4 text-brand-600" strokeWidth={1.75} />
                   <span>Design System &amp; UI Standards (v{DESIGN_TOKENS.version})</span>
                 </h2>
-                <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
+                <p className="text-2xs text-slate-600 dark:text-slate-400 mt-0.5">
                   Unified visual consistency, typographic hierarchy, AA color contrast, 4px spacing scale,
                   standardized components, Lucide iconography, responsive adaptation, accessibility, UI states, and tokens.
                 </p>
@@ -847,11 +848,11 @@ export const SettingsView: React.FC = () => {
               ].map(std => (
                 <div key={std.num} className="rounded-lg border border-slate-200 dark:border-slate-800 p-3 bg-slate-50/60 dark:bg-white/[0.02]">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="font-mono text-[11px] font-bold text-brand-700 dark:text-brand-300">{std.num}</span>
+                    <span className="font-mono text-2xs font-bold text-brand-700 dark:text-brand-300">{std.num}</span>
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} aria-hidden="true" />
                   </div>
                   <div className="mt-1 font-semibold text-slate-900 dark:text-white">{std.name}</div>
-                  <div className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-400 leading-snug">{std.detail}</div>
+                  <div className="mt-0.5 text-2xs text-slate-600 dark:text-slate-400 leading-snug">{std.detail}</div>
                 </div>
               ))}
             </div>
@@ -868,8 +869,8 @@ export const SettingsView: React.FC = () => {
                   </div>
                   <div className="page-title">Page Title — 22px Semibold/Bold</div>
                   <div className="section-title">Section Title — 15px Bold</div>
-                  <div className="text-[13px] text-slate-700 dark:text-slate-300">Body Copy — 13px Plus Jakarta Sans for dense operational tables.</div>
-                  <div className="font-mono tabular-nums text-[13px] font-semibold text-slate-900 dark:text-white">
+                  <div className="text-body text-slate-700 dark:text-slate-300">Body Copy — 13px Plus Jakarta Sans for dense operational tables.</div>
+                  <div className="font-mono tabular-nums text-body font-semibold text-slate-900 dark:text-white">
                     {companyProfile.currency} 1,248,500.00 · INV-2026-0042
                   </div>
                 </div>
@@ -938,31 +939,31 @@ export const SettingsView: React.FC = () => {
 
         <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div>
-            <dt className="text-[11px] font-semibold text-slate-500">Active Company</dt>
+            <dt className="text-2xs font-semibold text-slate-500">Active Company</dt>
             <dd className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">{activeCompany?.name || companyProfile.name}</dd>
-            <dd className="text-[11px] text-slate-500 font-mono">{serverSettings?.slug || '—'}</dd>
+            <dd className="text-2xs text-slate-500 font-mono">{serverSettings?.slug || '—'}</dd>
           </div>
           <div>
-            <dt className="text-[11px] font-semibold text-slate-500">Your Role</dt>
+            <dt className="text-2xs font-semibold text-slate-500">Your Role</dt>
             <dd className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">{activeCompany?.role || serverSettings?.role || companyProfile.currentUserRole}</dd>
-            <dd className="text-[11px] text-slate-500">Company membership is re-verified per request.</dd>
+            <dd className="text-2xs text-slate-500">Company membership is re-verified per request.</dd>
           </div>
           <div>
-            <dt className="text-[11px] font-semibold text-slate-500">Base Currency</dt>
+            <dt className="text-2xs font-semibold text-slate-500">Base Currency</dt>
             <dd className="mt-1 text-sm font-semibold text-slate-900 dark:text-white font-mono">{serverSettings?.baseCurrency || '—'}</dd>
-            <dd className="text-[11px] text-slate-500">Symbol {serverSettings?.currencySymbol || companyProfile.currency}</dd>
+            <dd className="text-2xs text-slate-500">Symbol {serverSettings?.currencySymbol || companyProfile.currency}</dd>
           </div>
           <div>
-            <dt className="text-[11px] font-semibold text-slate-500">Fiscal Year Start</dt>
+            <dt className="text-2xs font-semibold text-slate-500">Fiscal Year Start</dt>
             <dd className="mt-1 text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
               <CalendarRange className="w-3.5 h-3.5 text-slate-400" />
               {MONTHS[(serverSettings?.fiscalYearStartMonth || companyProfile.fiscalYearStartMonth || 1) - 1]}
             </dd>
-            <dd className="text-[11px] text-slate-500">Configured on the server ledger.</dd>
+            <dd className="text-2xs text-slate-500">Configured on the server ledger.</dd>
           </div>
         </dl>
 
-        <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-300">
+        <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 text-2xs text-slate-600 dark:text-slate-300">
           <span className="flex items-start gap-2">
             <Lock className="w-3.5 h-3.5 mt-0.5 shrink-0 text-slate-400" />
             The server PostgreSQL ledger is the system of record. Roles, permissions, period locks and the audit trail cannot be overridden from the browser.
@@ -971,10 +972,10 @@ export const SettingsView: React.FC = () => {
       </section>
 
       {loading && (
-        <div className="flex items-center gap-2 text-[11px] text-slate-500">
+        <div className="flex items-center gap-2 text-2xs text-slate-500">
           <Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading company settings from the server…
         </div>
       )}
-    </div>
+    </PageShell>
   );
 };

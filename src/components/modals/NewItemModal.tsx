@@ -1,12 +1,19 @@
-import React, { useState, useMemo } from 'react';
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAccounting } from '../../context/AccountingContext';
 import { useAuth } from '../../context/AuthContext';
 import { commercialApi } from '../../services/commercialApi';
-import { BomComponent, ItemType, ItemVariant } from '../../types/accounting';
+import { BomComponent, InventoryItem, ItemType, ItemVariant } from '../../types/accounting';
 import { formatCurrency, getCurrencySymbol } from '../../utils/currency';
-import { AlertTriangle, Info, Layers, Loader2, Package, Plus, Save, Tags, Trash2, X } from 'lucide-react';
+import { Info, Layers, Loader2, Package, Plus, Save, Tags, Trash2, X } from 'lucide-react';
 
-export const NewItemModal: React.FC = () => {
+export interface NewItemModalProps {
+  /** When set, the modal edits this item instead of creating a new one. */
+  editItem?: InventoryItem | null;
+  onClose?: () => void;
+  onSuccess?: (message: string) => void;
+}
+
+export const NewItemModal: React.FC<NewItemModalProps> = ({ editItem = null, onClose, onSuccess }) => {
   const {
     isNewItemOpen,
     setIsNewItemOpen,
@@ -21,6 +28,8 @@ export const NewItemModal: React.FC = () => {
   const canWriteInventory = hasPermission('inventory:write');
   const currency = companyProfile.currency || 'K';
   const currencySymbol = getCurrencySymbol(currency);
+  const isEdit = !!editItem;
+  const open = isNewItemOpen || isEdit;
 
   const rawMaterials = useMemo(
     () => inventoryItems.filter(i => i.type === 'raw_material'),
@@ -51,6 +60,25 @@ export const NewItemModal: React.FC = () => {
   // Variants (for stationery AND printed_product)
   const [variants, setVariants] = useState<ItemVariant[]>([]);
 
+  // Live preview of the next auto-generated SKU. Re-fetched on open and when the
+  // item category changes; never clobbers a value the user has typed.
+  const lastSkuPreview = useRef('');
+  useEffect(() => {
+    if (!open || isEdit) return;
+    let cancelled = false;
+    const prevPreview = lastSkuPreview.current;
+    Promise.resolve(commercialApi.getNextNumber?.('sku', { itemType: type }))
+      .then(n => {
+        if (cancelled || !n) return;
+        lastSkuPreview.current = n;
+        setSku(prev => (!prev || prev === prevPreview ? n : prev));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [open, type, isEdit]);
+
   const assetAccounts = accounts.filter(a => a.type === 'Inventory' || a.type === 'OtherCurrentAsset');
   const cogsAccounts = accounts.filter(a => a.type === 'CostOfGoodsSold');
   const incomeAccounts = accounts.filter(a => a.type === 'Income');
@@ -59,7 +87,28 @@ export const NewItemModal: React.FC = () => {
   const [cogsAccountId, setCogsAccountId] = useState(cogsAccounts[0]?.id || 'acc-5010');
   const [incomeAccountId, setIncomeAccountId] = useState(incomeAccounts[0]?.id || 'acc-4010');
 
-  if (!isNewItemOpen) return null;
+  // Edit mode: prefill every field from the item being edited.
+  useEffect(() => {
+    if (!editItem) return;
+    setType(editItem.type as ItemType);
+    setSku(editItem.sku);
+    setName(editItem.name);
+    setDescription(editItem.description || '');
+    setCost(Number(editItem.cost ?? 0));
+    setSalesPrice(Number(editItem.salesPrice ?? 0));
+    setOnHand(Number(editItem.onHand ?? 0));
+    setReorderPoint(Number(editItem.reorderPoint ?? 0));
+    setPurchaseUnit(editItem.purchaseUnit || 'Unit');
+    setUsageUnit(editItem.usageUnit || 'Unit');
+    setConversionFactor(Number(editItem.conversionFactor ?? 1) || 1);
+    setBomLines(editItem.bomLines ? [...editItem.bomLines] : []);
+    setVariants(editItem.variants ? [...editItem.variants] : []);
+    if (editItem.cogsAccountId) setCogsAccountId(String(editItem.cogsAccountId));
+    if (editItem.incomeAccountId) setIncomeAccountId(String(editItem.incomeAccountId));
+    setErrorMsg(null);
+  }, [editItem]);
+
+  if (!open) return null;
 
   const isStocked = type === 'raw_material' || type === 'stationery';
   const isInvoiceable = type !== 'raw_material';
@@ -118,10 +167,60 @@ export const NewItemModal: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name || !sku) return;
+    if (!name) return;
     if (type === 'printed_product' && bomLines.length === 0 && variants.length === 0) return;
     if (!canWriteInventory) {
       setErrorMsg('Your role cannot create catalog items (inventory:write).');
+      return;
+    }
+
+    if (isEdit && editItem) {
+      setSubmitting(true);
+      setErrorMsg(null);
+      try {
+        const backendId = Number(editItem.id);
+        if (!Number.isInteger(backendId) || backendId <= 0) {
+          throw new Error('This item is not linked to a server record yet, so it cannot be updated.');
+        }
+        const cid = Number(cogsAccountId);
+        const iid = Number(incomeAccountId);
+        await commercialApi.updateInventoryItem(backendId, {
+          sku: sku.trim(),
+          name: name.trim(),
+          description: description.trim() || null,
+          reorderPoint: isStocked ? reorderPoint : 0,
+          unitCost: type === 'raw_material' || type === 'stationery' ? effectiveUnitCost : undefined,
+          salesPrice: isInvoiceable ? salesPrice : 0,
+          purchaseUnit: type === 'raw_material' ? purchaseUnit : undefined,
+          usageUnit: type === 'raw_material' ? usageUnit : undefined,
+          conversionFactor: type === 'raw_material' ? Math.max(1, conversionFactor) : undefined,
+          cogsAccountId: Number.isFinite(cid) && cid > 0 ? cid : undefined,
+          incomeAccountId: Number.isFinite(iid) && iid > 0 ? iid : undefined,
+        });
+        if (supportsBom) {
+          await commercialApi.setInventoryItemBom(
+            backendId,
+            bomLines.map(l => ({ rawMaterialItemId: Number(l.rawMaterialId), quantityPerUnit: l.quantityPerUnit }))
+          );
+        }
+        if (type === 'stationery' || type === 'printed_product') {
+          await commercialApi.setInventoryItemVariants(
+            backendId,
+            variants.map(v => ({ sku: v.sku, name: v.name }))
+          );
+        }
+        const msg = `Updated ${sku.trim()} — ${name.trim()}`;
+        triggerShortcutNotice(msg);
+        onSuccess?.(msg);
+        onClose?.();
+        setIsNewItemOpen(false);
+      } catch (err: any) {
+        const message = err?.message || 'Failed to update the catalog item';
+        setErrorMsg(message);
+        triggerShortcutNotice(message, 'error');
+      } finally {
+        setSubmitting(false);
+      }
       return;
     }
 
@@ -147,6 +246,14 @@ export const NewItemModal: React.FC = () => {
         assetAccountId: assetId && assetId > 0 ? assetId : undefined,
         cogsAccountId: cogsId && cogsId > 0 ? cogsId : undefined,
         incomeAccountId: incomeId && incomeId > 0 ? incomeId : undefined,
+        bomLines:
+          (type === 'printed_product' || type === 'printing_service') && bomLines.length > 0
+            ? bomLines.map(l => ({ rawMaterialItemId: Number(l.rawMaterialId), quantityPerUnit: l.quantityPerUnit }))
+            : undefined,
+        variants:
+          (type === 'stationery' || type === 'printed_product') && variants.length > 0
+            ? variants.map(v => ({ sku: v.sku, name: v.name }))
+            : undefined,
       });
 
       triggerShortcutNotice(`Created catalog item ${created.sku} (${created.name})`);
@@ -165,45 +272,70 @@ export const NewItemModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="w-full max-w-3xl bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-300 dark:border-slate-800 overflow-hidden flex flex-col max-h-[92vh]">
-        <div className="px-5 py-3 bg-[#0f3d63] text-white flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Package className="w-5 h-5 text-amber-400" />
-            <h2 className="font-bold text-base tracking-tight">New Catalog Item</h2>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="new-item-title"
+        className="modal-themed flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]"
+      >
+        <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
+              <Package className="h-5 w-5" strokeWidth={1.8} />
+            </span>
+            <div className="min-w-0">
+              <h2 id="new-item-title" className="text-[22px] leading-tight tracking-[0.2px]">
+                {isEdit ? 'Edit Catalog Item' : 'New Catalog Item'}
+              </h2>
+              <p className="mt-0.5 text-caption leading-relaxed opacity-80">
+                {isEdit
+                  ? `Update ${editItem?.sku || 'this item'} — all fields are editable except category`
+                  : 'Add a product, raw material or printing service to the catalog'}
+              </p>
+            </div>
           </div>
           <button
-            onClick={() => setIsNewItemOpen(false)}
-            className="p-1 rounded hover:bg-white/10 text-white/80 hover:text-white"
+            type="button"
+            onClick={() => {
+              setIsNewItemOpen(false);
+              onClose?.();
+            }}
+            aria-label="Close"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white transition-colors"
           >
-            <X className="w-5 h-5" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs overflow-y-auto">
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 text-body">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1">
-              <label className="font-semibold text-slate-700 dark:text-slate-300">Item Category Type</label>
+              <label className="app-label">Item category</label>
               <select
                 value={type}
                 onChange={e => setType(e.target.value as ItemType)}
-                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none"
+                className="app-input"
+                disabled={isEdit}
               >
-                <option value="raw_material">Raw Material (Unit Conversion · Internal Only)</option>
-                <option value="printed_product">Printed Product (No Stock · BOM & Variants)</option>
-                <option value="stationery">Stationary Item (Stocked · Variants Supported)</option>
-                <option value="printing_service">Printing Service (BOM Costing · Manual Price)</option>
+                <option value="raw_material">Raw material (unit conversion Â· internal only)</option>
+                <option value="printed_product">Printed product (no stock Â· BOM and variants)</option>
+                <option value="stationery">Stationery item (stocked Â· variants supported)</option>
+                <option value="printing_service">Printing service (BOM costing Â· manual price)</option>
               </select>
             </div>
 
             <div className="space-y-1">
-              <label className="font-semibold text-slate-700 dark:text-slate-300">SKU / Item Code</label>
+              <label className="app-label">SKU / item code</label>
               <input
                 type="text"
                 value={sku}
                 onChange={e => setSku(e.target.value)}
                 placeholder={
-                  type === 'raw_material'
+                  sku
+                    ? undefined
+                    : type === 'raw_material'
                     ? 'e.g. RAW-PPR-A380'
                     : type === 'printed_product'
                     ? 'e.g. PRT-EXM-BKL2'
@@ -211,82 +343,82 @@ export const NewItemModal: React.FC = () => {
                     ? 'e.g. STN-BK-4Q'
                     : 'e.g. SRV-QCP-PG'
                 }
-                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-3 py-2 text-sm font-mono text-slate-900 dark:text-slate-100 outline-none"
-                required
+                className="app-input font-mono"
               />
+              <p className="text-2xs text-[#5d7573] dark:text-[#8faba8]">
+                Leave blank to auto-generate (e.g. {lastSkuPreview.current || 'RAW-0001'}).
+              </p>
             </div>
           </div>
 
-          <div className="flex items-start gap-2 p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-300">
-            <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+          <div className="modal-paper flex items-start gap-2 p-3 text-2xs text-[#5d7573] dark:text-[#8faba8]">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#14706b] dark:text-[#2aa39b]" />
             <span>
               {type === 'raw_material' &&
-                'Raw Materials are bought in bulk units (e.g. Ream, Cartridge) and converted automatically into usage units (e.g. Sheets, Impressions). Internal use only.'}
+                'Raw materials are bought in bulk units (for example reams or cartridges) and converted automatically into usage units (for example sheets or impressions). They are for internal use only.'}
               {type === 'printed_product' &&
-                'Printed Products hold zero stock. Cost price is driven automatically by Raw Material BOMs while selling price is entered manually. Variants are supported.'}
+                'Printed products hold zero stock. Cost is driven automatically by raw-material BOMs while the selling price is entered manually. Variants are supported.'}
               {type === 'stationery' &&
-                'Stationary Items are purchased for resale, tracked on hand (with optional Variants like 1-Quire / 2-Quire), and sold directly on invoices.'}
+                'Stationery items are purchased for resale, tracked on hand (with optional variants such as 1-quire or 2-quire) and sold directly on invoices.'}
               {type === 'printing_service' &&
-                'Printing Services (e.g. Quick Photocopy, Type & Printing) derive their material cost from Raw Materials (paper & toner) while selling price is manually entered.'}
+                'Printing services (for example quick photocopy or type and print) derive material cost from raw materials while the selling price is entered manually.'}
             </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1">
-              <label className="font-semibold text-slate-700 dark:text-slate-300">Item Name</label>
+              <label className="app-label">Item name</label>
               <input
                 type="text"
                 value={name}
                 onChange={e => setName(e.target.value)}
-                placeholder="e.g. Printed 24-Page Mock Booklet Pack"
-                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none"
+                placeholder="e.g. Printed 24-page mock booklet pack"
+                className="app-input"
                 required
               />
             </div>
             <div className="space-y-1">
-              <label className="font-semibold text-slate-700 dark:text-slate-300">Description</label>
+              <label className="app-label">Description</label>
               <input
                 type="text"
                 value={description}
                 onChange={e => setDescription(e.target.value)}
                 placeholder="Specifications or invoice line description"
-                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none"
+                className="app-input"
               />
             </div>
           </div>
 
           {/* Raw Material Unit Conversion Builder */}
           {type === 'raw_material' && (
-            <div className="p-3.5 rounded-lg bg-blue-50/50 dark:bg-slate-850 border border-blue-200 dark:border-slate-700 space-y-3">
-              <div className="font-bold text-slate-900 dark:text-white">
-                Unit Conversion Setup (Purchase Unit → Usage Unit)
-              </div>
+            <div className="modal-paper space-y-3 p-3.5">
+              <div className="modal-section-title"><span>Unit conversion</span></div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1">
-                  <label className="font-semibold text-slate-700 dark:text-slate-300">Purchase Unit</label>
+                  <label className="app-label">Purchase unit</label>
                   <input
                     type="text"
                     value={purchaseUnit}
                     onChange={e => setPurchaseUnit(e.target.value)}
                     placeholder="e.g. Ream, Cartridge"
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5 text-xs outline-none"
+                    className="app-input"
                     required
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="font-semibold text-slate-700 dark:text-slate-300">Usage Unit</label>
+                  <label className="app-label">Usage unit</label>
                   <input
                     type="text"
                     value={usageUnit}
                     onChange={e => setUsageUnit(e.target.value)}
                     placeholder="e.g. Sheet, Impression"
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5 text-xs outline-none"
+                    className="app-input"
                     required
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="font-semibold text-slate-700 dark:text-slate-300">
-                    {usageUnit || 'Usage Unit'}s per {purchaseUnit || 'Purchase Unit'}
+                  <label className="app-label">
+                    {usageUnit || 'Usage unit'}s per {purchaseUnit || 'purchase unit'}
                   </label>
                   <input
                     type="number"
@@ -294,13 +426,13 @@ export const NewItemModal: React.FC = () => {
                     step="1"
                     value={conversionFactor}
                     onChange={e => setConversionFactor(parseInt(e.target.value) || 1)}
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5 text-xs font-mono text-right outline-none"
+                    className="app-input text-right font-mono tabular-nums"
                     required
                   />
                 </div>
               </div>
-              <div className="text-[11px] font-mono text-blue-700 dark:text-blue-400 font-semibold">
-                Conversion Rate: 1 {purchaseUnit || 'Unit'} = {conversionFactor.toLocaleString()} {usageUnit || 'Units'} · Cost per {usageUnit || 'Unit'} = {currencySymbol}
+              <div className="font-mono text-2xs font-semibold text-[#14706b] dark:text-[#2aa39b]">
+                Conversion rate: 1 {purchaseUnit || 'unit'} = {conversionFactor.toLocaleString()} {usageUnit || 'units'} Â· Cost per {usageUnit || 'unit'} = {currencySymbol}
                 {(cost / Math.max(1, conversionFactor)).toFixed(4)}
               </div>
             </div>
@@ -309,12 +441,12 @@ export const NewItemModal: React.FC = () => {
           {/* Cost & Manual Selling Price */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-1">
-              <label className="font-semibold text-slate-700 dark:text-slate-300">
+              <label className="app-label">
                 {supportsBom && bomLines.length > 0
-                  ? `Driven BOM Cost (${currencySymbol})`
+                  ? `Driven BOM cost (${currencySymbol})`
                   : type === 'raw_material'
-                  ? `Cost per ${purchaseUnit || 'Unit'} (${currencySymbol})`
-                  : `Unit Cost (${currencySymbol})`}
+                  ? `Cost per ${purchaseUnit || 'unit'} (${currencySymbol})`
+                  : `Unit cost (${currencySymbol})`}
               </label>
               <input
                 type="number"
@@ -323,10 +455,8 @@ export const NewItemModal: React.FC = () => {
                 value={supportsBom && bomLines.length > 0 ? bomUnitCost : cost}
                 onChange={e => setCost(parseFloat(e.target.value) || 0)}
                 readOnly={supportsBom && bomLines.length > 0}
-                className={`w-full border border-slate-300 dark:border-slate-700 rounded-md px-3 py-2 text-sm font-mono outline-none ${
-                  supportsBom && bomLines.length > 0
-                    ? 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-not-allowed'
-                    : 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100'
+                className={`app-input text-right font-mono tabular-nums ${
+                  supportsBom && bomLines.length > 0 ? 'cursor-not-allowed opacity-70' : ''
                 }`}
                 required
               />
@@ -335,8 +465,8 @@ export const NewItemModal: React.FC = () => {
             {isInvoiceable ? (
               <>
                 <div className="space-y-1">
-                  <label className="font-semibold text-slate-700 dark:text-slate-300">
-                    Manual Selling Price ({currencySymbol})
+                  <label className="app-label">
+                    Manual selling price ({currencySymbol})
                   </label>
                   <input
                     type="number"
@@ -344,34 +474,30 @@ export const NewItemModal: React.FC = () => {
                     min="0"
                     value={salesPrice}
                     onChange={e => setSalesPrice(parseFloat(e.target.value) || 0)}
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-3 py-2 text-sm font-mono font-bold text-slate-900 dark:text-slate-100 outline-none"
+                    className="app-input text-right font-mono font-semibold tabular-nums"
                     required
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="font-semibold text-slate-700 dark:text-slate-300">
-                    Real Unit Profit & Margin
-                  </label>
+                  <span className="app-label">Unit profit and margin</span>
                   <div
-                    className={`px-3 py-2 rounded-md border font-mono text-sm font-bold flex items-center justify-between ${
+                    className={`flex h-8 items-center justify-between rounded-[9px] border px-2.5 font-mono text-caption font-semibold tabular-nums ${
                       unitProfit >= 0
-                        ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-400'
-                        : 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-400'
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-300'
+                        : 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/25 dark:bg-rose-500/10 dark:text-rose-300'
                     }`}
                   >
                     <span>{formatCurrency(unitProfit, currency)}</span>
-                    <span className="text-xs">{unitMarginPct.toFixed(1)}%</span>
+                    <span className="text-2xs">{unitMarginPct.toFixed(1)}%</span>
                   </div>
                 </div>
               </>
             ) : (
               <div className="sm:col-span-2 space-y-1">
-                <label className="font-semibold text-slate-500 dark:text-slate-400">
-                  Customer Invoicing
-                </label>
-                <div className="px-3 py-2 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-850 text-xs text-slate-500 font-medium">
-                  Disabled — Internal Raw Material Only (Costs drive Printed Products & Services)
+                <span className="app-label">Customer invoicing</span>
+                <div className="flex h-8 items-center rounded-[9px] border border-[#dfe7e5] bg-[#fbfaf6] px-2.5 text-2xs text-[#5d7573] dark:border-white/10 dark:bg-white/[0.03] dark:text-[#8faba8]">
+                  Disabled â€” internal raw material only
                 </div>
               </div>
             )}
@@ -379,10 +505,10 @@ export const NewItemModal: React.FC = () => {
 
           {/* Stock fields ONLY for raw_material and stationery */}
           {isStocked && (
-            <div className="grid grid-cols-2 gap-4 p-3 rounded-lg bg-amber-50/50 dark:bg-slate-800/40 border border-amber-200 dark:border-slate-700">
+            <div className="grid grid-cols-2 gap-4 rounded-xl border border-[#dfe7e5] bg-[#fbfaf6] p-3 dark:border-white/10 dark:bg-white/[0.03]">
               <div className="space-y-1">
-                <label className="font-semibold text-slate-700 dark:text-slate-300">
-                  Initial On Hand ({type === 'raw_material' ? `${purchaseUnit || 'Unit'}s` : 'Units'})
+                <label className="app-label">
+                  Initial on hand ({type === 'raw_material' ? `${purchaseUnit || 'unit'}s` : 'units'})
                 </label>
                 <input
                   type="number"
@@ -390,24 +516,24 @@ export const NewItemModal: React.FC = () => {
                   step="0.01"
                   value={onHand}
                   onChange={e => setOnHand(parseFloat(e.target.value) || 0)}
-                  className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-3 py-1.5 text-sm font-mono text-slate-900 dark:text-slate-100 outline-none"
+                  className="app-input text-right font-mono tabular-nums"
                 />
                 {type === 'raw_material' && (
-                  <div className="text-[10px] font-mono text-slate-500">
-                    = {(onHand * Math.max(1, conversionFactor)).toLocaleString()} {usageUnit || 'Unit'}s available
+                  <div className="text-2xs font-mono text-[#5d7573] dark:text-[#8faba8]">
+                    = {(onHand * Math.max(1, conversionFactor)).toLocaleString()} {usageUnit || 'unit'}s available
                   </div>
                 )}
               </div>
 
               <div className="space-y-1">
-                <label className="font-semibold text-slate-700 dark:text-slate-300">Reorder Alert Point</label>
+                <label className="app-label">Reorder alert point</label>
                 <input
                   type="number"
                   min="0"
                   step="1"
                   value={reorderPoint}
                   onChange={e => setReorderPoint(parseInt(e.target.value) || 0)}
-                  className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-3 py-1.5 text-sm font-mono text-slate-900 dark:text-slate-100 outline-none"
+                  className="app-input text-right font-mono tabular-nums"
                 />
               </div>
             </div>
@@ -415,28 +541,26 @@ export const NewItemModal: React.FC = () => {
 
           {/* BOM Builder for Printed Products & Printing Services */}
           {supportsBom && (
-            <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white">
-                  <Layers className="w-4 h-4 text-blue-600" />
-                  <span>
-                    Bill of Materials (BOM) — Consumed in Raw Material Usage Units
-                  </span>
+            <div className="modal-paper space-y-3 p-3.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">
+                  <Layers className="h-4 w-4 text-[#14706b] dark:text-[#2aa39b]" />
+                  <span>Bill of materials â€” consumed in raw-material usage units</span>
                 </div>
                 <button
                   type="button"
                   onClick={handleAddBomRow}
                   disabled={rawMaterials.length === 0}
-                  className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white font-semibold text-[11px]"
+                  className="btn btn-secondary !h-7 !px-2.5 !text-2xs"
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Material</span>
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Add material</span>
                 </button>
               </div>
 
               {rawMaterials.length === 0 ? (
-                <div className="text-xs text-rose-600 font-medium">
-                  Create at least one Raw Material item first to calculate BOM material cost.
+                <div className="text-2xs font-medium text-rose-600 dark:text-rose-400">
+                  Create at least one raw material item first to calculate BOM material cost.
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -450,11 +574,12 @@ export const NewItemModal: React.FC = () => {
                           <select
                             value={row.rawMaterialId}
                             onChange={e => handleUpdateBomRow(idx, 'rawMaterialId', e.target.value)}
-                            className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none"
+                            className="app-input"
+                            aria-label="Raw material"
                           >
                             {rawMaterials.map(mat => (
                               <option key={mat.id} value={mat.id}>
-                                {mat.sku} · {mat.name} ({currencySymbol}{getRawUsageUnitCost(mat.id).toFixed(4)}/{mat.usageUnit || 'Unit'})
+                                {mat.sku} Â· {mat.name} ({currencySymbol}{getRawUsageUnitCost(mat.id).toFixed(4)}/{mat.usageUnit || 'Unit'})
                               </option>
                             ))}
                           </select>
@@ -469,33 +594,34 @@ export const NewItemModal: React.FC = () => {
                               handleUpdateBomRow(idx, 'quantityPerUnit', parseFloat(e.target.value) || 0)
                             }
                             placeholder="Qty"
-                            className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1.5 text-xs text-right font-mono text-slate-900 dark:text-slate-100 outline-none"
+                            aria-label="Quantity per unit"
+                            className="app-input text-right font-mono tabular-nums"
                             required
                           />
-                          <span className="text-[10px] text-slate-500 whitespace-nowrap">
-                            {rm?.usageUnit || 'Unit'}s
+                          <span className="whitespace-nowrap text-2xs text-[#5d7573] dark:text-[#8faba8]">
+                            {rm?.usageUnit || 'unit'}s
                           </span>
                         </div>
-                        <div className="col-span-2 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300 font-semibold">
+                        <div className="col-span-2 text-right font-mono font-semibold tabular-nums text-[#0f2b2a] dark:text-[#e6f1ef]">
                           {formatCurrency(lineCost, currency)}
                         </div>
                         <div className="col-span-1 text-right">
                           <button
                             type="button"
                             onClick={() => handleRemoveBomRow(idx)}
-                            className="p-1 text-slate-400 hover:text-rose-500"
-                            title="Remove component"
+                            className="rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
+                            aria-label="Remove component"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         </div>
                       </div>
                     );
                   })}
 
-                  <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex justify-between text-xs font-mono font-bold text-slate-900 dark:text-white">
-                    <span>Raw-Material-Driven Unit Cost:</span>
-                    <span className="tabular-nums text-blue-600 dark:text-blue-400">
+                  <div className="flex justify-between border-t border-dashed border-[#dfe7e5] pt-2 font-mono text-2xs font-semibold text-[#0f2b2a] dark:border-white/10 dark:text-[#e6f1ef]">
+                    <span className="font-sans">Raw-material-driven unit cost</span>
+                    <span className="tabular-nums text-[#14706b] dark:text-[#2aa39b]">
                       {formatCurrency(bomUnitCost, currency)}
                     </span>
                   </div>
@@ -506,25 +632,25 @@ export const NewItemModal: React.FC = () => {
 
           {/* Variants Builder for Stationery & Printed Products */}
           {supportsVariants && (
-            <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white">
-                  <Tags className="w-4 h-4 text-indigo-600" />
-                  <span>Item Variants (Optional — e.g. Sizes, Quires, Page Counts)</span>
+            <div className="modal-paper space-y-3 p-3.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">
+                  <Tags className="h-4 w-4 text-[#14706b] dark:text-[#2aa39b]" />
+                  <span>Item variants (optional)</span>
                 </div>
                 <button
                   type="button"
                   onClick={handleAddVariant}
-                  className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-[11px]"
+                  className="btn btn-secondary !h-7 !px-2.5 !text-2xs"
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Variant</span>
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Add variant</span>
                 </button>
               </div>
 
               {variants.length === 0 ? (
-                <div className="text-[11px] text-slate-500">
-                  No variants added yet. Click &ldquo;Add Variant&rdquo; if this {type === 'stationery' ? 'stationary item' : 'printed product'} comes in multiple options.
+                <div className="text-2xs text-[#5d7573] dark:text-[#8faba8]">
+                  No variants added yet. Add one if this {type === 'stationery' ? 'stationery item' : 'printed product'} comes in multiple options.
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -536,7 +662,8 @@ export const NewItemModal: React.FC = () => {
                           value={v.name}
                           onChange={e => handleUpdateVariant(idx, { name: e.target.value })}
                           placeholder="Variant name"
-                          className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1.5 text-xs outline-none"
+                          aria-label="Variant name"
+                          className="app-input"
                           required
                         />
                       </div>
@@ -546,7 +673,8 @@ export const NewItemModal: React.FC = () => {
                           value={v.sku}
                           onChange={e => handleUpdateVariant(idx, { sku: e.target.value })}
                           placeholder="Variant SKU"
-                          className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1.5 text-xs font-mono outline-none"
+                          aria-label="Variant SKU"
+                          className="app-input font-mono"
                           required
                         />
                       </div>
@@ -559,13 +687,10 @@ export const NewItemModal: React.FC = () => {
                           onChange={e =>
                             handleUpdateVariant(idx, { cost: parseFloat(e.target.value) || 0 })
                           }
-                          title="Unit Cost"
+                          title="Unit cost"
                           placeholder="Cost"
-                          className={`w-full border border-slate-300 dark:border-slate-700 rounded px-2 py-1.5 text-xs text-right font-mono outline-none ${
-                            type === 'printed_product'
-                              ? 'bg-slate-100 dark:bg-slate-800 text-slate-500'
-                              : 'bg-white dark:bg-slate-900'
-                          }`}
+                          aria-label="Variant unit cost"
+                          className="app-input text-right font-mono tabular-nums"
                         />
                       </div>
                       <div className="col-span-2">
@@ -578,9 +703,10 @@ export const NewItemModal: React.FC = () => {
                               salesPrice: parseFloat(e.target.value) || 0,
                             })
                           }
-                          title="Manual Selling Price"
+                          title="Manual selling price"
                           placeholder="Price"
-                          className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1.5 text-xs text-right font-mono font-bold outline-none"
+                          aria-label="Variant selling price"
+                          className="app-input text-right font-mono font-semibold tabular-nums"
                         />
                       </div>
                       {type === 'stationery' ? (
@@ -593,19 +719,21 @@ export const NewItemModal: React.FC = () => {
                               handleUpdateVariant(idx, { onHand: parseFloat(e.target.value) || 0 })
                             }
                             title="Stock on hand"
-                            className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-1.5 py-1.5 text-xs text-right font-mono outline-none"
+                            aria-label="Variant stock on hand"
+                            className="app-input px-1.5 text-right font-mono tabular-nums"
                           />
                         </div>
                       ) : (
-                        <div className="col-span-1 text-[10px] text-center text-slate-400">0 stk</div>
+                        <div className="col-span-1 text-center text-2xs text-[#5d7573] dark:text-[#8faba8]">0 stk</div>
                       )}
                       <div className="col-span-1 text-right">
                         <button
                           type="button"
                           onClick={() => handleRemoveVariant(idx)}
-                          className="p-1 text-slate-400 hover:text-rose-500"
+                          className="rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
+                          aria-label="Remove variant"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     </div>
@@ -617,11 +745,11 @@ export const NewItemModal: React.FC = () => {
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1">
-              <label className="font-semibold text-slate-700 dark:text-slate-300">Income Account</label>
+              <label className="app-label">Income account</label>
               <select
                 value={incomeAccountId}
                 onChange={e => setIncomeAccountId(e.target.value)}
-                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-3 py-2 text-xs text-slate-900 dark:text-slate-100 outline-none"
+                className="app-input"
               >
                 {incomeAccounts.map(a => (
                   <option key={a.id} value={a.id}>
@@ -632,11 +760,11 @@ export const NewItemModal: React.FC = () => {
             </div>
 
             <div className="space-y-1">
-              <label className="font-semibold text-slate-700 dark:text-slate-300">COGS Account</label>
+              <label className="app-label">COGS account</label>
               <select
                 value={cogsAccountId}
                 onChange={e => setCogsAccountId(e.target.value)}
-                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-3 py-2 text-xs text-slate-900 dark:text-slate-100 outline-none"
+                className="app-input"
               >
                 {cogsAccounts.map(a => (
                   <option key={a.id} value={a.id}>
@@ -647,40 +775,41 @@ export const NewItemModal: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-            {errorMsg && (
-              <div
-                role="alert"
-                className="mr-auto p-2.5 rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 flex items-start gap-2"
+          </div>
+
+          <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] px-[22px] py-3.5 dark:border-white/10">
+            <span className="modal-status">
+              {errorMsg ? errorMsg : `${type === 'raw_material' ? 'Raw material' : type === 'stationery' ? 'Stationery' : type === 'printing_service' ? 'Printing service' : 'Printed product'} Â· ${currency}`}
+            </span>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsNewItemOpen(false);
+                  onClose?.();
+                }}
+                className="btn btn-secondary modal-btn-secondary"
               >
-                <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                <span>{errorMsg}</span>
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={() => setIsNewItemOpen(false)}
-              className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={
-                submitting ||
-                !canWriteInventory ||
-                (type === 'printed_product' && bomLines.length === 0 && variants.length === 0)
-              }
-              className="flex items-center gap-2 px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-bold shadow-md transition-all active:scale-95"
-              title={
-                canWriteInventory
-                  ? 'Create this item in the server catalog'
-                  : 'Requires inventory:write permission'
-              }
-            >
-              {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              <span>{submitting ? 'Saving…' : 'Save Item'}</span>
-            </button>
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={
+                  submitting ||
+                  !canWriteInventory ||
+                  (!isEdit && type === 'printed_product' && bomLines.length === 0 && variants.length === 0)
+                }
+                className="btn modal-btn-primary"
+                title={
+                  canWriteInventory
+                    ? 'Create this item in the server catalog'
+                    : 'Requires inventory:write permission'
+                }
+              >
+                {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                <span>{submitting ? 'Savingâ€¦' : isEdit ? 'Save Changes' : 'Save Item'}</span>
+              </button>
+            </div>
           </div>
         </form>
       </div>

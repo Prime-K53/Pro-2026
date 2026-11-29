@@ -80,7 +80,7 @@ export const HealthDashboard: React.FC = () => {
         }
       >
         {error && (
-          <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-[13px] text-rose-800 dark:border-rose-500/25 dark:bg-rose-500/10 dark:text-rose-200">
+          <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-body text-rose-800 dark:border-rose-500/25 dark:bg-rose-500/10 dark:text-rose-200">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>
@@ -118,7 +118,7 @@ export const HealthDashboard: React.FC = () => {
         title="Subsystem checks"
         icon={<CheckCircle2 className="h-4 w-4 text-slate-500" />}
         actions={
-          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+          <span className="text-2xs text-slate-500 dark:text-slate-400">
             {checks.filter(c => c.status === 'ok').length}/{checks.length} healthy
           </span>
         }
@@ -144,7 +144,7 @@ export const HealthDashboard: React.FC = () => {
                     <div className="text-sm font-semibold text-slate-900 dark:text-white">
                       {c.name}
                     </div>
-                    <div className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="mt-0.5 truncate text-2xs text-slate-500 dark:text-slate-400">
                       {c.detail || '—'}
                     </div>
                   </div>

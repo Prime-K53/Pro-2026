@@ -249,7 +249,7 @@ export async function getOrCreateWallet(
     `SELECT base_currency FROM companies WHERE id = $1 LIMIT 1`,
     [companyId]
   );
-  const baseCurrency = (comp.rows[0]?.base_currency || 'ZMW').toUpperCase();
+  const baseCurrency = (comp.rows[0]?.base_currency || 'MWK').toUpperCase();
   const currency = (currencyCode || baseCurrency).toUpperCase();
 
   if (currency !== baseCurrency) {

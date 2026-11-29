@@ -10,6 +10,8 @@ import { writeAuditLog } from '../audit.ts';
 import { AccountingError, type ActorContext } from '../services/accountingEngine.ts';
 import {
   adjustInventoryStock,
+  replaceItemBom,
+  replaceItemVariants,
   updateInventoryItem,
 } from '../services/inventoryService.ts';
 import {
@@ -34,6 +36,13 @@ import {
   transferStock,
 } from '../services/inventoryOpsService.ts';
 import { runPayroll, listPayslips } from '../services/payrollService.ts';
+import {
+  checkRouteIdempotency,
+  generateSkuCode,
+  previewNextDocNumber,
+  previewSkuCode,
+  saveRouteIdempotency,
+} from '../services/commercialHelpers.ts';
 
 function toActor(req: Request): ActorContext {
   const auth = req.auth!;
@@ -55,19 +64,60 @@ export function createProtectedBusinessRouter(db: ServerDatabase): Router {
   // Every route below enforces session auth + cross-company parameter guard + role RBAC + PostgreSQL RLS!
   router.use(requireAuth, csrfProtection, rejectCrossCompanyParams);
 
+  // Read-only preview of the next auto-generated document number. Does NOT
+  // consume a number, so opening a create form can show the real value.
+  router.get('/next-number', async (req: Request, res: Response) => {
+    try {
+      const auth = req.auth!;
+      const scope = String(req.query.scope || '').trim();
+      const itemType = String(req.query.itemType || '').trim() || 'raw_material';
+      const number = await db.withCompanyDb(auth.companyId, tx => {
+        if (scope === 'invoice' || scope === 'sales_receipt') {
+          return previewNextDocNumber(
+            tx,
+            auth.companyId,
+            'invoices',
+            'invoice_number',
+            scope === 'sales_receipt' ? 'SR' : 'INV'
+          );
+        }
+        if (scope === 'sku') {
+          return previewSkuCode(tx, auth.companyId, itemType);
+        }
+        throw new AccountingError(400, `Unknown numbering scope '${scope}'`, 'UNKNOWN_NUMBERING_SCOPE');
+      });
+      return res.json({ scope, number });
+    } catch (err) {
+      return handleProtectedError(res, err);
+    }
+  });
+
   // Inventory Catalog (Isolated & RBAC)
   router.get('/inventory', requirePermission('inventory:read'), async (req: Request, res: Response) => {
     const auth = req.auth!;
     const rows = await db.withCompanyDb(auth.companyId, async tx => {
       const r = await tx.query(
-        `SELECT id, company_id, sku, name, item_type, description,
-                unit_cost::text, avg_cost::text, sales_price::text,
-                on_hand::text, COALESCE(reserved_qty, 0)::text AS reserved_qty,
-                reorder_point::text, purchase_unit, usage_unit, conversion_factor::text,
-                paper_spec_id
-           FROM inventory_items
-          WHERE is_active = TRUE
-          ORDER BY id ASC`
+        `SELECT i.id, i.company_id, i.sku, i.name, i.item_type, i.description,
+                i.unit_cost::text, i.avg_cost::text, i.sales_price::text,
+                i.on_hand::text, COALESCE(i.reserved_qty, 0)::text AS reserved_qty,
+                i.reorder_point::text, i.purchase_unit, i.usage_unit, i.conversion_factor::text,
+                i.paper_spec_id,
+                (SELECT COUNT(*)::int FROM item_bom_components b
+                  WHERE b.company_id = i.company_id AND b.parent_item_id = i.id) AS bom_component_count,
+                (SELECT COALESCE(SUM(ROUND(r.avg_cost / NULLIF(r.conversion_factor, 0) * b.quantity_per_unit, 4)), 0)::text
+                   FROM item_bom_components b
+                   JOIN inventory_items r
+                     ON r.company_id = b.company_id AND r.id = b.raw_material_item_id
+                  WHERE b.company_id = i.company_id AND b.parent_item_id = i.id) AS bom_unit_cost,
+                (SELECT COALESCE(json_agg(json_build_object(
+                    'id', v.id, 'sku', v.sku, 'name', v.variant_name,
+                    'cost', v.unit_cost::text, 'salesPrice', v.sales_price::text,
+                    'onHand', v.on_hand::text) ORDER BY v.id), '[]'::json)
+                   FROM item_variants v
+                  WHERE v.company_id = i.company_id AND v.item_id = i.id AND v.is_active) AS variants
+           FROM inventory_items i
+          WHERE i.is_active = TRUE
+          ORDER BY i.id ASC`
       );
       return r.rows;
     });
@@ -77,15 +127,16 @@ export function createProtectedBusinessRouter(db: ServerDatabase): Router {
   router.post('/inventory', requirePermission('inventory:write'), async (req: Request, res: Response) => {
     const auth = req.auth!;
     const b = req.body || {};
-    const sku = String(b.sku || '').trim();
+    let sku = String(b.sku || '').trim();
     const name = String(b.name || '').trim();
     const itemType = String(b.itemType || 'raw_material');
-    if (!sku || !name) return res.status(400).json({ error: 'sku and name are required' });
+    if (!name) return res.status(400).json({ error: 'name is required' });
     if (!['raw_material', 'printed_product', 'stationery', 'printing_service'].includes(itemType)) {
       return res.status(400).json({ error: `Invalid itemType '${itemType}'` });
     }
     try {
       const item = await db.withCompanyDb(auth.companyId, async tx => {
+        if (!sku) sku = await generateSkuCode(tx, auth.companyId, itemType);
         const accts = await tx.query<{ id: number; code: string | null; account_type: string }>(
           `SELECT id, code, account_type FROM accounts WHERE company_id = $1 AND is_active = TRUE`,
           [auth.companyId]
@@ -172,12 +223,18 @@ export function createProtectedBusinessRouter(db: ServerDatabase): Router {
               ms.coverageBasisPct ?? 5,
               ms.colorChannel || 'K',
               ms.cartridgeTonerMassGrams != null ? Number(ms.cartridgeTonerMassGrams) : null,
-            ]
-          );
-        }
-        return created;
-      });
-      return res.status(201).json({ item });
+             ]
+           );
+         }
+         if (Array.isArray(b.bomLines) && b.bomLines.length > 0) {
+           await replaceItemBom(tx, auth.companyId, toActor(req), Number(created.id), b.bomLines);
+         }
+         if (Array.isArray(b.variants) && b.variants.length > 0) {
+           await replaceItemVariants(tx, auth.companyId, toActor(req), Number(created.id), b.variants);
+         }
+         return created;
+       });
+       return res.status(201).json({ item });
     } catch (err: any) {
       if (err?.code === '23505') return res.status(409).json({ error: `SKU '${sku}' already exists` });
       return res.status(500).json({ error: err?.message || 'Failed to create inventory item' });
@@ -199,6 +256,38 @@ export function createProtectedBusinessRouter(db: ServerDatabase): Router {
     }
   });
 
+  // Replace the bill of materials for a printed_product / printing_service item.
+  router.put('/inventory/:id/bom', requirePermission('inventory:write'), async (req: Request, res: Response) => {
+    try {
+      const auth = req.auth!;
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid inventory item id' });
+      const lines = Array.isArray(req.body?.bomLines) ? req.body.bomLines : [];
+      const result = await db.withCompanyDb(auth.companyId, tx =>
+        replaceItemBom(tx, auth.companyId, toActor(req), id, lines)
+      );
+      return res.json(result);
+    } catch (err) {
+      return handleProtectedError(res, err);
+    }
+  });
+
+  // Replace the variant set for a stationery / printed_product item.
+  router.put('/inventory/:id/variants', requirePermission('inventory:write'), async (req: Request, res: Response) => {
+    try {
+      const auth = req.auth!;
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid inventory item id' });
+      const variants = Array.isArray(req.body?.variants) ? req.body.variants : [];
+      const result = await db.withCompanyDb(auth.companyId, tx =>
+        replaceItemVariants(tx, auth.companyId, toActor(req), id, variants)
+      );
+      return res.json(result);
+    } catch (err) {
+      return handleProtectedError(res, err);
+    }
+  });
+
   // Perpetual-inventory stock adjustment. Updates on_hand, writes the movement
   // ledger row and posts the matching general-ledger entry in one transaction.
   router.post('/inventory/:id/adjust', requirePermission('inventory:write'), async (req: Request, res: Response) => {
@@ -206,27 +295,35 @@ export function createProtectedBusinessRouter(db: ServerDatabase): Router {
       const auth = req.auth!;
       const id = Number(req.params.id);
       if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid inventory item id' });
-      const result = await db.withCompanyDb(auth.companyId, tx =>
-        adjustInventoryStock(tx, auth.companyId, toActor(req), id, {
+      const idemKey =
+        (req.headers['idempotency-key'] as string | undefined) || req.body?.idempotencyKey || null;
+      const outcome = await db.withCompanyDb(auth.companyId, async tx => {
+        const idem = await checkRouteIdempotency(tx, auth.companyId, 'inventory-adjust', idemKey, req.body);
+        if (idem.hit) return { replay: true as const, statusCode: idem.statusCode, body: idem.response };
+        const result = await adjustInventoryStock(tx, auth.companyId, toActor(req), id, {
           adjustmentQty: req.body?.adjustmentQty ?? req.body?.quantity ?? 0,
           reason: req.body?.reason ?? null,
           adjustmentDate: req.body?.adjustmentDate ?? req.body?.date ?? null,
           counterAccountId: req.body?.counterAccountId ?? null,
           unitCost: req.body?.unitCost ?? null,
-          idempotencyKey:
-            (req.headers['idempotency-key'] as string | undefined) || req.body?.idempotencyKey || null,
+          idempotencyKey: idemKey,
           approvalRequestId: req.body?.approvalRequestId ?? null,
-        })
-      );
-      if (result.approvalRequired) {
-        return res.status(202).json({
-          approvalRequired: true,
-          approvalRequest: result.approvalRequest,
-          message:
-            'This inventory write-off requires approval before it is committed. An approver must approve the request, then re-submit with the approvalRequestId.',
         });
-      }
-      return res.status(201).json({ adjustment: result });
+        if (result.approvalRequired) {
+          const body = {
+            approvalRequired: true,
+            approvalRequest: result.approvalRequest,
+            message:
+              'This inventory write-off requires approval before it is committed. An approver must approve the request, then re-submit with the approvalRequestId.',
+          };
+          await saveRouteIdempotency(tx, auth.companyId, 'inventory-adjust', idemKey, idem.payloadHash, 202, body, auth.userId);
+          return { replay: false as const, statusCode: 202, body };
+        }
+        const body = { adjustment: result };
+        await saveRouteIdempotency(tx, auth.companyId, 'inventory-adjust', idemKey, idem.payloadHash, 201, body, auth.userId);
+        return { replay: false as const, statusCode: 201, body };
+      });
+      return res.status(outcome.statusCode).json(outcome.body);
     } catch (err) {
       return handleProtectedError(res, err);
     }
@@ -373,21 +470,27 @@ export function createProtectedBusinessRouter(db: ServerDatabase): Router {
       const auth = req.auth!;
       const id = Number(req.params.id);
       if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid inventory item id' });
-      const result = await db.withCompanyDb(auth.companyId, tx =>
-        recordStockDamage(tx, auth.companyId, toActor(req), id, {
+      const idemKey =
+        (req.headers['idempotency-key'] as string | undefined) || req.body?.idempotencyKey || null;
+      const outcome = await db.withCompanyDb(auth.companyId, async tx => {
+        const idem = await checkRouteIdempotency(tx, auth.companyId, 'inventory-damage', idemKey, req.body);
+        if (idem.hit) return { replay: true as const, statusCode: idem.statusCode, body: idem.response };
+        const result = await recordStockDamage(tx, auth.companyId, toActor(req), id, {
           quantity: req.body?.quantity ?? 0,
           reason: req.body?.reason ?? null,
           reasonCode: req.body?.reasonCode ?? null,
           damageDate: req.body?.damageDate ?? req.body?.date ?? null,
           counterAccountId: req.body?.counterAccountId ?? null,
           unitCost: req.body?.unitCost ?? null,
-          idempotencyKey:
-            (req.headers['idempotency-key'] as string | undefined) || req.body?.idempotencyKey || null,
+          idempotencyKey: idemKey,
           jobReference: req.body?.jobReference ?? null,
           scrapType: req.body?.scrapType ?? null,
-        })
-      );
-      return res.status(201).json({ damage: result });
+        });
+        const body = { damage: result };
+        await saveRouteIdempotency(tx, auth.companyId, 'inventory-damage', idemKey, idem.payloadHash, 201, body, auth.userId);
+        return { replay: false as const, statusCode: 201, body };
+      });
+      return res.status(outcome.statusCode).json(outcome.body);
     } catch (err) {
       return handleProtectedError(res, err);
     }
@@ -433,17 +536,24 @@ export function createProtectedBusinessRouter(db: ServerDatabase): Router {
   router.post('/inventory/transfer', requirePermission('inventory:transfer'), async (req: Request, res: Response) => {
     try {
       const auth = req.auth!;
-      const result = await db.withCompanyDb(auth.companyId, tx =>
-        transferStock(tx, auth.companyId, toActor(req), {
+      const idemKey =
+        (req.headers['idempotency-key'] as string | undefined) || req.body?.idempotencyKey || null;
+      const outcome = await db.withCompanyDb(auth.companyId, async tx => {
+        const idem = await checkRouteIdempotency(tx, auth.companyId, 'inventory-transfer', idemKey, req.body);
+        if (idem.hit) return { replay: true as const, statusCode: idem.statusCode, body: idem.response };
+        const result = await transferStock(tx, auth.companyId, toActor(req), {
           fromLocation: req.body?.fromLocation ?? null,
           toLocation: req.body?.toLocation ?? null,
           transferDate: req.body?.transferDate ?? req.body?.date ?? null,
           notes: req.body?.notes ?? null,
           transferMode: req.body?.transferMode ?? 'direct',
           lines: Array.isArray(req.body?.lines) ? req.body.lines : [],
-        })
-      );
-      return res.status(201).json({ transfer: result });
+        });
+        const body = { transfer: result };
+        await saveRouteIdempotency(tx, auth.companyId, 'inventory-transfer', idemKey, idem.payloadHash, 201, body, auth.userId);
+        return { replay: false as const, statusCode: 201, body };
+      });
+      return res.status(outcome.statusCode).json(outcome.body);
     } catch (err) {
       return handleProtectedError(res, err);
     }
@@ -565,15 +675,21 @@ export function createProtectedBusinessRouter(db: ServerDatabase): Router {
       const auth = req.auth!;
       const id = Number(req.params.id);
       if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid stock count id' });
-      const result = await db.withCompanyDb(auth.companyId, tx =>
-        postStockCount(tx, auth.companyId, toActor(req), id, {
+      const idemKey =
+        (req.headers['idempotency-key'] as string | undefined) || req.body?.idempotencyKey || null;
+      const outcome = await db.withCompanyDb(auth.companyId, async tx => {
+        const idem = await checkRouteIdempotency(tx, auth.companyId, 'stock-count-post', idemKey, req.body);
+        if (idem.hit) return { replay: true as const, statusCode: idem.statusCode, body: idem.response };
+        const result = await postStockCount(tx, auth.companyId, toActor(req), id, {
           counterAccountId: req.body?.counterAccountId ?? null,
           notes: req.body?.notes ?? null,
-          idempotencyKey:
-            (req.headers['idempotency-key'] as string | undefined) || req.body?.idempotencyKey || null,
-        })
-      );
-      return res.status(201).json({ stockCount: result });
+          idempotencyKey: idemKey,
+        });
+        const body = { stockCount: result };
+        await saveRouteIdempotency(tx, auth.companyId, 'stock-count-post', idemKey, idem.payloadHash, 201, body, auth.userId);
+        return { replay: false as const, statusCode: 201, body };
+      });
+      return res.status(outcome.statusCode).json(outcome.body);
     } catch (err) {
       return handleProtectedError(res, err);
     }

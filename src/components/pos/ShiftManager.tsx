@@ -135,7 +135,7 @@ export const ShiftManager: React.FC<ShiftManagerProps> = ({ onShiftChange }) => 
 
   /* ── Active shift ─────────────────────────────────────────────────────── */
   if (currentShift) {
-    const shiftTotals = currentShift.totals || currentShift.summary || {};
+    const shiftTotals = currentShift as any;
     return (
       <div className="space-y-4">
         <Panel
@@ -244,11 +244,11 @@ export const ShiftManager: React.FC<ShiftManagerProps> = ({ onShiftChange }) => 
               <SummaryRow
                 label="Card & mobile"
                 value={formatCurrency(
-                  Number(shiftTotals.cardSales || 0) + Number(shiftTotals.mobileSales || 0),
+                  Number(shiftTotals.cardSales || 0) + Number(shiftTotals.mobileMoneySales || 0),
                   currency
                 )}
               />
-              <SummaryRow label="Refunds" value={formatCurrency(Number(shiftTotals.refunds || 0), currency)} tone="rose" />
+              <SummaryRow label="Refunds" value={formatCurrency(Number(shiftTotals.cashRefunds || 0), currency)} tone="rose" />
               <div className="mt-3">
                 <button
                   type="button"
@@ -377,7 +377,7 @@ export const ShiftManager: React.FC<ShiftManagerProps> = ({ onShiftChange }) => 
           <div className="text-sm font-semibold text-slate-800 dark:text-slate-100">
             No active shift
           </div>
-          <p className="text-[12px] leading-relaxed text-slate-500 dark:text-slate-400">
+          <p className="text-caption leading-relaxed text-slate-500 dark:text-slate-400">
             Payments are blocked until a shift is opened. Enter the opening float to begin.
           </p>
         </div>

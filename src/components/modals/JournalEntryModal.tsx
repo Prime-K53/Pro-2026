@@ -3,7 +3,7 @@ import { useAccounting } from '../../context/AccountingContext';
 import { useAuth } from '../../context/AuthContext';
 import { accountingApi, ApiAccount } from '../../services/accountingApi';
 import { formatCurrency, getCurrencySymbol } from '../../utils/currency';
-import { X, Plus, Trash2, CheckCircle2, AlertTriangle, Save, Loader2 } from 'lucide-react';
+import { X, Plus, Trash2, CheckCircle2, AlertTriangle, Save, Loader2, FileText } from 'lucide-react';
 
 interface DraftLine {
   id: string;
@@ -163,269 +163,287 @@ export const JournalEntryModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="journal-entry-title"
-        className="w-full max-w-4xl bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-300 dark:border-slate-800 overflow-hidden flex flex-col max-h-[92vh]"
+        className="modal-themed flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]"
       >
         {/* Header */}
-        <div className="px-5 py-3 bg-slate-900 text-white flex items-center justify-between">
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 id="journal-entry-title" className="font-bold text-base tracking-tight">Make General Journal Entry</h2>
-            <span className="text-xs text-amber-300 font-mono">
-              Double-Entry Invariant: Debits = Credits
+        <div className="modal-head flex flex-wrap items-center justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
+              <FileText className="h-5 w-5" strokeWidth={1.8} />
             </span>
+            <div className="min-w-0">
+              <h2 id="journal-entry-title" className="text-[22px] leading-tight tracking-[0.2px]">
+                Make Journal Entry
+              </h2>
+              <p className="mt-0.5 text-caption leading-relaxed opacity-80">
+                Post a balanced double-entry adjustment to the general ledger
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={() => setIsJournalEntryOpen(false)}
-            className="p-1 rounded hover:bg-white/10 text-white/80 hover:text-white"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white transition-colors"
             aria-label="Close journal entry dialog"
           >
-            <X className="w-5 h-5" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
-          {errorMsg && (
-            <div
-              role="alert"
-              className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 flex items-start gap-2"
-            >
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
-              <div className="font-medium">{errorMsg}</div>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 p-4 rounded-lg bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800">
-            <div className="md:col-span-3 space-y-1">
-              <label className="font-semibold text-slate-700 dark:text-slate-300">Entry Date</label>
-              <input
-                type="date"
-                value={date}
-                onChange={e => setDate(e.target.value)}
-                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-3 py-2 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none"
-                required
-              />
-            </div>
-            <div className="md:col-span-3 space-y-1">
-              <label className="font-semibold text-slate-700 dark:text-slate-300">Reference (Optional)</label>
-              <input
-                type="text"
-                value={reference}
-                onChange={e => setReference(e.target.value)}
-                placeholder="e.g. ADJ-2026-11"
-                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-3 py-2 text-xs font-mono text-slate-900 dark:text-slate-100 outline-none"
-              />
-            </div>
-            <div className="md:col-span-6 space-y-1">
-              <label className="font-semibold text-slate-700 dark:text-slate-300">Memo / Description</label>
-              <input
-                type="text"
-                value={memo}
-                onChange={e => setMemo(e.target.value)}
-                placeholder="Reason for adjustment or manual journal entry..."
-                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-3 py-2 text-xs text-slate-900 dark:text-slate-100 outline-none"
-                required
-              />
-            </div>
-            <div className="md:col-span-12 pt-1 flex items-center justify-between">
-              <label className="inline-flex items-center gap-2 cursor-pointer select-none text-slate-700 dark:text-slate-300">
-                <input
-                  type="checkbox"
-                  checked={isAdjusting}
-                  onChange={e => setIsAdjusting(e.target.checked)}
-                  className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                />
-                <span className="font-semibold">Mark as Adjusting Entry</span>
-                <span className="text-[11px] text-slate-500">
-                  (Permitted in soft-closed periods and filterable in Adjusted vs Unadjusted financial statements)
-                </span>
-              </label>
-              {loadingAccounts && (
-                <span className="inline-flex items-center gap-1.5 text-slate-500">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  Loading accounts...
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Lines Table */}
-          <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-            <div className="bg-slate-100 dark:bg-slate-800 px-3 py-2 text-[11px] font-bold text-slate-600 dark:text-slate-300 grid grid-cols-12 gap-2">
-              <div className="col-span-4">ACCOUNT</div>
-              <div className="col-span-3">LINE MEMO</div>
-              <div className="col-span-1">BASIS</div>
-              <div className="col-span-2 text-right">DEBIT ({currencySymbol})</div>
-              <div className="col-span-2 text-right">CREDIT ({currencySymbol})</div>
-            </div>
-
-            <div className="divide-y divide-slate-200 dark:divide-slate-800">
-              {lines.map(line => (
-                <div key={line.id} className="p-2.5 grid grid-cols-12 gap-2 items-center text-xs">
-                  <div className="col-span-4">
-                    <select
-                      value={line.accountId}
-                      onChange={e => updateLine(line.id, { accountId: e.target.value })}
-                      className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none"
-                      required
-                    >
-                      <option value="">Select account...</option>
-                      {accounts.map(acc => (
-                        <option key={acc.id} value={String(acc.id)}>
-                          {acc.code ? `${acc.code} - ` : ''}{acc.name} ({acc.account_type})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="col-span-3">
-                    <input
-                      type="text"
-                      value={line.description}
-                      onChange={e => updateLine(line.id, { description: e.target.value })}
-                      placeholder="Line memo..."
-                      className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1.5 text-xs text-slate-900 dark:text-slate-100 outline-none"
-                    />
-                  </div>
-
-                  <div className="col-span-1">
-                    <select
-                      value={line.basis}
-                      onChange={e => updateLine(line.id, { basis: e.target.value as 'both' | 'accrual' | 'cash' })}
-                      className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-1 py-1.5 text-[11px] text-slate-700 dark:text-slate-200 outline-none"
-                    >
-                      <option value="both">Both</option>
-                      <option value="accrual">Accrual</option>
-                      <option value="cash">Cash</option>
-                    </select>
-                  </div>
-
-                  <div className="col-span-2">
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      value={line.debitStr}
-                      onChange={e => {
-                        const v = e.target.value;
-                        updateLine(line.id, {
-                          debitStr: v,
-                          creditStr: Number(v) > 0 ? '' : line.creditStr,
-                        });
-                      }}
-                      placeholder="0.00"
-                      className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1.5 text-xs text-right font-mono tabular-nums text-slate-900 dark:text-slate-100 outline-none"
-                    />
-                  </div>
-
-                  <div className="col-span-2 flex items-center gap-1.5">
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      value={line.creditStr}
-                      onChange={e => {
-                        const v = e.target.value;
-                        updateLine(line.id, {
-                          creditStr: v,
-                          debitStr: Number(v) > 0 ? '' : line.debitStr,
-                        });
-                      }}
-                      placeholder="0.00"
-                      className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1.5 text-xs text-right font-mono tabular-nums text-slate-900 dark:text-slate-100 outline-none"
-                    />
-                    {lines.length > 2 && (
-                      <button
-                        type="button"
-                        onClick={() => removeLine(line.id)}
-                        className="text-slate-400 hover:text-rose-600 p-1"
-                        aria-label="Remove line"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="p-2 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800">
-              <button
-                type="button"
-                onClick={addLine}
-                className="flex items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-800 px-2 py-1"
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 text-body">
+            {errorMsg && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-rose-800 dark:border-rose-500/25 dark:bg-rose-500/10 dark:text-rose-200"
               >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add Split Line</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Trial Balance Footer indicator */}
-          <div className="p-4 rounded-lg bg-slate-100 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 font-mono text-xs">
-            <div className="flex items-center gap-2">
-              {isBalanced ? (
-                <>
-                  <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-                  <span className="text-emerald-700 dark:text-emerald-400 font-bold">
-                    Balanced and ready to post atomically
-                  </span>
-                </>
-              ) : (
-                <>
-                  <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0" />
-                  <span className="text-amber-700 dark:text-amber-400 font-bold">
-                    {totalDebitCents === 0
-                      ? 'Enter debit and credit amounts on at least two accounts'
-                      : !allHaveAccounts
-                      ? 'Every non-zero line must select an active account'
-                      : `Out of balance by ${formatCurrency(difference, currency)}`}
-                  </span>
-                </>
-              )}
-            </div>
-
-            <div className="flex items-center gap-6 tabular-nums">
-              <div>
-                <span className="text-slate-500 mr-2 font-sans">Total Debits:</span>
-                <span className="font-bold text-slate-900 dark:text-white">
-                  {formatCurrency(totalDebits, currency)}
-                </span>
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                <div className="font-medium">{errorMsg}</div>
               </div>
-              <div>
-                <span className="text-slate-500 mr-2 font-sans">Total Credits:</span>
-                <span className="font-bold text-slate-900 dark:text-white">
-                  {formatCurrency(totalCredits, currency)}
-                </span>
+            )}
+
+            <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#dfe7e5] bg-[#fbfaf6] p-4 md:grid-cols-12 dark:border-white/10 dark:bg-white/[0.03]">
+              <div className="space-y-1 md:col-span-3">
+                <label htmlFor="journal-date" className="app-label">Entry date</label>
+                <input
+                  id="journal-date"
+                  type="date"
+                  value={date}
+                  onChange={e => setDate(e.target.value)}
+                  className="app-input font-mono"
+                  required
+                />
+              </div>
+              <div className="space-y-1 md:col-span-3">
+                <label htmlFor="journal-reference" className="app-label">Reference (optional)</label>
+                <input
+                  id="journal-reference"
+                  type="text"
+                  value={reference}
+                  onChange={e => setReference(e.target.value)}
+                  placeholder="e.g. ADJ-2026-11"
+                  className="app-input font-mono"
+                />
+              </div>
+              <div className="space-y-1 md:col-span-6">
+                <label htmlFor="journal-memo" className="app-label">Memo / description</label>
+                <input
+                  id="journal-memo"
+                  type="text"
+                  value={memo}
+                  onChange={e => setMemo(e.target.value)}
+                  placeholder="Reason for this adjustment…"
+                  className="app-input"
+                  required
+                />
+              </div>
+              <div className="flex items-center justify-between gap-3 pt-1 md:col-span-12">
+                <label className="inline-flex cursor-pointer select-none items-center gap-2 text-[#5d7573] dark:text-[#8faba8]">
+                  <input
+                    type="checkbox"
+                    checked={isAdjusting}
+                    onChange={e => setIsAdjusting(e.target.checked)}
+                    className="h-4 w-4 rounded border-slate-300 accent-[#14706b]"
+                  />
+                  <span className="font-medium">Mark as adjusting entry</span>
+                  <span className="text-2xs">
+                    Permitted in soft-closed periods and filterable in adjusted reports
+                  </span>
+                </label>
+                {loadingAccounts && (
+                  <span className="inline-flex items-center gap-1.5 text-[#5d7573] dark:text-[#8faba8]">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Loading accounts…
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Lines Table */}
+            <div className="surface overflow-hidden">
+              <div className="grid grid-cols-12 gap-2 border-b border-[#dfe7e5] bg-[#fbfaf6] px-3 py-2 text-2xs font-semibold uppercase tracking-[0.1em] text-[#5d7573] dark:border-white/10 dark:bg-white/[0.03] dark:text-[#8faba8]">
+                <div className="col-span-4">Account</div>
+                <div className="col-span-3">Line memo</div>
+                <div className="col-span-1">Basis</div>
+                <div className="col-span-2 text-right">Debit ({currencySymbol})</div>
+                <div className="col-span-2 text-right">Credit ({currencySymbol})</div>
+              </div>
+
+              <div className="divide-y divide-dashed divide-[#dfe7e5] dark:divide-white/10">
+                {lines.map(line => (
+                  <div key={line.id} className="grid grid-cols-12 items-center gap-2 p-2.5 text-body">
+                    <div className="col-span-4">
+                      <select
+                        value={line.accountId}
+                        onChange={e => updateLine(line.id, { accountId: e.target.value })}
+                        className="app-input"
+                        aria-label="Account"
+                        required
+                      >
+                        <option value="">Select account…</option>
+                        {accounts.map(acc => (
+                          <option key={acc.id} value={String(acc.id)}>
+                            {acc.code ? `${acc.code} - ` : ''}{acc.name} ({acc.account_type})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="col-span-3">
+                      <input
+                        type="text"
+                        value={line.description}
+                        onChange={e => updateLine(line.id, { description: e.target.value })}
+                        placeholder="Line memo…"
+                        aria-label="Line memo"
+                        className="app-input"
+                      />
+                    </div>
+
+                    <div className="col-span-1">
+                      <select
+                        value={line.basis}
+                        onChange={e => updateLine(line.id, { basis: e.target.value as 'both' | 'accrual' | 'cash' })}
+                        className="app-input !px-1.5 text-2xs"
+                        aria-label="Accounting basis"
+                      >
+                        <option value="both">Both</option>
+                        <option value="accrual">Accrual</option>
+                        <option value="cash">Cash</option>
+                      </select>
+                    </div>
+
+                    <div className="col-span-2">
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={line.debitStr}
+                        onChange={e => {
+                          const v = e.target.value;
+                          updateLine(line.id, {
+                            debitStr: v,
+                            creditStr: Number(v) > 0 ? '' : line.creditStr,
+                          });
+                        }}
+                        placeholder="0.00"
+                        aria-label="Debit amount"
+                        className="app-input text-right font-mono tabular-nums"
+                      />
+                    </div>
+
+                    <div className="col-span-2 flex items-center gap-1.5">
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={line.creditStr}
+                        onChange={e => {
+                          const v = e.target.value;
+                          updateLine(line.id, {
+                            creditStr: v,
+                            debitStr: Number(v) > 0 ? '' : line.debitStr,
+                          });
+                        }}
+                        placeholder="0.00"
+                        aria-label="Credit amount"
+                        className="app-input text-right font-mono tabular-nums"
+                      />
+                      {lines.length > 2 && (
+                        <button
+                          type="button"
+                          onClick={() => removeLine(line.id)}
+                          className="rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
+                          aria-label="Remove line"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="border-t border-[#dfe7e5] bg-[#fbfaf6] p-2 dark:border-white/10 dark:bg-white/[0.03]">
+                <button
+                  type="button"
+                  onClick={addLine}
+                  className="flex items-center gap-1.5 px-2 py-1 text-2xs font-semibold text-[#14706b] hover:text-[#0f4c4a] dark:text-[#2aa39b] dark:hover:text-white"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Add split line</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Trial Balance Footer indicator */}
+            <div className="modal-paper flex flex-wrap items-center justify-between gap-3 p-4 font-mono text-caption">
+              <div className="flex items-center gap-2">
+                {isBalanced ? (
+                  <>
+                    <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                      Balanced and ready to post
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <AlertTriangle className="h-5 w-5 shrink-0 text-amber-500" />
+                    <span className="font-semibold text-amber-700 dark:text-amber-400">
+                      {totalDebitCents === 0
+                        ? 'Enter debit and credit amounts on at least two accounts'
+                        : !allHaveAccounts
+                        ? 'Every non-zero line must select an active account'
+                        : `Out of balance by ${formatCurrency(difference, currency)}`}
+                    </span>
+                  </>
+                )}
+              </div>
+
+              <div className="flex items-center gap-6 tabular-nums">
+                <div>
+                  <span className="mr-2 font-sans text-[#5d7573] dark:text-[#8faba8]">Total debits</span>
+                  <span className="font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">
+                    {formatCurrency(totalDebits, currency)}
+                  </span>
+                </div>
+                <div>
+                  <span className="mr-2 font-sans text-[#5d7573] dark:text-[#8faba8]">Total credits</span>
+                  <span className="font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">
+                    {formatCurrency(totalCredits, currency)}
+                  </span>
+                </div>
               </div>
             </div>
           </div>
 
           {/* Actions */}
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-            <button
-              type="button"
-              onClick={() => setIsJournalEntryOpen(false)}
-              className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={!isBalanced || submitting}
-              className={`flex items-center gap-2 px-5 py-2 rounded-lg font-bold shadow-md transition-all ${
-                isBalanced && !submitting
-                  ? 'bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer'
-                  : 'bg-slate-300 dark:bg-slate-800 text-slate-500 cursor-not-allowed'
-              }`}
-            >
-              {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              <span>{submitting ? 'Posting...' : 'Post to General Ledger'}</span>
-            </button>
+          <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] px-[22px] py-3.5 dark:border-white/10">
+            <span className="modal-status">
+              {isBalanced ? 'Debits equal credits' : 'Entry is not balanced yet'}
+            </span>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setIsJournalEntryOpen(false)}
+                className="btn btn-secondary modal-btn-secondary"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={!isBalanced || submitting}
+                className="btn modal-btn-primary"
+              >
+                {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                <span>{submitting ? 'Posting…' : 'Post Journal Entry'}</span>
+              </button>
+            </div>
           </div>
         </form>
       </div>

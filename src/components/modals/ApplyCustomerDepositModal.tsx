@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Wallet, X, AlertCircle } from 'lucide-react';
+import { Wallet, X } from 'lucide-react';
 import { commercialApi } from '../../services/commercialApi';
 import { useAccounting } from '../../context/AccountingContext';
 import { formatCurrency } from '../../utils/currency';
+import { InlineAlert } from '../common/ui';
 
 interface ApplyCustomerDepositModalProps {
   invoice: any;
@@ -42,7 +43,7 @@ export const ApplyCustomerDepositModal: React.FC<ApplyCustomerDepositModalProps>
     setLoading(true);
     setError(null);
     try {
-      await commercialApi.applyDepositToInvoice(invoice.id, amount, sourceType);
+      await commercialApi.applyDepositToInvoice(invoice.id, amount, sourceType, `deposit-${invoice.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
       triggerShortcutNotice(`Deposit of ${formatCurrency(amount, currency)} applied to ${invoice.invoiceNumber}`);
       onSuccess();
       onClose();
@@ -56,96 +57,124 @@ export const ApplyCustomerDepositModal: React.FC<ApplyCustomerDepositModalProps>
   const remainingAfter = Math.max(0, balanceDue - amount);
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-md w-full p-6 space-y-4 shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-          <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <Wallet className="w-5 h-5 text-emerald-600" />
-            Apply Customer Deposit
-          </h2>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="apply-deposit-title"
+        className="modal-themed flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]"
+      >
+        <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
+              <Wallet className="h-5 w-5" strokeWidth={1.8} />
+            </span>
+            <div className="min-w-0">
+              <h2 id="apply-deposit-title" className="text-[22px] leading-tight tracking-[0.2px]">
+                Apply Customer Deposit
+              </h2>
+              <p className="mt-0.5 text-caption leading-relaxed opacity-80">
+                Use an unearned retainer or prepaid balance to settle an invoice
+              </p>
+            </div>
+          </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400"
+            aria-label="Close"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white transition-colors"
           >
-            <X className="w-4 h-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        {error && (
-          <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
+        <form onSubmit={handleSubmit} className="min-h-0 flex-1 overflow-y-auto">
+          <div className="space-y-4 p-5">
+            {error && <InlineAlert tone="error">{error}</InlineAlert>}
 
-        <form onSubmit={handleSubmit} className="space-y-4 text-xs">
-          <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-850 space-y-1.5 border border-slate-200/60 dark:border-slate-800">
-            <div className="flex justify-between text-slate-500">
-              <span>Invoice Number:</span>
-              <span className="font-mono font-bold text-slate-900 dark:text-white">{invoice.invoiceNumber || invoice.invoice_number}</span>
+            <div className="modal-paper space-y-1.5 p-3 text-caption">
+              <div className="flex justify-between text-[#5d7573] dark:text-[#8faba8]">
+                <span>Invoice</span>
+                <span className="font-mono font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">
+                  {invoice.invoiceNumber || invoice.invoice_number}
+                </span>
+              </div>
+              <div className="flex justify-between text-[#5d7573] dark:text-[#8faba8]">
+                <span>Customer</span>
+                <span className="font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">
+                  {invoice.customerName || invoice.company_name || 'Customer'}
+                </span>
+              </div>
+              <div className="flex justify-between border-t border-dashed border-[#dfe7e5] pt-1.5 text-[#5d7573] dark:border-white/10 dark:text-[#8faba8]">
+                <span>Balance due</span>
+                <span className="font-mono font-semibold text-rose-600 dark:text-rose-400">
+                  {formatCurrency(balanceDue, currency)}
+                </span>
+              </div>
             </div>
-            <div className="flex justify-between text-slate-500">
-              <span>Customer:</span>
-              <span className="font-semibold text-slate-800 dark:text-slate-200">{invoice.customerName || invoice.company_name || 'Customer'}</span>
+
+            <div>
+              <label htmlFor="deposit-source" className="app-label">
+                Deposit source
+              </label>
+              <select
+                id="deposit-source"
+                value={sourceType}
+                onChange={e => setSourceType(e.target.value as any)}
+                className="app-input"
+              >
+                <option value="deposit">Advance contract deposit / unearned retainer (2300)</option>
+                <option value="prepayment">Unallocated customer prepayment (2300)</option>
+                <option value="wallet">Customer prepaid account / wallet (2300)</option>
+              </select>
             </div>
-            <div className="flex justify-between text-slate-500">
-              <span>Current Balance Due:</span>
-              <span className="font-mono font-bold text-rose-600 dark:text-rose-400">{formatCurrency(balanceDue, currency)}</span>
+
+            <div>
+              <label htmlFor="deposit-amount" className="app-label">
+                Allocation amount ({currency}) <span className="text-rose-600">*</span>
+              </label>
+              <input
+                id="deposit-amount"
+                type="number"
+                step="0.01"
+                min="0.01"
+                max={balanceDue}
+                value={amount}
+                onChange={e => setAmount(Number(e.target.value))}
+                className="app-input text-right font-mono tabular-nums"
+                required
+              />
+            </div>
+
+            <div className="modal-paper flex items-center justify-between p-3 text-caption">
+              <span className="text-[#5d7573] dark:text-[#8faba8]">Remaining invoice balance</span>
+              <span className="font-mono font-semibold text-[#0e8a5f] dark:text-[#3ccf97]">
+                {formatCurrency(remainingAfter, currency)}
+              </span>
             </div>
           </div>
 
-          <div>
-            <label className="block text-slate-600 dark:text-slate-300 font-medium mb-1">
-              Deposit Source
-            </label>
-            <select
-              value={sourceType}
-              onChange={e => setSourceType(e.target.value as any)}
-              className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 text-slate-900 dark:text-white"
-            >
-              <option value="deposit">Advance Contract Deposit / Unearned Retainer (2300)</option>
-              <option value="prepayment">Unallocated Customer Prepayment (2300)</option>
-              <option value="wallet">Customer Prepaid Account / Wallet (2300)</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-slate-600 dark:text-slate-300 font-medium mb-1">
-              Allocation Amount ({currency}) *
-            </label>
-            <input
-              type="number"
-              step="0.01"
-              min="0.01"
-              max={balanceDue}
-              value={amount}
-              onChange={e => setAmount(Number(e.target.value))}
-              className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 text-slate-900 dark:text-white font-mono text-sm"
-              required
-            />
-          </div>
-
-          <div className="flex justify-between items-center p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300">
-            <span>Remaining Invoice Balance:</span>
-            <span className="font-mono font-bold">{formatCurrency(remainingAfter, currency)}</span>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={loading}
-              className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow-xs disabled:opacity-50"
-            >
-              {loading ? 'Applying...' : 'Apply Deposit'}
-            </button>
+          <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] px-[22px] py-3.5 dark:border-white/10">
+            <span className="modal-status">
+              {formatCurrency(amount || 0, currency)} allocated
+            </span>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={loading}
+                className="btn btn-secondary modal-btn-secondary"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={loading}
+                className="btn modal-btn-primary"
+              >
+                {loading ? 'Applying…' : 'Apply Deposit'}
+              </button>
+            </div>
           </div>
         </form>
       </div>

@@ -146,8 +146,8 @@ function buildPaymentSections(p: PaymentLike, currency: string): DetailSection[]
       title: 'Linked invoices & allocations',
       content:
         p.allocations && p.allocations.length > 0 ? (
-          <table className="w-full text-left text-[11px]">
-            <thead className="text-slate-500 uppercase tracking-wider font-bold text-[10px] border-b border-slate-200 dark:border-slate-700">
+          <table className="w-full text-left text-2xs">
+            <thead className="text-slate-500 uppercase tracking-wider font-bold text-2xs border-b border-slate-200 dark:border-slate-700">
               <tr>
                 <th className="py-1.5 pr-2">Invoice</th>
                 <th className="py-1.5 pl-2 text-right">Allocated</th>
@@ -163,7 +163,7 @@ function buildPaymentSections(p: PaymentLike, currency: string): DetailSection[]
             </tbody>
           </table>
         ) : (
-          <p className="text-[11px] text-slate-400">Unapplied / Prepayment (no linked invoices).</p>
+          <p className="text-2xs text-slate-400">Unapplied / Prepayment (no linked invoices).</p>
         ),
     },
     {
@@ -220,8 +220,8 @@ function buildInvoiceSections(
       title: 'Linked payments',
       content:
         linked.length > 0 ? (
-          <table className="w-full text-left text-[11px]">
-            <thead className="text-slate-500 uppercase tracking-wider font-bold text-[10px] border-b border-slate-200 dark:border-slate-700">
+          <table className="w-full text-left text-2xs">
+            <thead className="text-slate-500 uppercase tracking-wider font-bold text-2xs border-b border-slate-200 dark:border-slate-700">
               <tr>
                 <th className="py-1.5 pr-2">Payment</th>
                 <th className="py-1.5 px-2">Date</th>
@@ -241,7 +241,7 @@ function buildInvoiceSections(
             </tbody>
           </table>
         ) : (
-          <p className="text-[11px] text-slate-400">No linked payments.</p>
+          <p className="text-2xs text-slate-400">No linked payments.</p>
         ),
     },
   ];
@@ -426,7 +426,7 @@ function CustomerPaymentsInner({
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200 dark:border-slate-800">
+            <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-2xs font-bold border-b border-slate-200 dark:border-slate-800">
               <tr>
                 <th className="px-3 py-2.5 w-8">
                   <input
@@ -517,12 +517,12 @@ function CustomerPaymentsInner({
         open={Boolean(detail)}
         onClose={() => setDetail(null)}
         title={detail ? `Payment ${detail.paymentNumber}` : 'Payment'}
-        number={detail?.paymentDate}
+        number={detail?.paymentNumber}
         typeLabel={detail?.paymentMethod}
         statusBadge={
           detail ? (
             <span
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold ${
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-2xs font-bold ${
                 detail.isVoided
                   ? 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
                   : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
@@ -559,7 +559,7 @@ function CustomerPaymentsInner({
               notice={audit.notice}
             />
           ) : (
-            <p className="text-[11px] text-slate-500">
+            <p className="text-2xs text-slate-500">
               You need the <span className="font-mono">audit:read</span> permission to view audit history.
             </p>
           )
@@ -652,7 +652,7 @@ function InvoicesTableInner({
       <div className="surface overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase tracking-wider font-bold text-[10px] border-b border-slate-200 dark:border-slate-800 select-none">
+            <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase tracking-wider font-bold text-2xs border-b border-slate-200 dark:border-slate-800 select-none">
               <tr>
                 <th className="px-3 py-3 w-8">
                   <input
@@ -715,8 +715,10 @@ export const InvoicesTable: React.FC<InvoicesTableProps> = (props) => (
   </TransactionSelectionProvider>
 );
 
+const newIdemKey = (): string => `idem-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
 export const InvoicesView: React.FC = () => {
-  const { companyProfile, tableDensity, openDocumentPreview, triggerShortcutNotice, setIsStatementOpen, setCurrentView } = useAccounting();
+  const { companyProfile, tableDensity, openDocumentPreview, triggerShortcutNotice, setIsStatementOpen, setCurrentView, setNewInvoiceMode, setIsNewInvoiceOpen, setIsReceivePaymentOpen } = useAccounting();
   const { activeCompany, hasPermission, authenticated, permissions } = useAuth();
   const currency = companyProfile.currency || 'K';
   const canWrite = hasPermission('invoices:write');
@@ -751,6 +753,8 @@ export const InvoicesView: React.FC = () => {
     emailLog: [],
     reminderRules: [],
   });
+  const [logFilter, setLogFilter] = useState<'all' | 'queued' | 'sent' | 'failed'>('all');
+  const [ruleForm, setRuleForm] = useState({ daysFromDue: '7', subject: 'Payment Reminder', body: 'Dear customer, this is a reminder that your invoice is outstanding. Thank you.', channel: 'whatsapp' });
   const [customers, setCustomers] = useState<ApiCustomer[]>([]);
   const [inventoryItems, setInventoryItems] = useState<any[]>([]);
   const [accounts, setAccounts] = useState<ApiAccount[]>([]);
@@ -784,7 +788,7 @@ export const InvoicesView: React.FC = () => {
   const [docCustomerId, setDocCustomerId] = useState<number>(0);
   const [docDate, setDocDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [docTaxRate, setDocTaxRate] = useState('16');
-  const [docCurrency, setDocCurrency] = useState('ZMW');
+  const [docCurrency, setDocCurrency] = useState('MWK');
   const [docExchangeRate, setDocExchangeRate] = useState('1');
   const [docDepositAcctId, setDocDepositAcctId] = useState<number>(0);
   const [docNotes, setDocNotes] = useState('');
@@ -797,7 +801,7 @@ export const InvoicesView: React.FC = () => {
   const [pmtDate, setPmtDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [pmtMethod, setPmtMethod] = useState('ACH / Wire');
   const [pmtDepositAcctId, setPmtDepositAcctId] = useState<number>(0);
-  const [pmtCurrency, setPmtCurrency] = useState('ZMW');
+  const [pmtCurrency, setPmtCurrency] = useState('MWK');
   const [pmtExchangeRate, setPmtExchangeRate] = useState('1');
   const [pmtRef, setPmtRef] = useState('');
   const [pmtAmount, setPmtAmount] = useState('');
@@ -1028,7 +1032,13 @@ export const InvoicesView: React.FC = () => {
           exchangeRate: docCurrency === baseCurrency ? 1 : Number(docExchangeRate || 1),
           notes: docNotes || undefined,
           lines: payloadLines,
+          idempotencyKey: newIdemKey(),
         });
+        if ((inv as any).approvalRequired) {
+          triggerShortcutNotice((inv as any).message || 'Invoice requires approval before posting.');
+          setActiveTab('invoices');
+          return;
+        }
         triggerShortcutNotice(
           `${docMode === 'sales_receipt' ? 'Sales Receipt' : 'Invoice'} ${inv.invoiceNumber} posted to General Ledger`
         );
@@ -1049,7 +1059,7 @@ export const InvoicesView: React.FC = () => {
     setPmtCurrency(inv?.currencyCode || baseCurrency);
     setPmtExchangeRate(String(inv?.exchangeRate || 1));
     if (inv) {
-      setPmtAmount(String(inv.balanceDue));
+      setPmtAmount(String(inv.foreignBalanceDue && inv.currencyCode !== baseCurrency ? inv.foreignBalanceDue : inv.balanceDue));
       setPmtAllocations({ [inv.id]: String(inv.balanceDue) });
     } else {
       setPmtAmount('');
@@ -1083,7 +1093,14 @@ export const InvoicesView: React.FC = () => {
         exchangeRate: pmtCurrency === baseCurrency ? 1 : Number(pmtExchangeRate || 1),
         amount: amountToSend,
         allocations: allocs,
+        idempotencyKey: newIdemKey(),
       });
+      if ((pmt as any).approvalRequired) {
+        triggerShortcutNotice((pmt as any).message || 'Payment requires approval before posting.');
+        setIsPaymentModalOpen(false);
+        await loadData();
+        return;
+      }
       triggerShortcutNotice(`Recorded payment ${pmt.paymentNumber} & updated General Ledger`);
       setIsPaymentModalOpen(false);
       await loadData();
@@ -1104,7 +1121,14 @@ export const InvoicesView: React.FC = () => {
         taxRate: cmTaxRate || '0',
         memo: cmMemo || undefined,
         lines: [{ description: cmDescription, quantity: cmQuantity || '1', rate: cmRate || '0' }],
+        idempotencyKey: newIdemKey(),
       });
+      if ((res as any).approvalRequired) {
+        triggerShortcutNotice((res as any).message || 'Credit memo requires approval before posting.');
+        setIsCreditMemoOpen(false);
+        await loadData();
+        return;
+      }
       triggerShortcutNotice(`Posted Credit Memo ${res.creditMemo?.creditNumber || ''}`);
       setIsCreditMemoOpen(false);
       await loadData();
@@ -1190,6 +1214,20 @@ export const InvoicesView: React.FC = () => {
         </StatusBadge>
       );
     }
+    if ((inv as any).writeOffAmount && Number((inv as any).writeOffAmount) > 0) {
+      return (
+        <StatusBadge tone="neutral" icon={<Ban className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />}>
+          Written Off
+        </StatusBadge>
+      );
+    }
+    if ((inv as any).disputedAt) {
+      return (
+        <StatusBadge tone="warning" icon={<Clock className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />}>
+          Disputed
+        </StatusBadge>
+      );
+    }
     if (inv.isSalesReceipt || inv.status === 'paid' || inv.balanceDue === 0) {
       return (
         <StatusBadge tone="success" icon={<CheckCircle2 className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />}>
@@ -1225,7 +1263,7 @@ export const InvoicesView: React.FC = () => {
   const buildInvoiceActionDefinitions = (inv: ApiInvoice): AdvancedActionDefinition<ApiInvoice>[] => {
     const canReceivePayment = !inv.isSalesReceipt && inv.status !== 'voided' && inv.balanceDue > 0;
     const canSendReminder = canReceivePayment;
-    const canVoid = inv.status !== 'voided' && inv.amountPaid === 0;
+    const canVoid = inv.status !== 'voided' && (inv.isSalesReceipt || inv.amountPaid === 0);
     const previewKind: DocumentPreviewKind = inv.isSalesReceipt ? 'sales_receipt' : 'invoice';
     return [
       {
@@ -1834,7 +1872,10 @@ export const InvoicesView: React.FC = () => {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => openModalFor('estimate')}
+                onClick={() => {
+                  setNewInvoiceMode('estimate');
+                  setIsNewInvoiceOpen(true);
+                }}
                 icon={<FileText className="h-3.5 w-3.5" strokeWidth={1.75} />}
               >
                 New Quote
@@ -1845,7 +1886,10 @@ export const InvoicesView: React.FC = () => {
                 <Button
                   variant="secondary"
                   size="sm"
-                  onClick={() => openModalFor('sales_receipt')}
+                  onClick={() => {
+                    setNewInvoiceMode('sales_receipt');
+                    setIsNewInvoiceOpen(true);
+                  }}
                   icon={<CreditCard className="h-3.5 w-3.5" strokeWidth={1.75} />}
                 >
                   Sales Receipt
@@ -1853,7 +1897,7 @@ export const InvoicesView: React.FC = () => {
                 <Button
                   variant="emerald"
                   size="sm"
-                  onClick={() => openReceivePaymentForInvoice()}
+                  onClick={() => setIsReceivePaymentOpen(true)}
                   icon={<DollarSign className="h-3.5 w-3.5" strokeWidth={1.75} />}
                 >
                   Receive Payment
@@ -1861,7 +1905,10 @@ export const InvoicesView: React.FC = () => {
                 <Button
                   variant="primary"
                   size="sm"
-                  onClick={() => openModalFor('invoice')}
+                  onClick={() => {
+                    setNewInvoiceMode('invoice');
+                    setIsNewInvoiceOpen(true);
+                  }}
                   icon={<Plus className="h-3.5 w-3.5" strokeWidth={1.75} />}
                 >
                   New Invoice
@@ -1883,16 +1930,6 @@ export const InvoicesView: React.FC = () => {
         label="sales ledger data"
         onRetry={loadData}
       />
-      {aging?.totals && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          <MetricTile compact label="Outstanding" value={formatCurrency(Number(aging.totals.total) || 0, currency)} tone="neutral" />
-          <MetricTile compact label="Current" value={formatCurrency(Number(aging.totals.current) || 0, currency)} tone="emerald" />
-          <MetricTile compact label="1–30 days" value={formatCurrency(Number(aging.totals.days1To30) || 0, currency)} tone="amber" />
-          <MetricTile compact label="31–60 days" value={formatCurrency(Number(aging.totals.days31To60) || 0, currency)} tone="amber" />
-          <MetricTile compact label="61–90 days" value={formatCurrency(Number(aging.totals.days61To90) || 0, currency)} tone="rose" />
-          <MetricTile compact label="90+ days" value={formatCurrency(Number(aging.totals.daysOver90) || 0, currency)} tone="rose" />
-        </div>
-      )}
 
       {/* Unified Tabs + Search Toolbar */}
       <div className="surface flex flex-wrap items-center justify-between gap-3 p-2.5">
@@ -1928,7 +1965,7 @@ export const InvoicesView: React.FC = () => {
                     key={f}
                     type="button"
                     onClick={() => setInvoiceFilter(f)}
-                    className={`px-3 py-1 rounded-md border text-[11px] font-semibold capitalize transition-colors ${
+                    className={`px-3 py-1 rounded-md border text-2xs font-semibold capitalize transition-colors ${
                       invoiceFilter === f
                         ? 'bg-brand-600 text-white border-brand-600'
                         : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -1991,7 +2028,7 @@ export const InvoicesView: React.FC = () => {
                       <td className={`${cellPad} font-bold text-brand-600 dark:text-brand-400 whitespace-nowrap`}>
                         {inv.invoiceNumber}
                         {inv.currencyCode && inv.currencyCode !== baseCurrency && (
-                          <span className="ml-1.5 text-[10px] px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                          <span className="ml-1.5 text-2xs px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                             {inv.currencyCode}
                           </span>
                         )}
@@ -2011,7 +2048,7 @@ export const InvoicesView: React.FC = () => {
                         <span className={inv.grossProfit >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
                           {formatCurrency(inv.grossProfit, currency)}
                         </span>
-                        <div className="text-[10px] font-normal text-slate-400">{margin.toFixed(1)}%</div>
+                        <div className="text-2xs font-normal text-slate-400">{margin.toFixed(1)}%</div>
                       </td>
                       <td className={`${cellPad} text-right font-bold text-brand-600 dark:text-brand-400 tabular-nums`}>
                         {formatCurrency(inv.balanceDue, currency)}
@@ -2085,7 +2122,7 @@ export const InvoicesView: React.FC = () => {
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200 dark:border-slate-800">
+                  <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-2xs font-bold border-b border-slate-200 dark:border-slate-800">
                     <tr>
                       <th className="px-4 py-2.5">CREDIT #</th>
                       <th className="px-4 py-2.5">CUSTOMER</th>
@@ -2170,7 +2207,7 @@ export const InvoicesView: React.FC = () => {
               <div className="surface overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200 dark:border-slate-800">
+                    <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-2xs font-bold border-b border-slate-200 dark:border-slate-800">
                       <tr>
                         <th className="px-4 py-3">ESTIMATE #</th>
                         <th className="px-4 py-3">CUSTOMER</th>
@@ -2269,7 +2306,7 @@ export const InvoicesView: React.FC = () => {
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200 dark:border-slate-800">
+                  <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-2xs font-bold border-b border-slate-200 dark:border-slate-800">
                     <tr>
                       <th className="px-4 py-2.5">CUSTOMER</th>
                       <th className="px-4 py-2.5">FREQUENCY</th>
@@ -2305,10 +2342,78 @@ export const InvoicesView: React.FC = () => {
           )}
 
           {activeTab === 'collections' && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="surface overflow-hidden">
-                <div className="surface-header">
+            <>
+              <div className="surface p-4">
+                <div className="section-title mb-2">Reminder Rules</div>
+                <div className="grid grid-cols-1 gap-2 md:grid-cols-4">
+                  <input type="number" value={ruleForm.daysFromDue} onChange={e => setRuleForm(f => ({ ...f, daysFromDue: e.target.value }))} className="app-input" aria-label="Days from due" />
+                  <select value={ruleForm.channel} onChange={e => setRuleForm(f => ({ ...f, channel: e.target.value }))} className="app-input" aria-label="Channel">
+                    <option value="whatsapp">WhatsApp</option>
+                    <option value="email">Email</option>
+                  </select>
+                  <input type="text" value={ruleForm.subject} onChange={e => setRuleForm(f => ({ ...f, subject: e.target.value }))} className="app-input" aria-label="Subject" />
+                  <input type="text" value={ruleForm.body} onChange={e => setRuleForm(f => ({ ...f, body: e.target.value }))} className="app-input md:col-span-2" aria-label="Body" />
+                </div>
+                <div className="mt-2 flex justify-end">
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={async () => {
+                      try {
+                        await commercialApi.createReminderRule({ daysFromDue: Number(ruleForm.daysFromDue), subject: ruleForm.subject, body: ruleForm.body, enabled: true, channel: ruleForm.channel });
+                        triggerShortcutNotice('Reminder rule added');
+                        await loadData();
+                      } catch (e: any) {
+                        triggerShortcutNotice(e?.message || 'Failed to add rule', 'error');
+                      }
+                    }}
+                  >
+                    Add Rule
+                  </button>
+                </div>
+                <div className="mt-2 divide-y divide-slate-100 dark:divide-white/5">
+                  {comms.reminderRules.length === 0 && <div className="py-2 text-2xs text-slate-500">No reminder rules yet.</div>}
+                  {comms.reminderRules.map((r: any) => (
+                    <div key={r.id} className="flex items-center justify-between py-1.5 text-2xs">
+                      <span className="font-semibold text-slate-700 dark:text-slate-200">{r.daysFromDue}d · {r.subject} · {r.channel || 'whatsapp'}</span>
+                      <button
+                        type="button"
+                        className="text-rose-500 hover:underline"
+                        onClick={async () => {
+                          try {
+                            await commercialApi.deleteReminderRule(r.id);
+                            triggerShortcutNotice('Rule deleted');
+                            await loadData();
+                          } catch (e: any) {
+                            triggerShortcutNotice(e?.message || 'Delete failed', 'error');
+                          }
+                        }}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="surface overflow-hidden">
+                <div className="surface-header flex items-center justify-between gap-2">
                   <span className="section-title">Collections &amp; Payment Reminders Dispatched</span>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={async () => {
+                      try {
+                        const r = await commercialApi.processDueReminders();
+                        triggerShortcutNotice(`Due reminders: ${r.sent} sent, ${r.skipped} skipped`);
+                        await loadData();
+                      } catch (e: any) {
+                        triggerShortcutNotice(e?.message || 'Failed to run due reminders', 'error');
+                      }
+                    }}
+                  >
+                    Run due reminders
+                  </button>
                 </div>
                 <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
                   {comms.remindersSent.length === 0 ? (
@@ -2318,11 +2423,11 @@ export const InvoicesView: React.FC = () => {
                       <div key={rem.id} className="p-3.5 flex items-center justify-between gap-3">
                         <div>
                           <div className="font-bold text-slate-900 dark:text-white">{rem.invoiceNumber} · {rem.customerName}</div>
-                          <div className="text-[11px] text-slate-500">To: {rem.recipient} · Sent {new Date(rem.sentAt).toLocaleString()}</div>
+                          <div className="text-2xs text-slate-500">To: {rem.recipient} · Sent {new Date(rem.sentAt).toLocaleString()}</div>
                         </div>
                         <div className="text-right font-mono">
                           <div className="font-bold text-brand-600 dark:text-brand-400 tabular-nums">{formatCurrency(rem.balanceDue, currency)}</div>
-                          <span className="text-[10px] uppercase text-emerald-600 dark:text-emerald-400 font-bold">{rem.status}</span>
+                          <span className="text-2xs uppercase text-emerald-600 dark:text-emerald-400 font-bold">{rem.status}</span>
                         </div>
                       </div>
                     ))
@@ -2331,23 +2436,36 @@ export const InvoicesView: React.FC = () => {
               </div>
 
               <div className="surface overflow-hidden">
-                <div className="surface-header">
+                <div className="surface-header flex items-center justify-between gap-2">
                   <span className="section-title">Outbound Communications Audit Log</span>
+                  <select
+                    value={logFilter}
+                    onChange={e => setLogFilter(e.target.value as any)}
+                    className="app-input !w-auto !py-1 text-2xs"
+                    aria-label="Filter communications by status"
+                  >
+                    <option value="all">All statuses</option>
+                    <option value="queued">Queued</option>
+                    <option value="sent">Sent</option>
+                    <option value="failed">Failed</option>
+                  </select>
                 </div>
                 <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
                   {comms.emailLog.length === 0 ? (
                     <div className="p-6 text-center text-slate-500 dark:text-slate-400">No communications logged yet.</div>
                   ) : (
-                    comms.emailLog.map(em => (
+                    comms.emailLog
+                      .filter(em => (logFilter === 'all' ? true : em.status === logFilter))
+                      .map(em => (
                       <div key={em.id} className="p-3.5 flex items-center justify-between gap-3">
                         <div>
                           <div className="font-semibold text-slate-900 dark:text-white">{em.subject}</div>
-                          <div className="text-[11px] text-slate-500">
+                          <div className="text-2xs text-slate-500">
                             {em.recipient} · {new Date(em.sentAt).toLocaleString()}
                             {Number(em.attempts || 0) > 0 ? ` · ${em.attempts} attempt(s)` : ''}
                           </div>
                           {em.lastError && (
-                            <div className="text-[11px] text-rose-600 dark:text-rose-400">{em.lastError}</div>
+                            <div className="text-2xs text-rose-600 dark:text-rose-400">{em.lastError}</div>
                           )}
                         </div>
                         <StatusBadge
@@ -2363,12 +2481,30 @@ export const InvoicesView: React.FC = () => {
                         >
                           {em.status}
                         </StatusBadge>
+                        {(em.status === 'failed' || em.status === 'sent') && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm ml-2"
+                            onClick={async () => {
+                              try {
+                                await commercialApi.resendEmail(em.id);
+                                triggerShortcutNotice('Email re-queued for delivery');
+                                await loadData();
+                              } catch (e: any) {
+                                triggerShortcutNotice(e?.message || 'Resend failed', 'error');
+                              }
+                            }}
+                          >
+                            Resend
+                          </button>
+                        )}
                       </div>
                     ))
                   )}
                 </div>
               </div>
-            </div>
+              </div>
+            </>
           )}
         </>
       )}
@@ -2542,7 +2678,7 @@ export const InvoicesView: React.FC = () => {
               </FormField>
             </div>
             <div className="surface overflow-hidden">
-              <div className="surface-header !py-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+              <div className="surface-header !py-2.5 text-2xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                 Open Customer Invoices
               </div>
               <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-48 overflow-y-auto text-xs">
@@ -2553,7 +2689,7 @@ export const InvoicesView: React.FC = () => {
                     <div key={inv.id} className="p-2.5 flex items-center justify-between gap-3">
                       <div>
                         <div className="font-mono font-bold text-brand-600 dark:text-brand-400">{inv.invoiceNumber}</div>
-                        <div className="text-[11px] text-slate-500">Due {inv.dueDate} · Balance: {formatCurrency(inv.balanceDue, currency)}</div>
+                        <div className="text-2xs text-slate-500">Due {inv.dueDate} · Balance: {formatCurrency(inv.balanceDue, currency)}</div>
                       </div>
                       <input type="number" step="0.01" value={pmtAllocations[inv.id] || ''} placeholder="0.00" onChange={e => setPmtAllocations(prev => ({ ...prev, [inv.id]: e.target.value }))} className="app-input app-input-mono w-32 text-right" />
                     </div>
@@ -2708,12 +2844,12 @@ export const InvoicesView: React.FC = () => {
         open={Boolean(detailInvoice)}
         onClose={() => setDetailInvoice(null)}
         title={detailInvoice ? `Invoice ${detailInvoice.invoiceNumber}` : 'Invoice'}
-        number={detailInvoice?.invoiceDate}
+        number={detailInvoice?.invoiceNumber}
         typeLabel={detailInvoice?.isSalesReceipt ? 'Sales Receipt' : 'Invoice'}
         statusBadge={
           detailInvoice ? (
             <span
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold ${
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-2xs font-bold ${
                 detailInvoice.status === 'voided'
                   ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
                   : detailInvoice.status === 'paid'
@@ -2728,7 +2864,7 @@ export const InvoicesView: React.FC = () => {
         sections={detailInvoice ? buildInvoiceSections(detailInvoice, currency, payments) : []}
         actions={detailInvoice ? renderInvoiceActions(detailInvoice) : null}
         audit={
-          <p className="text-[11px] text-slate-500">
+          <p className="text-2xs text-slate-500">
             Record-scoped audit requires a backend enhancement (see Phase 3A.1); no client-side filtering of the
             company-wide log is performed.
           </p>

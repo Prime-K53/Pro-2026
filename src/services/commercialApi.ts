@@ -43,6 +43,7 @@ export interface ApiInvoice {
   total: number;
   amountPaid: number;
   balanceDue: number;
+  foreignBalanceDue?: number;
   totalCost: number;
   grossProfit: number;
   journalTxnId: number | null;
@@ -138,7 +139,8 @@ export interface ApiVendorApProfile {
       dueDate: string;
       daysPastDue: number;
       originalBalance: number;
-      balanceDue: number;
+  balanceDue: number;
+  foreignBalanceDue?: number;
       appliedUnapplied: number;
     }>;
   };
@@ -280,6 +282,7 @@ function normalizeInvoice(raw: any): ApiInvoice {
     total: Number(raw.totalNum ?? raw.total ?? 0),
     amountPaid: Number(raw.amountPaidNum ?? raw.amountPaid ?? 0),
     balanceDue: Number(raw.balanceDueNum ?? raw.balance_due ?? 0),
+    foreignBalanceDue: Number(raw.foreignBalanceDue ?? raw.foreign_balance_due ?? raw.balanceDueNum ?? raw.balance_due ?? 0),
     totalCost: Number(raw.totalCostNum ?? raw.total_cost ?? 0),
     grossProfit: Number(raw.grossProfitNum ?? raw.gross_profit ?? 0),
     journalTxnId: raw.journalTxnId !== null && raw.journalTxnId !== undefined ? Number(raw.journalTxnId) : null,
@@ -319,14 +322,16 @@ export const commercialApi = {
       body: JSON.stringify(payload),
     });
     emitAccountingUpdated();
+    if ((d as any).approvalRequired) return { approvalRequired: true, approvalRequest: (d as any).approvalRequest, message: (d as any).message } as any;
     return d.customer;
   },
   async updateCustomer(id: number, payload: Partial<ApiCustomer>): Promise<ApiCustomer> {
-    const d = await requestJson<{ customer: ApiCustomer }>(`/api/customers/${id}`, {
+    const d = await requestJson<{ customer: ApiCustomer; approvalRequired?: boolean; approvalRequest?: any; message?: string }>(`/api/customers/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
     });
     emitAccountingUpdated();
+    if (d.approvalRequired) return { approvalRequired: true, approvalRequest: d.approvalRequest, message: d.message } as any;
     return d.customer;
   },
   async getCustomerStatement(id: number, params: { periodStart?: string; periodEnd?: string; saveSnapshot?: boolean } = {}) {
@@ -382,7 +387,7 @@ export const commercialApi = {
     const d = await requestJson<{ permits: any[] }>(`/api/reseller-permits${buildQuery({ customerId })}`);
     return d.permits;
   },
-  async createResellerPermit(payload: { customerId: number; permitNumber: string; state?: string; expiresAt?: string; notes?: string }) {
+  async createResellerPermit(payload: { customerId: number; permitNumber: string; jurisdiction?: string; expiresAt?: string; notes?: string }) {
     const d = await requestJson<{ permit: any }>('/api/reseller-permits', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -393,12 +398,22 @@ export const commercialApi = {
     const d = await requestJson<{ invoices: any[] }>(`/api/invoices${buildQuery(params)}`);
     return d.invoices.map(normalizeInvoice);
   },
+  async getNextNumber(
+    scope: 'invoice' | 'sales_receipt' | 'sku',
+    opts: { itemType?: string } = {}
+  ): Promise<string> {
+    const d = await requestJson<{ number: string }>(
+      `/api/next-number${buildQuery({ scope, itemType: opts.itemType })}`
+    );
+    return d.number;
+  },
   async createInvoice(payload: any): Promise<ApiInvoice> {
-    const d = await requestJson<{ invoice: any }>('/api/invoices', {
+    const d = await requestJson<{ invoice: any; approvalRequired?: boolean; approvalRequest?: any; message?: string }>('/api/invoices', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
     emitAccountingUpdated();
+    if (d.approvalRequired) return { approvalRequired: true, approvalRequest: d.approvalRequest, message: d.message } as any;
     return normalizeInvoice(d.invoice);
   },
   async updateInvoiceNotes(id: number, note: string) {
@@ -448,13 +463,28 @@ export const commercialApi = {
     const d = await requestJson<{ payments: any[] }>(`/api/payments${buildQuery({ customerId })}`);
     return d.payments;
   },
-  async recordPayment(payload: any) {
+  async recordPayment(payload: any, idempotencyKey?: string) {
     const d = await requestJson<any>('/api/payments', {
       method: 'POST',
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
       body: JSON.stringify(payload),
     });
     emitAccountingUpdated();
+    if (d.approvalRequired) return { approvalRequired: true, approvalRequest: d.approvalRequest, message: d.message };
     return d.payment;
+  },
+  async listWallets(): Promise<any[]> {
+    const d = await requestJson<{ wallets: any[] }>('/api/wallets');
+    return d.wallets || [];
+  },
+  async depositToWallet(walletId: number, payload: { customerId: number; amount: string | number; bankAccountId: number; currencyCode?: string; txnDate?: string; referenceNumber?: string; memo?: string; idempotencyKey?: string }) {
+    const d = await requestJson<any>(`/api/wallets/${walletId}/deposits`, {
+      method: 'POST',
+      headers: payload.idempotencyKey ? { 'Idempotency-Key': payload.idempotencyKey } : undefined,
+      body: JSON.stringify(payload),
+    });
+    emitAccountingUpdated();
+    return d;
   },
   async voidPayment(id: number, reason?: string) {
     const d = await requestJson<any>(`/api/payments/${id}/void`, {
@@ -474,6 +504,7 @@ export const commercialApi = {
       body: JSON.stringify(payload),
     });
     emitAccountingUpdated();
+    if (d.approvalRequired) return { approvalRequired: true, approvalRequest: d.approvalRequest, message: d.message };
     return d.creditMemo;
   },
   async applyCreditMemo(id: number, payload: { invoiceId: number; amount: number | string; appliedDate?: string }) {
@@ -553,14 +584,16 @@ export const commercialApi = {
       body: JSON.stringify(payload),
     });
     emitAccountingUpdated();
+    if ((d as any).approvalRequired) return { approvalRequired: true, approvalRequest: (d as any).approvalRequest, message: (d as any).message } as any;
     return d.vendor;
   },
   async updateVendor(id: number, payload: any): Promise<ApiVendor> {
-    const d = await requestJson<{ vendor: ApiVendor }>(`/api/vendors/${id}`, {
+    const d = await requestJson<{ vendor: ApiVendor; approvalRequired?: boolean; approvalRequest?: any; message?: string }>(`/api/vendors/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
     });
     emitAccountingUpdated();
+    if (d.approvalRequired) return { approvalRequired: true, approvalRequest: d.approvalRequest, message: d.message } as any;
     return d.vendor;
   },
   async getVendorApProfile(id: number, asOfDate?: string): Promise<ApiVendorApProfile> {
@@ -583,6 +616,7 @@ export const commercialApi = {
       body: JSON.stringify(payload),
     });
     emitAccountingUpdated();
+    if ((d as any).approvalRequired) return { approvalRequired: true, approvalRequest: (d as any).approvalRequest, message: (d as any).message } as any;
     return d.profile;
   },
   async getVendorStatement(
@@ -640,6 +674,7 @@ export const commercialApi = {
       body: JSON.stringify(payload),
     });
     emitAccountingUpdated();
+    if ((d as any).approvalRequired) return { approvalRequired: true, approvalRequest: (d as any).approvalRequest, message: (d as any).message } as any;
     return d.bill;
   },
   async voidBill(id: number, reason?: string) {
@@ -684,12 +719,14 @@ export const commercialApi = {
     const d = await requestJson<{ billPayments: any[] }>(`/api/bill-payments${buildQuery({ vendorId })}`);
     return d.billPayments;
   },
-  async recordBillPayment(payload: any) {
+  async recordBillPayment(payload: any, idempotencyKey?: string) {
     const d = await requestJson<any>('/api/bill-payments', {
       method: 'POST',
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
       body: JSON.stringify(payload),
     });
     emitAccountingUpdated();
+    if (d.approvalRequired) return { approvalRequired: true, approvalRequest: d.approvalRequest, message: d.message } as any;
     return d.billPayment;
   },
   async voidBillPayment(id: number, reason?: string) {
@@ -724,6 +761,51 @@ export const commercialApi = {
     const d = await requestJson<{ report: any }>(`/api/reports/ap-aging${buildQuery({ asOfDate })}`);
     return d.report;
   },
+  async getFinancialReport() {
+    const d = await requestJson<{ report: any }>('/api/reports/financial');
+    return d.report;
+  },
+  /** Download the audited invoice-ledger CSV (cookie session; GET, no CSRF). */
+  async exportLedgerCsv(): Promise<string> {
+    const res = await fetch('/api/reports/export', { credentials: 'include' });
+    if (!res.ok) throw new Error(`Export failed (${res.status})`);
+    return res.text();
+  },
+  async listPaymentTerms(): Promise<any[]> {
+    const d = await requestJson<{ terms: any[] }>('/api/payment-terms');
+    return d.terms || [];
+  },
+  /** Send reminders for all overdue invoices matching an enabled rule (no recent reminder). */
+  async processDueReminders(): Promise<{ processed: number; sent: number; skipped: number }> {
+    const d = await requestJson<any>('/api/invoices/reminders/process-due', { method: 'POST' });
+    emitAccountingUpdated();
+    return d;
+  },
+  /** Re-queue a failed/sent email for redelivery. */
+  async resendEmail(emailLogId: number): Promise<void> {
+    await requestJson<any>(`/api/invoices/reminders/${emailLogId}/resend`, { method: 'POST' });
+    emitAccountingUpdated();
+  },
+  async createReminderRule(payload: { daysFromDue: number; subject: string; body: string; enabled?: boolean; channel?: string }): Promise<any> {
+    const d = await requestJson<any>('/api/invoices/reminder-rules', { method: 'POST', body: JSON.stringify(payload) });
+    emitAccountingUpdated();
+    return d.rule;
+  },
+  async deleteReminderRule(id: number): Promise<void> {
+    await requestJson<any>(`/api/invoices/reminder-rules/${id}`, { method: 'DELETE' });
+    emitAccountingUpdated();
+  },
+  /** Convert an estimate into a production job. */
+  async createJobFromEstimate(id: number): Promise<any> {
+    const d = await requestJson<any>(`/api/estimates/${id}/create-job`, { method: 'POST' });
+    emitAccountingUpdated();
+    return d;
+  },
+  async dismissDuplicateBankTransaction(id: number) {
+    const d = await requestJson<any>(`/api/banking/transactions/${id}/dismiss-duplicate`, { method: 'POST' });
+    emitAccountingUpdated();
+    return d;
+  },
 
   // Banking & Reconciliation
   async listBankAccounts(): Promise<ApiBankAccount[]> {
@@ -742,9 +824,10 @@ export const commercialApi = {
     const d = await requestJson<{ transactions: ApiBankTransaction[] }>(`/api/banking/transactions${buildQuery(params)}`);
     return d.transactions;
   },
-  async recordExpenseOrCheck(payload: any) {
+  async recordExpenseOrCheck(payload: any, idempotencyKey?: string) {
     const d = await requestJson<{ transaction: ApiBankTransaction }>('/api/banking/expenses', {
       method: 'POST',
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
       body: JSON.stringify(payload),
     });
     emitAccountingUpdated();
@@ -757,25 +840,28 @@ export const commercialApi = {
     });
     return d;
   },
-  async recordDeposit(payload: any) {
+  async recordDeposit(payload: any, idempotencyKey?: string) {
     const d = await requestJson<{ transaction: ApiBankTransaction }>('/api/banking/deposits', {
       method: 'POST',
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
       body: JSON.stringify(payload),
     });
     emitAccountingUpdated();
     return d.transaction;
   },
-  async recordTransfer(payload: any) {
+  async recordTransfer(payload: any, idempotencyKey?: string) {
     const d = await requestJson<any>('/api/banking/transfers', {
       method: 'POST',
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
       body: JSON.stringify(payload),
     });
     emitAccountingUpdated();
     return d;
   },
-  async voidBankTransaction(id: number, reason?: string) {
+  async voidBankTransaction(id: number, reason?: string, idempotencyKey?: string) {
     const d = await requestJson<any>(`/api/banking/transactions/${id}/void`, {
       method: 'POST',
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
       body: JSON.stringify({ reason }),
     });
     emitAccountingUpdated();
@@ -923,6 +1009,8 @@ export const commercialApi = {
     assetAccountId?: number;
     cogsAccountId?: number;
     incomeAccountId?: number;
+    bomLines?: { rawMaterialItemId: number; quantityPerUnit: string | number; notes?: string | null }[];
+    variants?: { sku: string; name?: string }[];
   }) {
     const d = await requestJson<{ item: any }>('/api/inventory', {
       method: 'POST',
@@ -930,6 +1018,74 @@ export const commercialApi = {
     });
     emitAccountingUpdated();
     return d.item;
+  },
+
+  /** Replace an item's bill of materials (server-authoritative). */
+  async setInventoryItemBom(
+    id: number,
+    bomLines: { rawMaterialItemId: number; quantityPerUnit: string | number; notes?: string | null }[]
+  ) {
+    const d = await requestJson<{ itemId: number; componentCount: number }>(`/api/inventory/${id}/bom`, {
+      method: 'PUT',
+      body: JSON.stringify({ bomLines }),
+    });
+    emitAccountingUpdated();
+    return d;
+  },
+  async getWallet(walletId: number) {
+    const d = await requestJson<any>(`/api/wallets/${walletId}`);
+    return d;
+  },
+  async getWalletTransactions(walletId: number) {
+    const d = await requestJson<any>(`/api/wallets/${walletId}/transactions`);
+    return d;
+  },
+  async getWalletReconciliation(walletId: number) {
+    const d = await requestJson<any>(`/api/wallets/${walletId}/reconciliation`);
+    return d.items || [];
+  },
+  async refundWallet(walletId: number, payload: { customerId: number; amount: string | number; bankAccountId: number; txnDate?: string; referenceNumber?: string; memo?: string; idempotencyKey?: string }) {
+    const d = await requestJson<any>(`/api/wallets/${walletId}/refunds`, {
+      method: 'POST',
+      headers: payload.idempotencyKey ? { 'Idempotency-Key': payload.idempotencyKey } : undefined,
+      body: JSON.stringify(payload),
+    });
+    emitAccountingUpdated();
+    return d;
+  },
+  async setWalletStatus(walletId: number, status: 'active' | 'frozen' | 'closed', reason?: string) {
+    const d = await requestJson<any>(`/api/wallets/${walletId}/status`, { method: 'PATCH', body: JSON.stringify({ status, reason }) });
+    emitAccountingUpdated();
+    return d;
+  },
+  async allocateWalletToContract(walletId: number, payload: { customerId: number; contractId: number; amount: string | number; currencyCode?: string; notes?: string; idempotencyKey?: string }) {
+    const d = await requestJson<any>(`/api/wallets/${walletId}/allocations`, {
+      method: 'POST',
+      headers: payload.idempotencyKey ? { 'Idempotency-Key': payload.idempotencyKey } : undefined,
+      body: JSON.stringify(payload),
+    });
+    emitAccountingUpdated();
+    return d;
+  },
+  async applyWalletToInvoice(walletId: number, payload: { customerId: number; invoiceId: number; amount: string | number; txnDate?: string; memo?: string; idempotencyKey?: string }) {
+    const d = await requestJson<any>(`/api/wallets/${walletId}/payments`, {
+      method: 'POST',
+      headers: payload.idempotencyKey ? { 'Idempotency-Key': payload.idempotencyKey } : undefined,
+      body: JSON.stringify(payload),
+    });
+    emitAccountingUpdated();
+    return d;
+  },
+  async setInventoryItemVariants(
+    id: number,
+    variants: { sku: string; name?: string; unitCost?: number; salesPrice?: number; onHand?: number; reorderPoint?: number }[]
+  ) {
+    const d = await requestJson<{ itemId: number; variantCount: number }>(`/api/inventory/${id}/variants`, {
+      method: 'PUT',
+      body: JSON.stringify({ variants }),
+    });
+    emitAccountingUpdated();
+    return d;
   },
 
   /** Update inventory item master data (server-owned). */
@@ -945,6 +1101,9 @@ export const commercialApi = {
       purchaseUnit?: string | null;
       usageUnit?: string | null;
       conversionFactor?: string | number | null;
+      cogsAccountId?: number | null;
+      incomeAccountId?: number | null;
+      assetAccountId?: number | null;
     }
   ) {
     const d = await requestJson<{ item: any }>(`/api/inventory/${id}`, {

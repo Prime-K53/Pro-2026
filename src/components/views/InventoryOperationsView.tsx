@@ -156,7 +156,7 @@ export const InventoryOperationsView: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {reorder.items.slice(0, 10).map((r: any, i: number) => (
+              {reorder.items.filter((r: any) => r.needsReorder).slice(0, 10).map((r: any, i: number) => (
                 <tr key={i}>
                   <td className="font-mono font-semibold">{r.sku}</td>
                   <td>{r.name}</td>
@@ -313,7 +313,7 @@ export const InventoryOperationsView: React.FC = () => {
               {tab === 'movements' &&
                 (data?.movements || []).map((m: any, i: number) => (
                   <tr key={i}>
-                    <td className="font-mono">{String(m.created_at ?? m.date ?? '').slice(0, 10)}</td>
+                    <td className="font-mono">{String(m.movement_at ?? m.created_at ?? m.date ?? '').slice(0, 10)}</td>
                     <td>{m.movement_type ?? m.type}</td>
                     <td className="text-right font-mono tabular-nums">{Number(m.quantity_delta ?? 0)}</td>
                     <td className="text-right font-mono tabular-nums">{formatCurrency(Number(m.unit_cost ?? 0), currency)}</td>
@@ -324,7 +324,7 @@ export const InventoryOperationsView: React.FC = () => {
               {tab === 'ledger' &&
                 (data?.ledger || []).map((m: any, i: number) => (
                   <tr key={i}>
-                    <td className="font-mono">{String(m.created_at ?? m.date ?? '').slice(0, 10)}</td>
+                    <td className="font-mono">{String(m.movement_at ?? m.created_at ?? m.date ?? '').slice(0, 10)}</td>
                     <td>{m.movement_type ?? m.type}</td>
                     <td className="text-right font-mono tabular-nums">{Number(m.quantity_delta ?? 0)}</td>
                     <td className="text-right font-mono tabular-nums">{Number(m.balance_qty ?? 0)}</td>
@@ -333,10 +333,10 @@ export const InventoryOperationsView: React.FC = () => {
               {tab === 'bom' &&
                 (data?.components || []).map((c: any, i: number) => (
                   <tr key={i}>
-                    <td className="font-mono font-semibold">{c.sku ?? c.component_sku}</td>
-                    <td>{c.name ?? c.component_name}</td>
-                    <td className="text-right font-mono tabular-nums">{Number(c.quantity ?? 0)}</td>
-                    <td className="text-right font-mono tabular-nums">{formatCurrency(Number(c.unit_cost ?? 0), currency)}</td>
+                    <td className="font-mono font-semibold">{c.raw_material_sku ?? c.sku ?? c.component_sku}</td>
+                    <td>{c.raw_material_name ?? c.name ?? c.component_name}</td>
+                    <td className="text-right font-mono tabular-nums">{Number(c.quantity_per_unit ?? c.quantity ?? 0)}</td>
+                    <td className="text-right font-mono tabular-nums">{formatCurrency(Number(c.raw_material_avg_cost ?? c.unit_cost ?? 0), currency)}</td>
                   </tr>
                 ))}
               {tab === 'consumption' &&
@@ -344,17 +344,17 @@ export const InventoryOperationsView: React.FC = () => {
                   <tr key={i}>
                     <td className="font-mono font-semibold">{j.job_number ?? j.jobNumber}</td>
                     <td>{j.title ?? j.name}</td>
-                    <td className="text-right font-mono tabular-nums">{Number(j.quantity ?? j.qty_used ?? 0)}</td>
+                    <td className="text-right font-mono tabular-nums">{Number(j.issued_usage_qty ?? j.quantity ?? j.qty_used ?? 0)}</td>
                     <td className="font-mono">{String(j.date ?? j.created_at ?? '').slice(0, 10)}</td>
                   </tr>
                 ))}
               {tab === 'suppliers' &&
                 (data?.vendors || []).map((v: any, i: number) => (
                   <tr key={i}>
-                    <td>{v.name ?? v.vendor_name}</td>
-                    <td className="text-right font-mono tabular-nums">{formatCurrency(Number(v.total ?? 0), currency)}</td>
-                    <td className="text-right font-mono tabular-nums">{Number(v.quantity ?? 0)}</td>
-                    <td className="font-mono">{String(v.last_purchase ?? v.lastDate ?? '').slice(0, 10)}</td>
+                    <td>{v.vendorName ?? v.name ?? v.vendor_name}</td>
+                    <td className="text-right font-mono tabular-nums">{formatCurrency(Number(v.totalValue ?? v.total ?? 0), currency)}</td>
+                    <td className="text-right font-mono tabular-nums">{Number(v.totalQuantity ?? v.quantity ?? 0)}</td>
+                    <td className="font-mono">{String(v.lastPurchaseDate ?? v.last_purchase ?? v.lastDate ?? '').slice(0, 10)}</td>
                   </tr>
                 ))}
               {((tab === 'movements' && (data?.movements || []).length === 0) ||

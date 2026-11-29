@@ -5,7 +5,6 @@ import { Account, PrintingContract, ContractAssessmentMilestone } from '../../ty
 import { formatCurrency } from '../../utils/currency';
 import { printingApi } from '../../services/printingApi';
 import {
-  X,
   DollarSign,
   Wallet,
   History,
@@ -19,6 +18,7 @@ import {
   Save,
   Ban,
 } from 'lucide-react';
+import { ModalHeader, ModalShell } from '../common/ui';
 
 const ModalFrame: React.FC<{
   title: string;
@@ -28,42 +28,31 @@ const ModalFrame: React.FC<{
   children: React.ReactNode;
   footer?: React.ReactNode;
   width?: string;
-}> = ({ title, subtitle, icon, onClose, children, footer, width = 'max-w-lg' }) => (
-  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-    <div
-      className={`flex max-h-[92vh] w-full ${width} flex-col overflow-hidden rounded-xl border border-slate-300 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900`}
-    >
-      <div className="flex items-center justify-between bg-[#0f3d63] px-5 py-3 text-white">
-        <div className="flex items-center gap-2">
-          {icon}
-          <div>
-            <div className="text-sm font-bold">{title}</div>
-            {subtitle && <div className="text-[11px] text-white/70">{subtitle}</div>}
-          </div>
-        </div>
-        <button onClick={onClose} className="p-1 text-white/80 hover:text-white" aria-label="Close">
-          <X className="h-5 w-5" />
-        </button>
-      </div>
-      <div className="flex-1 overflow-y-auto p-5 text-xs">{children}</div>
+}> = ({ title, subtitle, icon, onClose, children, footer, width = 'max-w-lg' }) => {
+  const titleId = React.useId();
+  const size =
+    width === 'max-w-4xl' ? '4xl' : width === 'max-w-3xl' ? '3xl' : width === 'max-w-2xl' ? '2xl' : width === 'max-w-md' ? 'md' : 'lg';
+  return (
+    <ModalShell open onClose={onClose} size={size} titleId={titleId}>
+      <ModalHeader title={title} subtitle={subtitle} icon={icon} onClose={onClose} titleId={titleId} />
+      <div className="min-h-0 flex-1 overflow-y-auto p-5 text-body">{children}</div>
       {footer && (
-        <div className="flex items-center justify-end gap-3 border-t border-slate-200 px-5 py-3 dark:border-slate-800">
+        <div className="modal-foot flex flex-wrap items-center justify-end gap-3 border-t border-[#dfe7e5] px-[22px] py-3.5 dark:border-white/10">
           {footer}
         </div>
       )}
-    </div>
-  </div>
-);
+    </ModalShell>
+  );
+};
 
 const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div className="space-y-1">
-    <label className="font-semibold text-slate-700 dark:text-slate-300">{label}</label>
+    <span className="app-label">{label}</span>
     {children}
   </div>
 );
 
-const inputCls =
-  'w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100';
+const inputCls = 'app-input';
 
 const Btn: React.FC<{
   onClick: () => void;
@@ -73,18 +62,17 @@ const Btn: React.FC<{
   type?: 'button' | 'submit';
 }> = ({ onClick, children, variant = 'primary', disabled, type = 'button' }) => {
   const cls: Record<string, string> = {
-    primary: 'bg-blue-600 hover:bg-blue-500 text-white',
-    success: 'bg-emerald-600 hover:bg-emerald-500 text-white',
-    danger: 'bg-rose-600 hover:bg-rose-500 text-white',
-    ghost:
-      'border border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800',
+    primary: 'btn modal-btn-primary',
+    success: 'btn modal-btn-primary',
+    danger: 'btn modal-btn-danger',
+    ghost: 'btn btn-secondary modal-btn-secondary',
   };
   return (
     <button
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className={`rounded-lg px-4 py-2 font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${cls[variant]}`}
+      className={`${cls[variant]} disabled:cursor-not-allowed disabled:opacity-50`}
     >
       {children}
     </button>
@@ -249,7 +237,7 @@ export const AddAssessmentModal: React.FC<{ contract: PrintingContract; onClose:
           />
         </Field>
         {Number(agreedAmount) > remainingAllocatable && (
-          <p className="text-xs text-rose-600">
+          <p className="text-body text-rose-600">
             Amount exceeds the {remainingAllocatable.toFixed(2)} still allocatable against the prepaid total.
           </p>
         )}
@@ -341,7 +329,7 @@ export const RemoveAssessmentModal: React.FC<{ contract: PrintingContract; onClo
         </div>
       ) : (
         <div className="space-y-3">
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-2xs text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300">
             Removing an assessment reduces the agreed assessment count. Completed/deducted assessments cannot be removed.
           </div>
           <Field label="Select Assessment to Remove">
@@ -486,26 +474,26 @@ export const ContractInfoModal: React.FC<{
         <div className="space-y-4">
           <div className="grid grid-cols-3 gap-3">
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-850">
-              <div className="text-[10px] font-bold uppercase text-slate-500">Prepaid</div>
+              <div className="text-2xs font-bold uppercase text-slate-500">Prepaid</div>
               <div className="mt-1 font-mono text-base font-bold text-slate-900 dark:text-white">
                 {formatCurrency(contract.totalPrepaidAmount, currency)}
               </div>
             </div>
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-850">
-              <div className="text-[10px] font-bold uppercase text-slate-500">Deducted</div>
+              <div className="text-2xs font-bold uppercase text-slate-500">Deducted</div>
               <div className="mt-1 font-mono text-base font-bold text-blue-600 dark:text-blue-400">
                 {formatCurrency(deducted, currency)}
               </div>
             </div>
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-850">
-              <div className="text-[10px] font-bold uppercase text-slate-500">Remaining</div>
+              <div className="text-2xs font-bold uppercase text-slate-500">Remaining</div>
               <div className="mt-1 font-mono text-base font-bold text-emerald-600 dark:text-emerald-400">
                 {formatCurrency(contract.remainingBalance, currency)}
               </div>
             </div>
           </div>
           <div>
-            <div className="mb-1.5 flex justify-between text-[11px] text-slate-600 dark:text-slate-400">
+            <div className="mb-1.5 flex justify-between text-2xs text-slate-600 dark:text-slate-400">
               <span>
                 Assessments completed: {contract.completedAssessments} of {contract.totalAssessments}
               </span>
@@ -516,10 +504,10 @@ export const ContractInfoModal: React.FC<{
             </div>
           </div>
           <div className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
-            <div className="mb-1 flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-500">
+            <div className="mb-1 flex items-center gap-1.5 text-2xs font-bold uppercase text-slate-500">
               <Landmark className="h-3.5 w-3.5" /> General Ledger Accounts
             </div>
-            <div className="space-y-1 font-mono text-[11px]">
+            <div className="space-y-1 font-mono text-2xs">
               <div className="flex justify-between">
                 <span className="text-slate-500">#{contract.liabilityAccountId ?? 2250} Unearned Contract Revenue</span>
                 <span>{formatCurrency(contract.remainingBalance, currency)}</span>
@@ -561,8 +549,8 @@ export const ContractInfoModal: React.FC<{
               let running = contract.totalPrepaidAmount;
               return (
                 <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
-                  <table className="w-full text-left text-[11px]">
-                    <thead className="bg-slate-50 text-[10px] font-bold uppercase text-slate-500 dark:bg-slate-800/60">
+                  <table className="w-full text-left text-2xs">
+                    <thead className="bg-slate-50 text-2xs font-bold uppercase text-slate-500 dark:bg-slate-800/60">
                       <tr>
                         <th className="px-3 py-2">Date</th>
                         <th className="px-3 py-2">Details</th>
@@ -579,7 +567,7 @@ export const ContractInfoModal: React.FC<{
                             <td className="whitespace-nowrap px-3 py-2">{t.date}</td>
                             <td className="px-3 py-2 font-sans">
                               <div className="font-semibold text-slate-800 dark:text-slate-200">{t.payee || t.memo || t.type}</div>
-                              {t.memo && <div className="text-[10px] text-slate-500">{t.memo}</div>}
+                              {t.memo && <div className="text-2xs text-slate-500">{t.memo}</div>}
                             </td>
                             <td className={`px-3 py-2 text-right font-semibold ${isDeposit ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                               {isDeposit ? '+' : '−'}
@@ -607,10 +595,10 @@ export const ContractInfoModal: React.FC<{
               </div>
               <div className="pb-4">
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-[11px] text-slate-500">{e.date}</span>
-                  <span className="text-[12px] font-semibold text-slate-800 dark:text-slate-200">{e.label}</span>
+                  <span className="font-mono text-2xs text-slate-500">{e.date}</span>
+                  <span className="text-caption font-semibold text-slate-800 dark:text-slate-200">{e.label}</span>
                 </div>
-                {e.detail && <div className="text-[11px] text-slate-500">{e.detail}</div>}
+                {e.detail && <div className="text-2xs text-slate-500">{e.detail}</div>}
               </div>
             </div>
           ))}
@@ -619,8 +607,8 @@ export const ContractInfoModal: React.FC<{
 
       {mode === 'progress' && (
         <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
-          <table className="w-full text-left text-[11px]">
-            <thead className="bg-slate-50 text-[10px] font-bold uppercase text-slate-500 dark:bg-slate-800/60">
+          <table className="w-full text-left text-2xs">
+            <thead className="bg-slate-50 text-2xs font-bold uppercase text-slate-500 dark:bg-slate-800/60">
               <tr>
                 <th className="px-3 py-2">Assessment</th>
                 <th className="px-3 py-2 text-center">Jobs</th>
@@ -639,7 +627,7 @@ export const ContractInfoModal: React.FC<{
                       <div className="font-semibold text-slate-800 dark:text-slate-200">
                         #{a.assessmentNumber} · {a.label}
                       </div>
-                      <div className="text-[10px] text-slate-500">Scheduled {a.scheduledDate}</div>
+                      <div className="text-2xs text-slate-500">Scheduled {a.scheduledDate}</div>
                     </td>
                     <td className="px-3 py-2 text-center">{s.papersCount}</td>
                     <td className="px-3 py-2 text-right">{s.sheets.toLocaleString()}</td>
@@ -672,8 +660,7 @@ export const ContractInfoModal: React.FC<{
  * top-up and renewal (G-03, G-04, G-18, G-21, G-22).
  * ------------------------------------------------------------------ */
 
-const inputClsModal =
-  'w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950';
+const inputClsModal = 'app-input';
 
 function newIdempotencyKey(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
@@ -726,7 +713,7 @@ export const FundContractModal: React.FC<{ contract: PrintingContract; onClose: 
       }
     >
       <div className="space-y-3">
-        <div className="rounded-lg border border-slate-300 bg-slate-50 p-3 text-sm dark:border-slate-700 dark:bg-slate-900">
+        <div className="rounded-lg border border-slate-300 bg-slate-50 p-3 text-body dark:border-slate-700 dark:bg-slate-900">
           <div className="flex justify-between">
             <span className="text-slate-500">Prepaid total</span>
             <span className="font-mono font-semibold">{required.toFixed(2)}</span>
@@ -740,11 +727,11 @@ export const FundContractModal: React.FC<{ contract: PrintingContract; onClose: 
             <span className="font-mono font-bold text-emerald-600">{shortfall.toFixed(2)}</span>
           </div>
         </div>
-        <p className="text-xs text-slate-500">
+        <p className="text-body text-slate-500">
           This moves cash out of the customer wallet into the contract retainer liability. The contract stays a
           draft until it is accepted, approved and activated.
         </p>
-        {error && <p className="text-xs font-semibold text-rose-600">{error}</p>}
+        {error && <p className="text-body font-semibold text-rose-600">{error}</p>}
       </div>
     </ModalFrame>
   );
@@ -799,7 +786,7 @@ export const ActivationRequestModal: React.FC<{ contract: PrintingContract; onCl
       }
     >
       <div className="space-y-3">
-        <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-xs text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40">
+        <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-body text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40">
           Activation requires, in order: customer acceptance, wallet funding of the full retainer, and an
           approved activation request. The checklist on the contract record shows what is still missing.
         </div>
@@ -811,7 +798,7 @@ export const ActivationRequestModal: React.FC<{ contract: PrintingContract; onCl
             className={inputClsModal}
           />
         </Field>
-        {error && <p className="text-xs font-semibold text-rose-600">{error}</p>}
+        {error && <p className="text-body font-semibold text-rose-600">{error}</p>}
       </div>
     </ModalFrame>
   );
@@ -876,7 +863,7 @@ export const CancelContractModal: React.FC<{ contract: PrintingContract; onClose
         {remaining > 0 ? (
           <>
             <div className="space-y-2">
-              <label className="flex items-center gap-2 text-sm">
+              <label className="flex items-center gap-2 text-body">
                 <input
                   type="radio"
                   checked={mode === 'refund'}
@@ -885,7 +872,7 @@ export const CancelContractModal: React.FC<{ contract: PrintingContract; onClose
                 />
                 Refund {remaining.toFixed(2)} to the school
               </label>
-              <label className="flex items-center gap-2 text-sm">
+              <label className="flex items-center gap-2 text-body">
                 <input
                   type="radio"
                   checked={mode === 'forfeit'}
@@ -911,14 +898,14 @@ export const CancelContractModal: React.FC<{ contract: PrintingContract; onClose
                 </select>
               </Field>
             )}
-            <p className="text-xs text-slate-500">
+            <p className="text-body text-slate-500">
               {mode === 'refund'
                 ? `Posts Dr Unearned Contract Revenue ${remaining.toFixed(2)} / Cr Bank ${remaining.toFixed(2)}.`
                 : `Posts Dr Unearned Contract Revenue ${remaining.toFixed(2)} / Cr Other Income ${remaining.toFixed(2)}.`}
             </p>
           </>
         ) : (
-          <p className="text-sm text-slate-500">
+          <p className="text-body text-slate-500">
             The retainer is fully consumed. Cancelling records the closure without a journal entry.
           </p>
         )}
@@ -930,7 +917,7 @@ export const CancelContractModal: React.FC<{ contract: PrintingContract; onClose
             className={inputClsModal}
           />
         </Field>
-        {error && <p className="text-xs font-semibold text-rose-600">{error}</p>}
+        {error && <p className="text-body font-semibold text-rose-600">{error}</p>}
       </div>
     </ModalFrame>
   );
@@ -996,7 +983,7 @@ export const TopUpContractModal: React.FC<{ contract: PrintingContract; onClose:
       }
     >
       <div className="space-y-3">
-        <div className="rounded-lg border border-slate-300 bg-slate-50 p-3 text-sm dark:border-slate-700 dark:bg-slate-900">
+        <div className="rounded-lg border border-slate-300 bg-slate-50 p-3 text-body dark:border-slate-700 dark:bg-slate-900">
           <div className="flex justify-between">
             <span className="text-slate-500">Current prepaid total</span>
             <span className="font-mono font-semibold">
@@ -1052,11 +1039,11 @@ export const TopUpContractModal: React.FC<{ contract: PrintingContract; onClose:
             placeholder="Optional reference"
           />
         </Field>
-        <p className="text-xs text-slate-500">
+        <p className="text-body text-slate-500">
           Posts Dr Bank / Cr Unearned Contract Revenue and adds the amount to both the prepaid total and the
           remaining balance.
         </p>
-        {error && <p className="text-xs font-semibold text-rose-600">{error}</p>}
+        {error && <p className="text-body font-semibold text-rose-600">{error}</p>}
       </div>
     </ModalFrame>
   );
@@ -1142,11 +1129,11 @@ export const RenewContractModal: React.FC<{ contract: PrintingContract; onClose:
             />
           </Field>
         </div>
-        <p className="text-xs text-slate-500">
+        <p className="text-body text-slate-500">
           A renewal is a new agreement: it needs a real new deposit and produces a new draft contract. The
           original contract is left unchanged.
         </p>
-        {error && <p className="text-xs font-semibold text-rose-600">{error}</p>}
+        {error && <p className="text-body font-semibold text-rose-600">{error}</p>}
       </div>
     </ModalFrame>
   );
@@ -1224,9 +1211,9 @@ export const AmendmentsModal: React.FC<{
     >
       <div className="space-y-3">
         {loading ? (
-          <p className="text-xs text-slate-500">Loading amendments…</p>
+          <p className="text-body text-slate-500">Loading amendments…</p>
         ) : amendments.length === 0 ? (
-          <p className="text-xs text-slate-500">No amendments have been raised for this contract.</p>
+          <p className="text-body text-slate-500">No amendments have been raised for this contract.</p>
         ) : (
           <ul className="space-y-2">
             {amendments.map((a: any) => (
@@ -1235,15 +1222,15 @@ export const AmendmentsModal: React.FC<{
                 className="rounded-lg border border-slate-200 p-3 dark:border-slate-700"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[11px] text-slate-500">
+                  <span className="font-mono text-2xs text-slate-500">
                     #{a.id} · {a.amendmentType || a.type || 'amendment'}
                   </span>
-                  <span className={`text-[11px] font-bold ${statusCls[a.status] || 'text-slate-500'}`}>
+                  <span className={`text-2xs font-bold ${statusCls[a.status] || 'text-slate-500'}`}>
                     {a.status}
                   </span>
                 </div>
                 {a.description && (
-                  <p className="mt-1 text-xs text-slate-700 dark:text-slate-300">{a.description}</p>
+                  <p className="mt-1 text-body text-slate-700 dark:text-slate-300">{a.description}</p>
                 )}
                 {a.status === 'pending' && canDecide && (
                   <div className="mt-2 flex gap-2">
@@ -1264,7 +1251,7 @@ export const AmendmentsModal: React.FC<{
                   </div>
                 )}
                 {a.status === 'pending' && !canDecide && (
-                  <p className="mt-1 text-[11px] text-slate-500">
+                  <p className="mt-1 text-2xs text-slate-500">
                     Awaiting approval by an authorised approver.
                   </p>
                 )}
@@ -1272,7 +1259,7 @@ export const AmendmentsModal: React.FC<{
             ))}
           </ul>
         )}
-        {error && <p className="text-xs font-semibold text-rose-600">{error}</p>}
+        {error && <p className="text-body font-semibold text-rose-600">{error}</p>}
       </div>
     </ModalFrame>
   );
@@ -1324,7 +1311,7 @@ export const VoidContractModal: React.FC<{
       }
     >
       <div className="space-y-3">
-        <div className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-800 dark:bg-rose-950/40">
+        <div className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-body text-rose-800 dark:border-rose-800 dark:bg-rose-950/40">
           Voiding is a compensating reversal for a contract raised in error. Any unallocated retainer is
           returned to the customer wallet (no bank refund, no forfeiture). A contract with completed
           assessments cannot be voided — cancel it instead. This action is terminal.
@@ -1338,7 +1325,7 @@ export const VoidContractModal: React.FC<{
             className={inputClsModal}
           />
         </Field>
-        {error && <p className="text-xs font-semibold text-rose-600">{error}</p>}
+        {error && <p className="text-body font-semibold text-rose-600">{error}</p>}
       </div>
     </ModalFrame>
   );
@@ -1444,7 +1431,7 @@ export const RecordAcceptanceModal: React.FC<{
             />
           </Field>
         </div>
-        {error && <p className="text-xs font-semibold text-rose-600">{error}</p>}
+        {error && <p className="text-body font-semibold text-rose-600">{error}</p>}
       </div>
     </ModalFrame>
   );
@@ -1528,7 +1515,7 @@ export const SignContractModal: React.FC<{
       }
     >
       <div className="space-y-3">
-        <ul className="space-y-1 text-xs">
+        <ul className="space-y-1 text-body">
           <li className={companySigned ? 'text-emerald-600' : 'text-slate-500'}>
             {companySigned ? '✔ Company signed' : '○ Company signature pending'}
           </li>
@@ -1559,11 +1546,11 @@ export const SignContractModal: React.FC<{
             </Field>
           </>
         ) : (
-          <p className="text-xs font-semibold text-emerald-600">
+          <p className="text-body font-semibold text-emerald-600">
             Both parties have signed. The ceremony is complete.
           </p>
         )}
-        {error && <p className="text-xs font-semibold text-rose-600">{error}</p>}
+        {error && <p className="text-body font-semibold text-rose-600">{error}</p>}
       </div>
     </ModalFrame>
   );
@@ -1616,9 +1603,9 @@ export const ReconciliationView: React.FC<{ onClose: () => void }> = ({ onClose 
     >
       <div className="space-y-4">
         {loading ? (
-          <p className="text-xs text-slate-500">Loading reconciliation…</p>
+          <p className="text-body text-slate-500">Loading reconciliation…</p>
         ) : error ? (
-          <p className="text-xs font-semibold text-rose-600">{error}</p>
+          <p className="text-body font-semibold text-rose-600">{error}</p>
         ) : (
           <>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -1632,7 +1619,7 @@ export const ReconciliationView: React.FC<{ onClose: () => void }> = ({ onClose 
                   key={k.label}
                   className="rounded-lg border border-slate-200 p-3 text-center dark:border-slate-700"
                 >
-                  <div className="text-[10px] font-bold uppercase text-slate-500">{k.label}</div>
+                  <div className="text-2xs font-bold uppercase text-slate-500">{k.label}</div>
                   <div className="font-mono text-lg font-bold text-slate-900 dark:text-white">
                     {k.value}
                   </div>
@@ -1641,14 +1628,14 @@ export const ReconciliationView: React.FC<{ onClose: () => void }> = ({ onClose 
             </div>
 
             {totals?.discrepancies > 0 && (
-              <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40">
+              <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-body text-amber-900 dark:border-amber-800 dark:bg-amber-950/40">
                 {totals.discrepancies} contract(s) show a discrepancy (credit balance or a completed
                 contract with funds remaining).
               </div>
             )}
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-[11px]">
+              <table className="w-full text-left text-2xs">
                 <thead className="text-slate-500 uppercase">
                   <tr>
                     <th className="py-1 pr-3">Customer</th>

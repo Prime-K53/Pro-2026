@@ -414,19 +414,19 @@ export const DocumentPreviewModal: React.FC = () => {
       aria-modal="true"
       aria-label={`${previewDocument.title} ${previewDocument.documentNumber}`}
     >
-      <div className="w-full max-w-4xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-xl shadow-2xl border border-slate-300 dark:border-slate-800 overflow-hidden flex flex-col max-h-[92vh] animate-modal-enter document-preview-shell">
+      <div className="modal-themed flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white text-slate-900 shadow-[0_30px_80px_rgba(8,40,38,0.28)] animate-modal-enter document-preview-shell dark:border-white/10 dark:bg-[#0e2425] dark:text-slate-100">
         {/* Top Action Bar (Hidden when printing) */}
-        <div className="px-5 py-3 bg-[#0f3d63] dark:bg-slate-950 text-white flex flex-wrap items-center justify-between gap-3 no-print border-b border-slate-700/50">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <FileText className="w-4 h-4 text-amber-400 shrink-0" />
+        <div className="no-print relative flex flex-wrap items-center justify-between gap-3 border-b border-[#dfe7e5] bg-[linear-gradient(120deg,#0f4c4a_0%,#14706b_100%)] px-5 py-3 text-white dark:border-white/10">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <FileText className="w-4 h-4 text-amber-300 shrink-0" />
             <div className="truncate">
-              <span className="font-bold text-sm">{previewDocument.title}</span>
+              <span className="font-[DM_Serif_Display,serif] text-lg leading-tight">{previewDocument.title}</span>
               <span className="mx-2 text-white/40">·</span>
-              <span className="font-mono text-sm font-semibold text-amber-300">
+              <span className="font-mono text-body font-semibold text-amber-300">
                 {previewDocument.documentNumber}
               </span>
               <span className="mx-2 text-white/40">·</span>
-              <span className="text-xs text-slate-200 uppercase font-semibold">
+              <span className="text-2xs text-white/80 uppercase font-semibold tracking-[0.1em]">
                 {formatStatusLabel(previewDocument.status)}
               </span>
             </div>
@@ -438,7 +438,7 @@ export const DocumentPreviewModal: React.FC = () => {
                 type="button"
                 onClick={handleOpenLinkedInvoice}
                 disabled={busyAction !== null}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs border border-slate-600 transition-colors"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-semibold text-body border border-slate-600 transition-colors"
               >
                 {busyAction === 'linked' ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -461,7 +461,7 @@ export const DocumentPreviewModal: React.FC = () => {
                   type="button"
                   onClick={handleGenerateInvoice}
                   disabled={busyAction !== null}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition-colors"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-body transition-colors"
                 >
                   {busyAction === 'invoice' ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -477,7 +477,7 @@ export const DocumentPreviewModal: React.FC = () => {
                 type="button"
                 onClick={handleArchiveSnapshot}
                 disabled={busyAction !== null}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold text-xs transition-colors"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold text-body transition-colors"
                 title="Save an immutable HTML copy into All Documents Vault"
               >
                 {busyAction === 'archive' ? (
@@ -492,7 +492,7 @@ export const DocumentPreviewModal: React.FC = () => {
             <button
               type="button"
               onClick={handleDownload}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold text-xs transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold text-body transition-colors"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Download</span>
@@ -502,7 +502,7 @@ export const DocumentPreviewModal: React.FC = () => {
               type="button"
               onClick={handleGenerateQr}
               disabled={busyAction !== null || previewDocument.kind === 'attachment'}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold text-xs transition-colors disabled:opacity-50"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold text-body transition-colors disabled:opacity-50"
               title="Generate a public verification QR code for this document"
             >
               {busyAction === 'qr' ? (
@@ -516,7 +516,7 @@ export const DocumentPreviewModal: React.FC = () => {
             <button
               type="button"
               onClick={() => window.print()}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-body transition-colors"
             >
               <Printer className="w-3.5 h-3.5" />
               <span>Print / PDF</span>
@@ -535,7 +535,7 @@ export const DocumentPreviewModal: React.FC = () => {
 
         {/* Action Error Banner */}
         {actionError && (
-          <div className="px-5 py-2.5 bg-rose-50 dark:bg-rose-950/50 border-b border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs flex items-center justify-between no-print">
+          <div className="px-5 py-2.5 bg-rose-50 dark:bg-rose-950/50 border-b border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-body flex items-center justify-between no-print">
             <span className="flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>{actionError}</span>
@@ -550,7 +550,7 @@ export const DocumentPreviewModal: React.FC = () => {
         {qrDataUrl && (
           <div className="px-5 py-3 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 flex items-center gap-4 no-print">
             <img src={qrDataUrl} alt="Document verification QR code" className="h-24 w-24 rounded border border-slate-200 dark:border-slate-700" />
-            <div className="text-xs">
+            <div className="text-body">
               <div className="font-semibold text-slate-800 dark:text-slate-200">
                 Verification QR generated
               </div>
@@ -594,7 +594,7 @@ export const DocumentPreviewModal: React.FC = () => {
 
         {/* Internal Profitability Strip (Hidden on print & redacted when user lacks cost permission) */}
         {showCostStrip && (
-          <div className="px-8 py-2.5 bg-slate-100 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4 text-xs font-mono no-print">
+          <div className="px-8 py-2.5 bg-slate-100 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4 text-body font-mono no-print">
             <span className="font-sans font-semibold text-slate-600 dark:text-slate-300">
               Internal Profitability Check
             </span>
@@ -625,7 +625,7 @@ export const DocumentPreviewModal: React.FC = () => {
         )}
 
         {/* Printable Document Sheet */}
-        <div className="p-8 space-y-6 overflow-y-auto text-xs bg-white text-slate-900 document-print-sheet">
+        <div className="p-8 space-y-6 overflow-y-auto text-body bg-white text-slate-900 document-print-sheet">
           {/* Letterhead */}
           <div className="flex flex-wrap justify-between items-start gap-4 border-b-2 border-slate-900 pb-5">
             <div>
@@ -647,7 +647,7 @@ export const DocumentPreviewModal: React.FC = () => {
                 </div>
               )}
               {previewDocument.company.ein && (
-                <div className="text-[11px] font-mono text-slate-500 mt-0.5">
+                <div className="text-2xs font-mono text-slate-500 mt-0.5">
                   Tax ID / TPIN: {previewDocument.company.ein}
                 </div>
               )}
@@ -657,7 +657,7 @@ export const DocumentPreviewModal: React.FC = () => {
               <div className="text-2xl font-black text-[#0f3d63] tracking-tight">
                 {previewDocument.title}
               </div>
-              <div className="font-mono text-sm font-bold text-slate-900 mt-1">
+              <div className="font-mono text-body font-bold text-slate-900 mt-1">
                 {previewDocument.documentNumber}
               </div>
               <div className="text-slate-600 mt-1 font-mono">
@@ -665,13 +665,13 @@ export const DocumentPreviewModal: React.FC = () => {
                 {previewDocument.dueDate ? ` · Due: ${previewDocument.dueDate}` : ''}
               </div>
               <div className="mt-1 flex items-center justify-end gap-2 font-sans">
-                <span className={`font-bold text-[11px] uppercase ${getStatusColorClass(previewDocument.status)}`}>
+                <span className={`font-bold text-2xs uppercase ${getStatusColorClass(previewDocument.status)}`}>
                   {formatStatusLabel(previewDocument.status)}
                 </span>
                 {previewDocument.journalEntryNumber && (
                   <>
                     <span className="text-slate-300">·</span>
-                    <span className="font-mono text-[11px] text-slate-500">
+                    <span className="font-mono text-2xs text-slate-500">
                       GL: {previewDocument.journalEntryNumber}
                     </span>
                   </>
@@ -683,10 +683,10 @@ export const DocumentPreviewModal: React.FC = () => {
           {/* Counterparty & Terms Row */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
             <div>
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              <div className="text-2xs font-bold uppercase tracking-wider text-slate-400">
                 {previewDocument.counterparty.roleLabel}
               </div>
-              <div className="font-bold text-sm text-slate-900 mt-0.5">
+              <div className="font-bold text-body text-slate-900 mt-0.5">
                 {previewDocument.counterparty.name}
               </div>
               {previewDocument.counterparty.address && (
@@ -706,14 +706,14 @@ export const DocumentPreviewModal: React.FC = () => {
             <div className="sm:text-right space-y-1">
               {previewDocument.terms && (
                 <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-2">
+                  <span className="text-2xs font-bold uppercase tracking-wider text-slate-400 mr-2">
                     Terms:
                   </span>
                   <span className="font-semibold text-slate-800">{previewDocument.terms}</span>
                 </div>
               )}
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-2">
+                <span className="text-2xs font-bold uppercase tracking-wider text-slate-400 mr-2">
                   Currency:
                 </span>
                 <span className="font-mono font-semibold text-slate-800">
@@ -726,7 +726,7 @@ export const DocumentPreviewModal: React.FC = () => {
           {/* Attachment / Stored File Viewer */}
           {previewDocument.kind === 'attachment' && previewDocument.fileMeta && (
             <div className="space-y-4">
-              <div className="p-3 border border-slate-200 rounded-lg bg-slate-50 flex flex-wrap items-center justify-between gap-3 text-[11px] font-mono text-slate-600">
+              <div className="p-3 border border-slate-200 rounded-lg bg-slate-50 flex flex-wrap items-center justify-between gap-3 text-2xs font-mono text-slate-600">
                 <span>File: <strong className="text-slate-900 font-sans">{previewDocument.fileMeta.originalName}</strong></span>
                 <span>Type: {previewDocument.fileMeta.contentType}</span>
                 <span>Size: {(previewDocument.fileMeta.sizeBytes / 1024).toFixed(1)} KB</span>
@@ -748,7 +748,7 @@ export const DocumentPreviewModal: React.FC = () => {
                     className="w-full h-[520px] border border-slate-200 rounded-lg bg-white"
                   />
                 ) : (
-                  <pre className="p-4 border border-slate-200 rounded-lg bg-slate-50 text-slate-800 font-mono text-[11px] overflow-x-auto max-h-[500px] whitespace-pre-wrap">
+                  <pre className="p-4 border border-slate-200 rounded-lg bg-slate-50 text-slate-800 font-mono text-2xs overflow-x-auto max-h-[500px] whitespace-pre-wrap">
                     {previewDocument.fileMeta.textPreview}
                   </pre>
                 )
@@ -768,7 +768,7 @@ export const DocumentPreviewModal: React.FC = () => {
                 </div>
               ) : (
                 <div className="p-8 border border-slate-200 rounded-lg bg-slate-50 text-center space-y-2">
-                  <div className="font-bold text-sm text-slate-900">
+                  <div className="font-bold text-body text-slate-900">
                     Binary File Stored in Company Vault
                   </div>
                   <p className="text-slate-500">
@@ -784,7 +784,7 @@ export const DocumentPreviewModal: React.FC = () => {
             <div className="space-y-4">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 border border-slate-200 rounded-lg bg-slate-50 font-mono">
                 <div>
-                  <div className="font-sans text-[10px] font-bold uppercase text-slate-500">
+                  <div className="font-sans text-2xs font-bold uppercase text-slate-500">
                     Academic Year
                   </div>
                   <div className="font-bold text-slate-900 mt-0.5">
@@ -792,7 +792,7 @@ export const DocumentPreviewModal: React.FC = () => {
                   </div>
                 </div>
                 <div>
-                  <div className="font-sans text-[10px] font-bold uppercase text-slate-500">
+                  <div className="font-sans text-2xs font-bold uppercase text-slate-500">
                     Assessments Done
                   </div>
                   <div className="font-bold text-slate-900 mt-0.5 tabular-nums">
@@ -801,7 +801,7 @@ export const DocumentPreviewModal: React.FC = () => {
                   </div>
                 </div>
                 <div>
-                  <div className="font-sans text-[10px] font-bold uppercase text-slate-500">
+                  <div className="font-sans text-2xs font-bold uppercase text-slate-500">
                     Prepaid Total
                   </div>
                   <div className="font-bold text-slate-900 mt-0.5 tabular-nums">
@@ -809,7 +809,7 @@ export const DocumentPreviewModal: React.FC = () => {
                   </div>
                 </div>
                 <div>
-                  <div className="font-sans text-[10px] font-bold uppercase text-slate-500">
+                  <div className="font-sans text-2xs font-bold uppercase text-slate-500">
                     Remaining Retainer
                   </div>
                   <div className="font-bold text-blue-700 mt-0.5 tabular-nums">
@@ -819,11 +819,11 @@ export const DocumentPreviewModal: React.FC = () => {
               </div>
 
               <div>
-                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                <div className="text-2xs font-bold uppercase tracking-wider text-slate-500 mb-2">
                   Assessment Drawdown & Production Schedule
                 </div>
                 <table className="w-full text-left border-collapse border border-slate-200">
-                  <thead className="bg-slate-100 font-bold text-[10px] text-slate-600 uppercase border-b border-slate-200">
+                  <thead className="bg-slate-100 font-bold text-2xs text-slate-600 uppercase border-b border-slate-200">
                     <tr>
                       <th className="p-2 border-r border-slate-200 w-10">#</th>
                       <th className="p-2 border-r border-slate-200">ASSESSMENT MILESTONE</th>
@@ -844,7 +844,7 @@ export const DocumentPreviewModal: React.FC = () => {
                           {a.label}
                         </td>
                         <td className="p-2 border-r border-slate-200">{a.scheduledDate}</td>
-                        <td className="p-2 border-r border-slate-200 text-right text-[11px] text-slate-600">
+                        <td className="p-2 border-r border-slate-200 text-right text-2xs text-slate-600">
                           {a.estimatedSheets.toLocaleString()} shts /{' '}
                           {a.estimatedImpressions.toLocaleString()} imp
                         </td>
@@ -862,7 +862,7 @@ export const DocumentPreviewModal: React.FC = () => {
                             </span>
                           )}
                         </td>
-                        <td className="p-2 text-right font-mono text-[11px] text-blue-700">
+                        <td className="p-2 text-right font-mono text-2xs text-blue-700">
                           {a.linkedInvoiceNumber || (a.linkedInvoiceId ? `#${a.linkedInvoiceId}` : '—')}
                         </td>
                       </tr>
@@ -878,7 +878,7 @@ export const DocumentPreviewModal: React.FC = () => {
             <div className="space-y-4">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 border border-slate-200 rounded-lg bg-slate-50 font-mono">
                 <div>
-                  <div className="font-sans text-[10px] font-bold uppercase text-slate-500">
+                  <div className="font-sans text-2xs font-bold uppercase text-slate-500">
                     Assessment
                   </div>
                   <div className="font-sans font-bold text-slate-900 mt-0.5">
@@ -886,7 +886,7 @@ export const DocumentPreviewModal: React.FC = () => {
                   </div>
                 </div>
                 <div>
-                  <div className="font-sans text-[10px] font-bold uppercase text-slate-500">
+                  <div className="font-sans text-2xs font-bold uppercase text-slate-500">
                     Classes Covered
                   </div>
                   <div className="font-sans font-bold text-slate-900 mt-0.5">
@@ -894,7 +894,7 @@ export const DocumentPreviewModal: React.FC = () => {
                   </div>
                 </div>
                 <div>
-                  <div className="font-sans text-[10px] font-bold uppercase text-slate-500">
+                  <div className="font-sans text-2xs font-bold uppercase text-slate-500">
                     Total Learners
                   </div>
                   <div className="font-bold text-slate-900 mt-0.5 tabular-nums">
@@ -902,7 +902,7 @@ export const DocumentPreviewModal: React.FC = () => {
                   </div>
                 </div>
                 <div>
-                  <div className="font-sans text-[10px] font-bold uppercase text-slate-500">
+                  <div className="font-sans text-2xs font-bold uppercase text-slate-500">
                     Subject Papers
                   </div>
                   <div className="font-bold text-slate-900 mt-0.5 tabular-nums">
@@ -912,11 +912,11 @@ export const DocumentPreviewModal: React.FC = () => {
               </div>
 
               <div>
-                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+                <div className="text-2xs font-bold uppercase tracking-wider text-slate-500 mb-2">
                   Subject Press Production Schedule
                 </div>
                 <table className="w-full text-left border-collapse border border-slate-200">
-                  <thead className="bg-slate-100 font-bold text-[10px] text-slate-600 uppercase border-b border-slate-200">
+                  <thead className="bg-slate-100 font-bold text-2xs text-slate-600 uppercase border-b border-slate-200">
                     <tr>
                       <th className="p-2 border-r border-slate-200">JOB #</th>
                       <th className="p-2 border-r border-slate-200">CLASS & SUBJECT PAPER</th>
@@ -942,7 +942,7 @@ export const DocumentPreviewModal: React.FC = () => {
                         <td className="p-2 border-r border-slate-200 text-right tabular-nums text-slate-600">
                           {p.sheetsUsed.toLocaleString()} / {p.impressionsUsed.toLocaleString()}
                         </td>
-                        <td className="p-2 text-center font-sans font-semibold uppercase text-[10px]">
+                        <td className="p-2 text-center font-sans font-semibold uppercase text-2xs">
                           {p.status}
                         </td>
                       </tr>
@@ -957,7 +957,7 @@ export const DocumentPreviewModal: React.FC = () => {
           {previewDocument.quickPrintMeta && (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 border border-slate-200 rounded-lg bg-slate-50 font-mono">
               <div>
-                <div className="font-sans text-[10px] font-bold uppercase text-slate-500">
+                <div className="font-sans text-2xs font-bold uppercase text-slate-500">
                   Pages × Copies
                 </div>
                 <div className="font-bold text-slate-900 mt-0.5 tabular-nums">
@@ -965,7 +965,7 @@ export const DocumentPreviewModal: React.FC = () => {
                 </div>
               </div>
               <div>
-                <div className="font-sans text-[10px] font-bold uppercase text-slate-500">
+                <div className="font-sans text-2xs font-bold uppercase text-slate-500">
                   Duplex / Mode
                 </div>
                 <div className="font-sans font-bold text-slate-900 mt-0.5">
@@ -973,7 +973,7 @@ export const DocumentPreviewModal: React.FC = () => {
                 </div>
               </div>
               <div>
-                <div className="font-sans text-[10px] font-bold uppercase text-slate-500">
+                <div className="font-sans text-2xs font-bold uppercase text-slate-500">
                   Sheets Consumed
                 </div>
                 <div className="font-bold text-slate-900 mt-0.5 tabular-nums">
@@ -981,7 +981,7 @@ export const DocumentPreviewModal: React.FC = () => {
                 </div>
               </div>
               <div>
-                <div className="font-sans text-[10px] font-bold uppercase text-slate-500">
+                <div className="font-sans text-2xs font-bold uppercase text-slate-500">
                   Impressions
                 </div>
                 <div className="font-bold text-slate-900 mt-0.5 tabular-nums">
@@ -994,7 +994,7 @@ export const DocumentPreviewModal: React.FC = () => {
           {/* Line Items & Commercial Totals (Shown for commercial, exam billing, and print jobs) */}
           {previewDocument.kind !== 'attachment' && previewDocument.lines.length > 0 && !previewDocument.contractMeta && (
             <table className="w-full text-left border-collapse border border-slate-200">
-              <thead className="bg-slate-100 font-bold text-[10px] text-slate-600 uppercase border-b border-slate-200">
+              <thead className="bg-slate-100 font-bold text-2xs text-slate-600 uppercase border-b border-slate-200">
                 <tr>
                   <th className="p-2.5 border-r border-slate-200">DESCRIPTION</th>
                   <th className="p-2.5 w-20 text-right border-r border-slate-200">QTY</th>
@@ -1024,7 +1024,7 @@ export const DocumentPreviewModal: React.FC = () => {
           {/* Totals Block */}
           {previewDocument.kind !== 'attachment' && (
             <div className="flex justify-end pt-2">
-              <div className="w-72 space-y-1.5 font-mono text-xs">
+              <div className="w-72 space-y-1.5 font-mono text-body">
                 <div className="flex justify-between">
                   <span className="font-sans text-slate-600">Subtotal:</span>
                   <span className="tabular-nums">
@@ -1046,7 +1046,7 @@ export const DocumentPreviewModal: React.FC = () => {
                     {formatCurrency(previewDocument.totals.taxAmount, currency)}
                   </span>
                 </div>
-                <div className="flex justify-between font-bold text-sm border-t border-slate-300 pt-1.5">
+                <div className="flex justify-between font-bold text-body border-t border-slate-300 pt-1.5">
                   <span className="font-sans">Total:</span>
                   <span className="tabular-nums">
                     {formatCurrency(previewDocument.totals.total, currency)}
@@ -1079,7 +1079,7 @@ export const DocumentPreviewModal: React.FC = () => {
           {/* Notes */}
           {previewDocument.notes && (
             <div className="pt-4 border-t border-slate-200 text-slate-600">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+              <div className="text-2xs font-bold uppercase tracking-wider text-slate-400 mb-1">
                 Notes & Terms
               </div>
               <p>{previewDocument.notes}</p>
@@ -1089,7 +1089,7 @@ export const DocumentPreviewModal: React.FC = () => {
           {/* Linked Attachments Strip (hidden when printing) */}
           {previewDocument.attachments && previewDocument.attachments.length > 0 && (
             <div className="pt-4 border-t border-slate-200 no-print">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2 flex items-center gap-1.5">
+              <div className="text-2xs font-bold uppercase tracking-wider text-slate-500 mb-2 flex items-center gap-1.5">
                 <Paperclip className="w-3.5 h-3.5" />
                 <span>Attached Supporting Files ({previewDocument.attachments.length})</span>
               </div>
@@ -1097,11 +1097,11 @@ export const DocumentPreviewModal: React.FC = () => {
                 {previewDocument.attachments.map(att => (
                   <div
                     key={att.attachmentId}
-                    className="px-3 py-2 flex items-center justify-between gap-3 bg-slate-50 text-xs"
+                    className="px-3 py-2 flex items-center justify-between gap-3 bg-slate-50 text-body"
                   >
                     <div className="truncate font-medium text-slate-800">
                       {att.originalName}{' '}
-                      <span className="font-mono text-[10px] text-slate-500 ml-1">
+                      <span className="font-mono text-2xs text-slate-500 ml-1">
                         ({(att.sizeBytes / 1024).toFixed(1)} KB)
                       </span>
                     </div>

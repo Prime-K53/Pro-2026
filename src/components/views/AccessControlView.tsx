@@ -347,7 +347,7 @@ export const AccessControlView: React.FC = () => {
                               <div className="font-semibold text-slate-900 dark:text-white">
                                 {m.displayName} {isSelf && <span className="text-slate-400 font-normal">(you)</span>}
                               </div>
-                              <div className="text-[11px] text-slate-500 font-mono">
+                              <div className="text-2xs text-slate-500 font-mono">
                                 {m.username} · {m.email}
                               </div>
                             </td>
@@ -382,7 +382,7 @@ export const AccessControlView: React.FC = () => {
                                   : 'Revoked'}
                               </span>
                               {m.expiresOn && (
-                                <div className="text-[11px] text-slate-400 font-mono">Exp {m.expiresOn}</div>
+                                <div className="text-2xs text-slate-400 font-mono">Exp {m.expiresOn}</div>
                               )}
                             </td>
                             <td className="px-4 py-2.5 text-right space-x-2 whitespace-nowrap">
@@ -435,7 +435,7 @@ export const AccessControlView: React.FC = () => {
                           <span>
                             <strong>{inv.email}</strong> · {inv.role}
                           </span>
-                          <span className="font-mono text-[11px] text-slate-500">{inv.status}</span>
+                          <span className="font-mono text-2xs text-slate-500">{inv.status}</span>
                         </div>
                       ))}
                     </div>
@@ -456,7 +456,7 @@ export const AccessControlView: React.FC = () => {
                 <form onSubmit={handleInviteSubmit} className="space-y-3">
                   <div>
                     <label className="block text-xs font-semibold mb-1">Email</label>
-                    <input
+                    <input aria-label="Email"
                       type="email"
                       required
                       value={invEmail}
@@ -468,7 +468,7 @@ export const AccessControlView: React.FC = () => {
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="block text-xs font-semibold mb-1">Username</label>
-                      <input
+                      <input aria-label="Username"
                         type="text"
                         required
                         value={invUsername}
@@ -494,7 +494,7 @@ export const AccessControlView: React.FC = () => {
                   </div>
                   <div>
                     <label className="block text-xs font-semibold mb-1">Display Name</label>
-                    <input
+                    <input aria-label="Display Name"
                       type="text"
                       value={invDisplayName}
                       onChange={e => setInvDisplayName(e.target.value)}
@@ -504,7 +504,7 @@ export const AccessControlView: React.FC = () => {
                   </div>
                   <div>
                     <label className="block text-xs font-semibold mb-1">Access Expiration Date (optional)</label>
-                    <input
+                    <input aria-label="Access Expiration Date (optional)"
                       type="date"
                       value={invExpiresOn}
                       onChange={e => setInvExpiresOn(e.target.value)}
@@ -526,7 +526,7 @@ export const AccessControlView: React.FC = () => {
                       One-Time Invitation Token (copy once):
                     </div>
                     <div className="flex items-center gap-2">
-                      <code className="flex-1 font-mono text-[11px] break-all bg-white dark:bg-slate-950 p-1.5 rounded border border-emerald-200 dark:border-emerald-900">
+                      <code className="flex-1 font-mono text-2xs break-all bg-white dark:bg-slate-950 p-1.5 rounded border border-emerald-200 dark:border-emerald-900">
                         {issuedToken}
                       </code>
                       <button
@@ -534,6 +534,7 @@ export const AccessControlView: React.FC = () => {
                         onClick={() => navigator.clipboard?.writeText(issuedToken)}
                         className="p-1.5 rounded border border-emerald-300 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900"
                         title="Copy token"
+                        aria-label="Copy token"
                       >
                         <Copy className="w-3.5 h-3.5" />
                       </button>
@@ -569,7 +570,7 @@ export const AccessControlView: React.FC = () => {
                         <span aria-hidden="true">·</span>
                         <span>Role: {c.role}</span>
                         <span aria-hidden="true">·</span>
-                        <span>Currency: {c.currencySymbol || 'K'} ({c.baseCurrency || 'ZMW'})</span>
+                        <span>Currency: {c.currencySymbol || 'K'} ({c.baseCurrency || 'MWK'})</span>
                       </div>
                     </div>
                     {isActive ? (
@@ -604,7 +605,7 @@ export const AccessControlView: React.FC = () => {
               <form onSubmit={handleCreateCompany} className="space-y-3">
                 <div>
                   <label className="block text-xs font-semibold mb-1">Company Name</label>
-                  <input
+                  <input aria-label="Company Name"
                     type="text"
                     required
                     value={newCompName}
@@ -615,7 +616,7 @@ export const AccessControlView: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold mb-1">TPIN / Tax ID</label>
-                  <input
+                  <input aria-label="TPIN / Tax ID"
                     type="text"
                     value={newCompEin}
                     onChange={e => setNewCompEin(e.target.value)}
@@ -670,7 +671,7 @@ export const AccessControlView: React.FC = () => {
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {matrixRows.map(row => (
                   <tr key={row.permission} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                    <td className="px-4 py-2 font-mono text-[11px] text-slate-800 dark:text-slate-200">
+                    <td className="px-4 py-2 font-mono text-2xs text-slate-800 dark:text-slate-200">
                       {row.permission}
                     </td>
                     {ROLE_OPTIONS.map(r => (
@@ -723,19 +724,19 @@ export const AccessControlView: React.FC = () => {
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {auditLogs.map(log => (
                     <tr key={log.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                      <td className="px-4 py-2 font-mono tabular-nums text-[11px] text-slate-500">
+                      <td className="px-4 py-2 font-mono tabular-nums text-2xs text-slate-500">
                         {new Date(log.occurredAt).toLocaleString()}
                       </td>
                       <td className="px-4 py-2 font-medium text-slate-900 dark:text-white">
                         {log.actorUsername || 'system'}
                       </td>
-                      <td className="px-4 py-2 font-mono text-[11px] font-semibold text-slate-800 dark:text-slate-200">
+                      <td className="px-4 py-2 font-mono text-2xs font-semibold text-slate-800 dark:text-slate-200">
                         {log.action}
                       </td>
-                      <td className="px-4 py-2 font-mono text-[11px] text-slate-500">
+                      <td className="px-4 py-2 font-mono text-2xs text-slate-500">
                         {log.tableName}#{log.recordId}
                       </td>
-                      <td className="px-4 py-2 font-mono text-[11px] text-slate-400">
+                      <td className="px-4 py-2 font-mono text-2xs text-slate-400">
                         {log.sha256Hash.slice(0, 16)}…
                       </td>
                     </tr>

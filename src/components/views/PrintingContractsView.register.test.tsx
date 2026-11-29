@@ -9,7 +9,7 @@ const resumeContract = vi.fn();
 
 vi.mock('../../context/AccountingContext', () => ({
   useAccounting: () => ({
-    companyProfile: { currency: 'ZMW', defaultBankAccountId: 'bank-1' },
+    companyProfile: { currency: 'MWK', defaultBankAccountId: 'bank-1' },
     customers: [makeCustomer()],
     accounts: [],
     bankTransactions: [],

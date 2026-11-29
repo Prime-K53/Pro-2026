@@ -8,10 +8,6 @@ import {
   X,
   Upload,
   CheckCircle2,
-  AlertCircle,
-  FileCode2,
-  ArrowRight,
-  Database,
 } from 'lucide-react';
 
 const SAMPLE_IIF_COA = `!ACCNT\tNAME\tACCNTTYPE\tDESC\tACCBLNC
@@ -203,69 +199,75 @@ export const IifImportModal: React.FC<IifImportModalProps> = (props) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="iif-import-title"
-        className="w-full max-w-3xl bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-300 dark:border-slate-800 overflow-hidden flex flex-col max-h-[92vh]"
+        className="modal-themed flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]"
       >
         {/* Header */}
-        <div className="px-5 py-3 bg-[#0f3d63] text-white flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <FileSpreadsheet className="w-5 h-5 text-amber-300" />
-            <h2 id="iif-import-title" className="font-bold text-base tracking-tight">
-              QuickBooks IIF & OFX Migration Wizard
-            </h2>
-            <span className="text-xs text-amber-200 font-mono">
-              [Intuit Interchange Format Parser]
+        <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
+              <FileSpreadsheet className="h-5 w-5" strokeWidth={1.8} />
             </span>
+            <div className="min-w-0">
+              <h2 id="iif-import-title" className="text-[22px] leading-tight tracking-[0.2px]">
+                Import QuickBooks Data
+              </h2>
+              <p className="mt-0.5 text-caption leading-relaxed opacity-80">
+                Migrate accounts and customers from an Intuit Interchange Format file
+              </p>
+            </div>
           </div>
-          <button onClick={onClose} aria-label="Close IIF and OFX import dialog" className="p-1 rounded text-white/80 hover:text-white">
-            <X className="w-5 h-5" />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close import dialog"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white transition-colors"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="p-6 space-y-4 text-xs overflow-y-auto">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 text-body">
           <div>
-            <label className="font-bold text-slate-800 dark:text-slate-200">
-              Select QuickBooks Import Source:
-            </label>
-            <div className="grid grid-cols-2 gap-3 mt-1.5">
+            <span className="app-label">Import source</span>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <button
                 type="button"
                 onClick={() => handleSelectPreset('coa')}
-                className={`p-3 rounded-lg border text-left transition-all ${
+                className={`rounded-xl border p-3 text-left transition-all ${
                   activePreset === 'coa'
-                    ? 'border-blue-600 bg-blue-50/70 dark:bg-blue-950/40 text-blue-900 dark:text-blue-100 font-bold ring-1 ring-blue-500'
-                    : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-850'
+                    ? 'border-[#14706b] bg-[#e3f1ef] font-semibold text-[#0f4c4a] ring-1 ring-[#14706b] dark:bg-[#123433] dark:text-[#e6f1ef]'
+                    : 'border-[#dfe7e5] hover:bg-[#fbfaf6] dark:border-white/10 dark:hover:bg-white/[0.04]'
                 }`}
               >
-                <div className="font-bold">Chart of Accounts IIF Export</div>
-                <div className="text-[11px] text-slate-500 mt-0.5">!ACCNT headers & standard balances</div>
+                <div className="font-semibold">Chart of accounts</div>
+                <div className="mt-0.5 text-2xs text-[#5d7573] dark:text-[#8faba8]">!ACCNT headers and standard balances</div>
               </button>
 
               <button
                 type="button"
                 onClick={() => handleSelectPreset('customers')}
-                className={`p-3 rounded-lg border text-left transition-all ${
+                className={`rounded-xl border p-3 text-left transition-all ${
                   activePreset === 'customers'
-                    ? 'border-blue-600 bg-blue-50/70 dark:bg-blue-950/40 text-blue-900 dark:text-blue-100 font-bold ring-1 ring-blue-500'
-                    : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-850'
+                    ? 'border-[#14706b] bg-[#e3f1ef] font-semibold text-[#0f4c4a] ring-1 ring-[#14706b] dark:bg-[#123433] dark:text-[#e6f1ef]'
+                    : 'border-[#dfe7e5] hover:bg-[#fbfaf6] dark:border-white/10 dark:hover:bg-white/[0.04]'
                 }`}
               >
-                <div className="font-bold">Customer Directory IIF Export</div>
-                <div className="text-[11px] text-slate-500 mt-0.5">!CUST headers with addresses & terms</div>
+                <div className="font-semibold">Customer directory</div>
+                <div className="mt-0.5 text-2xs text-[#5d7573] dark:text-[#8faba8]">!CUST headers with addresses and terms</div>
               </button>
             </div>
           </div>
 
-          <div className="space-y-1">
-            <label className="font-semibold text-slate-700 dark:text-slate-300">
-              IIF Tab-Delimited Raw Data:
-            </label>
+          <div>
+            <label htmlFor="iif-raw" className="app-label">IIF tab-delimited data</label>
             <textarea
+              id="iif-raw"
               value={iifText}
               onChange={e => {
                 setIifText(e.target.value);
@@ -274,39 +276,39 @@ export const IifImportModal: React.FC<IifImportModalProps> = (props) => {
                 setActivePreset('custom');
               }}
               rows={8}
-              className="w-full font-mono text-[11px] bg-slate-950 text-emerald-400 p-3 rounded-lg border border-slate-700 outline-none leading-relaxed"
+              className="app-code-input w-full rounded-lg border border-slate-700 bg-slate-950 p-3 font-mono text-2xs leading-relaxed text-emerald-400 outline-none"
             />
           </div>
 
-          <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-lg flex items-center justify-between font-mono text-xs">
-            <span className="text-slate-600 dark:text-slate-300 font-sans flex items-center gap-1.5 font-semibold">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              <span>Parsed {parsedRowsCount} valid QuickBooks records ready for import</span>
+          <div className="modal-paper flex flex-wrap items-center justify-between gap-2 p-3 font-mono text-2xs">
+            <span className="flex items-center gap-1.5 font-sans font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+              <span>{parsedRowsCount} valid record{parsedRowsCount === 1 ? '' : 's'} ready to import</span>
             </span>
-            <span className="text-blue-600 dark:text-blue-400 font-bold">Standard IIF Validated</span>
+            <span className="font-semibold text-[#14706b] dark:text-[#2aa39b]">Standard IIF validated</span>
           </div>
 
           {results && (
             <div className="space-y-1.5">
-              <div className="flex flex-wrap gap-2 text-[11px] font-semibold">
-                <span className="rounded bg-emerald-100 text-emerald-700 px-2 py-0.5 dark:bg-emerald-500/15 dark:text-emerald-300">
+              <div className="flex flex-wrap gap-2 text-2xs font-semibold">
+                <span className="rounded bg-emerald-100 px-2 py-0.5 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
                   {results.filter(r => r.status === 'created').length} created
                 </span>
-                <span className="rounded bg-amber-100 text-amber-700 px-2 py-0.5 dark:bg-amber-500/15 dark:text-amber-300">
+                <span className="rounded bg-amber-100 px-2 py-0.5 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
                   {results.filter(r => r.status === 'pending').length} pending approval
                 </span>
-                <span className="rounded bg-slate-200 text-slate-700 px-2 py-0.5 dark:bg-white/10 dark:text-slate-300">
+                <span className="rounded bg-slate-200 px-2 py-0.5 text-slate-700 dark:bg-white/10 dark:text-slate-300">
                   {results.filter(r => r.status === 'skipped').length} skipped
                 </span>
-                <span className="rounded bg-rose-100 text-rose-700 px-2 py-0.5 dark:bg-rose-500/15 dark:text-rose-300">
+                <span className="rounded bg-rose-100 px-2 py-0.5 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
                   {results.filter(r => r.status === 'failed').length} failed
                 </span>
               </div>
-              <div className="max-h-40 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700 divide-y divide-slate-100 dark:divide-white/5">
+              <div className="max-h-40 divide-y divide-dashed divide-[#dfe7e5] overflow-y-auto rounded-lg border border-[#dfe7e5] dark:divide-white/10 dark:border-white/10">
                 {results.map(r => (
-                  <div key={`${r.row}-${r.type}`} className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-[11px]">
-                    <span className="min-w-0 truncate text-slate-700 dark:text-slate-300">
-                      <span className="font-mono text-slate-400">{r.row}.</span> {r.label}
+                  <div key={`${r.row}-${r.type}`} className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-2xs">
+                    <span className="min-w-0 truncate text-[#0f2b2a] dark:text-[#e6f1ef]">
+                      <span className="font-mono text-[#5d7573] dark:text-[#8faba8]">{r.row}.</span> {r.label}
                     </span>
                     <span
                       className={
@@ -315,7 +317,7 @@ export const IifImportModal: React.FC<IifImportModalProps> = (props) => {
                           : r.status === 'pending'
                           ? 'shrink-0 font-semibold text-amber-600 dark:text-amber-400'
                           : r.status === 'skipped'
-                          ? 'shrink-0 font-semibold text-slate-500 dark:text-slate-400'
+                          ? 'shrink-0 font-semibold text-[#5d7573] dark:text-[#8faba8]'
                           : 'shrink-0 font-semibold text-rose-600 dark:text-rose-400'
                       }
                       title={r.reason}
@@ -327,24 +329,25 @@ export const IifImportModal: React.FC<IifImportModalProps> = (props) => {
               </div>
             </div>
           )}
+        </div>
 
-          {/* Action buttons */}
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300"
-            >
+        {/* Action buttons */}
+        <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] px-[22px] py-3.5 dark:border-white/10">
+          <span className="modal-status">
+            {results ? 'Review the row results before closing' : 'Nothing is imported until you confirm'}
+          </span>
+          <div className="flex items-center gap-2.5">
+            <button type="button" onClick={onClose} className="btn btn-secondary modal-btn-secondary">
               {results ? 'Close' : 'Cancel'}
             </button>
             <button
               type="button"
               onClick={handleExecuteImport}
               disabled={importing}
-              className="flex items-center gap-1.5 px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold shadow-md transition-all active:scale-95 disabled:opacity-60 disabled:pointer-events-none"
+              className="btn modal-btn-primary"
             >
-              <Upload className="w-4 h-4" />
-              <span>{importing ? 'Importing…' : 'Import Records into Printing Management System'}</span>
+              <Upload className="h-3.5 w-3.5" />
+              <span>{importing ? 'Importing…' : 'Import Records'}</span>
             </button>
           </div>
         </div>

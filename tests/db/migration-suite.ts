@@ -38,7 +38,7 @@ async function seedBaseCompany(db: PGlite, slug: string, name: string) {
   await db.exec("SET app.bypass_rls = 'on';");
   const compRes = await db.query<{ id: number }>(
     `INSERT INTO companies (slug, name, legal_name, base_currency, currency_symbol)
-     VALUES ($1, $2, $3, 'ZMW', 'K')
+     VALUES ($1, $2, $3, 'MWK', 'K')
      RETURNING id`,
     [slug, name, `${name} Ltd`]
   );
@@ -110,23 +110,25 @@ async function main() {
   // ---------------------------------------------------------------------------
   // 2. MIGRATION UPGRADES, IDEMPOTENCY & STEP-BY-STEP ROLLBACK
   // ---------------------------------------------------------------------------
-  await runTest('2. Upgrade & Rollback', 'Idempotent re-run, permitted 0089 rollback, protected 0088 refusal, staged upgrade on a fresh DB', async () => {
+  await runTest('2. Upgrade & Rollback', 'Idempotent re-run, permitted latest rollback, protected 0088 refusal, staged upgrade on a fresh DB', async () => {
     const migrations = loadMigrations();
+    const latest = migrations[migrations.length - 1].version;
     const rerun = await migrateUp(db);
     assert.equal(rerun.applied.length, 0);
     assert.equal(rerun.skipped.length, migrations.length);
 
-    // Permitted rollback: the non-destructive 0089 down is allowed and re-applied.
-    const down89 = await migrateDown(db, { steps: 1 });
-    assert.deepEqual(down89.rolledBack, ['0089']);
-    const re89 = await migrateUp(db);
-    assert.deepEqual(re89.applied, ['0089']);
+    // Permitted rollback: the latest (non-protected) down is allowed and re-applied.
+    const downLatest = await migrateDown(db, { steps: 1 });
+    assert.deepEqual(downLatest.rolledBack, [latest]);
+    const reLatest = await migrateUp(db);
+    assert.deepEqual(reLatest.applied, [latest]);
 
     // Protected rollback: 0088 down must be refused BEFORE any SQL, and a
-    // multi-step request spanning it must be refused wholesale (0089 untouched).
+    // multi-step request spanning it must be refused wholesale (newer
+    // migrations, including the latest, untouched).
     const appliedBeforeRefusal = (await getAppliedMigrations(db)).map(r => r.version);
     await assert.rejects(
-      () => migrateDown(db, { steps: 2 }),
+      () => migrateDown(db, { targetVersion: '0087' }),
       /Protected migration 0088/
     );
     const appliedAfterRefusal = (await getAppliedMigrations(db)).map(r => r.version);
@@ -143,7 +145,7 @@ async function main() {
     assert.deepEqual(stage2.applied, migrations.slice(4).map(m => m.version));
     await stagedDb.close();
 
-    return `Idempotent rerun + 0089 down permitted + 0088 down refused + staged 0004->${migrations[migrations.length - 1].version} upgrade clean`;
+    return `Idempotent rerun + ${latest} down permitted + 0088 down refused + staged 0004->${latest} upgrade clean`;
   });
 
   // ---------------------------------------------------------------------------
@@ -609,19 +611,222 @@ async function main() {
     return `Milestone race prevented (1/2 claimed, bal=5000.0000); Paper stock 6/8 succeeded (final=7.000000); Exam rev=5400.0000; Job profit=203.0000`;
   });
 
+  // ---------------------------------------------------------------------------
+  // 9. MALAWI KWACHA (MWK/K) DEFAULT + LEGACY ZMW/ZWG REBASE
+  // ---------------------------------------------------------------------------
+  await runTest('9. Malawi Kwacha Default', '0094 sets MWK/K defaults and rebases legacy ZMW/ZWG labels without touching amounts', async () => {
+    const rebaseDb = new PGlite();
+    await migrateUp(rebaseDb, { targetVersion: '0093' });
+
+    await rebaseDb.exec(`SET app.bypass_rls = 'on';`);
+    const legacyCompany = await rebaseDb.query<{ id: number }>(
+      `INSERT INTO companies (slug, name, legal_name, base_currency, currency_symbol)
+       VALUES ('legacy-kwacha-co', 'Legacy Kwacha Co', 'Legacy Kwacha Co Ltd', 'ZMW', 'K')
+       RETURNING id`
+    );
+    const companyId = Number(legacyCompany.rows[0].id);
+    const legacyZwgCompany = await rebaseDb.query<{ id: number }>(
+      `INSERT INTO companies (slug, name, legal_name, base_currency, currency_symbol)
+       VALUES ('legacy-zwg-co', 'Legacy ZWG Co', 'Legacy ZWG Co Ltd', 'ZWG', 'K')
+       RETURNING id`
+    );
+    const zwgCompanyId = Number(legacyZwgCompany.rows[0].id);
+
+    const liability = await rebaseDb.query<{ id: number }>(
+      `INSERT INTO accounts (company_id, code, name, account_type, detail_type, normal_balance, is_system, is_control)
+       VALUES ($1, '2100', 'Customer Wallet Liability', 'OtherCurrentLiability', 'other_current_liability', 'credit', true, false)
+       RETURNING id`,
+      [companyId]
+    );
+    const liabilityAccountId = Number(liability.rows[0].id);
+
+    const customerA = await rebaseDb.query<{ id: number }>(
+      `INSERT INTO customers (company_id, name, company_name, currency_code)
+       VALUES ($1, 'Legacy Customer A', 'Legacy Customer A', 'ZMW') RETURNING id`,
+      [companyId]
+    );
+    const customerAId = Number(customerA.rows[0].id);
+    const customerB = await rebaseDb.query<{ id: number }>(
+      `INSERT INTO customers (company_id, name, company_name, currency_code)
+       VALUES ($1, 'Legacy Customer B', 'Legacy Customer B', 'ZMW') RETURNING id`,
+      [companyId]
+    );
+    const customerBId = Number(customerB.rows[0].id);
+
+    const vendor = await rebaseDb.query<{ id: number }>(
+      `INSERT INTO vendors (company_id, name, company_name, currency_code)
+       VALUES ($1, 'Legacy Vendor', 'Legacy Vendor', 'ZMW') RETURNING id`,
+      [companyId]
+    );
+    const vendorId = Number(vendor.rows[0].id);
+
+    const zwgCustomer = await rebaseDb.query<{ id: number }>(
+      `INSERT INTO customers (company_id, name, company_name, currency_code)
+       VALUES ($1, 'Legacy ZWG Customer', 'Legacy ZWG Customer', 'ZWG') RETURNING id`,
+      [zwgCompanyId]
+    );
+    const zwgCustomerId = Number(zwgCustomer.rows[0].id);
+    const zwgVendor = await rebaseDb.query<{ id: number }>(
+      `INSERT INTO vendors (company_id, name, company_name, currency_code)
+       VALUES ($1, 'Legacy ZWG Vendor', 'Legacy ZWG Vendor', 'ZWG') RETURNING id`,
+      [zwgCompanyId]
+    );
+    const zwgVendorId = Number(zwgVendor.rows[0].id);
+
+    await rebaseDb.query(
+      `INSERT INTO invoices (
+         company_id, invoice_number, customer_id, invoice_date, due_date,
+         subtotal, tax_amount, total, balance_due, currency_code
+       ) VALUES ($1, 'LEGACY-INV-1', $2, '2026-11-01', '2026-11-30', 1000, 0, 1000, 1000, 'ZMW')`,
+      [companyId, customerAId]
+    );
+
+    await rebaseDb.query(
+      `INSERT INTO vendor_statements (
+         company_id, vendor_id, statement_date, period_start, period_end, currency_code, closing_balance
+       ) VALUES ($1, $2, '2026-11-30', '2026-11-01', '2026-11-30', 'ZMW', 500)`,
+      [companyId, vendorId]
+    );
+
+    await rebaseDb.query(
+      `INSERT INTO customer_wallets (company_id, customer_id, currency_code, liability_account_id)
+       VALUES ($1, $2, 'ZMW', $3)`,
+      [companyId, customerAId, liabilityAccountId]
+    );
+    // Customer B already holds an MWK wallet, so the ZMW wallet must be skipped
+    // rather than violate uq_customer_wallets_customer_currency.
+    await rebaseDb.query(
+      `INSERT INTO customer_wallets (company_id, customer_id, currency_code, liability_account_id)
+       VALUES ($1, $2, 'ZMW', $3), ($1, $2, 'MWK', $3)`,
+      [companyId, customerBId, liabilityAccountId]
+    );
+
+    await rebaseDb.query(
+      `INSERT INTO exchange_rates (company_id, from_currency, to_currency, rate_date, rate)
+       VALUES ($1, 'USD', 'ZMW', '2026-11-01', 25.000000),
+              ($1, 'USD', 'MWK', '2026-11-01', 26.000000),
+              ($1, 'EUR', 'ZMW', '2026-11-01', 28.000000)`,
+      [companyId]
+    );
+
+    const rebase = await migrateUp(rebaseDb, { targetVersion: '0094' });
+    assert.deepEqual(rebase.applied, ['0094']);
+
+    const company = await rebaseDb.query<{ base_currency: string; currency_symbol: string }>(
+      `SELECT base_currency, currency_symbol FROM companies WHERE id = $1`,
+      [companyId]
+    );
+    assert.deepEqual(company.rows[0], { base_currency: 'MWK', currency_symbol: 'K' });
+
+    const customerCurrency = await rebaseDb.query<{ currency_code: string }>(
+      `SELECT currency_code FROM customers WHERE id = $1`,
+      [customerAId]
+    );
+    assert.equal(customerCurrency.rows[0].currency_code, 'MWK');
+
+    const vendorCurrency = await rebaseDb.query<{ currency_code: string }>(
+      `SELECT currency_code FROM vendors WHERE id = $1`,
+      [vendorId]
+    );
+    assert.equal(vendorCurrency.rows[0].currency_code, 'MWK');
+
+    const zwgCompany = await rebaseDb.query<{ base_currency: string; currency_symbol: string }>(
+      `SELECT base_currency, currency_symbol FROM companies WHERE id = $1`,
+      [zwgCompanyId]
+    );
+    assert.deepEqual(zwgCompany.rows[0], { base_currency: 'MWK', currency_symbol: 'K' });
+    const zwgCustomerCurrency = await rebaseDb.query<{ currency_code: string }>(
+      `SELECT currency_code FROM customers WHERE id = $1`,
+      [zwgCustomerId]
+    );
+    assert.equal(zwgCustomerCurrency.rows[0].currency_code, 'MWK');
+    const zwgVendorCurrency = await rebaseDb.query<{ currency_code: string }>(
+      `SELECT currency_code FROM vendors WHERE id = $1`,
+      [zwgVendorId]
+    );
+    assert.equal(zwgVendorCurrency.rows[0].currency_code, 'MWK');
+
+    const invoiceCurrency = await rebaseDb.query<{ currency_code: string }>(
+      `SELECT currency_code FROM invoices WHERE company_id = $1 AND invoice_number = 'LEGACY-INV-1'`,
+      [companyId]
+    );
+    assert.equal(invoiceCurrency.rows[0].currency_code, 'MWK');
+
+    const statementCurrency = await rebaseDb.query<{ currency_code: string }>(
+      `SELECT currency_code FROM vendor_statements WHERE company_id = $1`,
+      [companyId]
+    );
+    assert.equal(statementCurrency.rows[0].currency_code, 'MWK');
+
+    const walletA = await rebaseDb.query<{ currency_code: string }>(
+      `SELECT currency_code FROM customer_wallets WHERE company_id = $1 AND customer_id = $2`,
+      [companyId, customerAId]
+    );
+    assert.deepEqual(walletA.rows.map(r => r.currency_code), ['MWK']);
+
+    const walletB = await rebaseDb.query<{ currency_code: string }>(
+      `SELECT currency_code FROM customer_wallets WHERE company_id = $1 AND customer_id = $2 ORDER BY currency_code`,
+      [companyId, customerBId]
+    );
+    assert.deepEqual(walletB.rows.map(r => r.currency_code), ['MWK', 'ZMW'], 'conflicting legacy wallet is skipped, not merged');
+
+    const rates = await rebaseDb.query<{ from_currency: string; to_currency: string; rate: string }>(
+      `SELECT from_currency, to_currency, rate::text AS rate
+         FROM exchange_rates WHERE company_id = $1 ORDER BY from_currency, to_currency`,
+      [companyId]
+    );
+    assert.deepEqual(rates.rows, [
+      { from_currency: 'EUR', to_currency: 'MWK', rate: '28.000000' },
+      { from_currency: 'USD', to_currency: 'MWK', rate: '26.000000' },
+    ]);
+
+    const defaultCompany = await rebaseDb.query<{ base_currency: string; currency_symbol: string }>(
+      `INSERT INTO companies (slug, name, legal_name)
+       VALUES ('default-mwk-co', 'Default MWK Co', 'Default MWK Co Ltd')
+       RETURNING base_currency, currency_symbol`
+    );
+    assert.deepEqual(defaultCompany.rows[0], { base_currency: 'MWK', currency_symbol: 'K' });
+
+    const defaultCustomer = await rebaseDb.query<{ currency_code: string }>(
+      `INSERT INTO customers (company_id, name, company_name)
+       VALUES ($1, 'Default Customer', 'Default Customer') RETURNING currency_code`,
+      [companyId]
+    );
+    assert.equal(defaultCustomer.rows[0].currency_code, 'MWK');
+
+    const defaultExpense = await rebaseDb.query<{ currency_code: string }>(
+      `INSERT INTO expense_claims (company_id, claim_number, amount)
+       VALUES ($1, 'EXP-MWK-1', 10) RETURNING currency_code`,
+      [companyId]
+    );
+    assert.equal(defaultExpense.rows[0].currency_code, 'MWK');
+
+    const defaultStatement = await rebaseDb.query<{ currency_code: string }>(
+      `INSERT INTO vendor_statements (
+         company_id, vendor_id, statement_date, period_start, period_end
+       ) VALUES ($1, $2, '2026-12-31', '2026-12-01', '2026-12-31') RETURNING currency_code`,
+      [companyId, vendorId]
+    );
+    assert.equal(defaultStatement.rows[0].currency_code, 'MWK');
+
+    await rebaseDb.close();
+    return 'Legacy ZMW/ZWG company, customer, vendor, invoice, statement, wallet and FX rows rebased to MWK/K; defaults verified';
+  });
+
   await db.close();
 
   // Summarize & write live Test Execution Report
   const passedCount = results.filter(r => r.passed).length;
   const totalCount = results.length;
   const totalDuration = results.reduce((s, r) => s + r.durationMs, 0);
+  const latestMigrationVersion = loadMigrations().at(-1)?.version ?? '0094';
 
   const reportLines = [
     '# Phase 2 — Automated Database Migration & Invariant Test Execution Report',
     '',
     `- **Execution Timestamp (UTC):** ${new Date().toISOString()}`,
     `- **Engine:** PostgreSQL (PGlite WASM runtime)`,
-    `- **Target Database Schema:** Printing Management System (\`0001\` through \`0009\`)`,
+    `- **Target Database Schema:** Printing Management System (\`0001\` through \`${latestMigrationVersion}\`)`,
     `- **Result Summary:** **${passedCount} / ${totalCount} tests passed** (${totalDuration} ms total)`,
     '',
     '## Test Matrix Results',
@@ -635,8 +840,9 @@ async function main() {
     '',
     '## Coverage Checklist',
     '',
-    '- [x] Migrations executed cleanly from a completely empty PostgreSQL database (`0001` -> `0009`)',
-    '- [x] Idempotent re-runs, staged mid-version upgrades (`0001..0004` -> `0005..latest`), permitted `0089` rollback, and refusal of the protected `0087`/`0088` down migrations',
+    `- [x] Migrations executed cleanly from a completely empty PostgreSQL database (\`0001\` -> \`${latestMigrationVersion}\`)`,
+    '- [x] Idempotent re-runs, staged mid-version upgrades (`0001..0004` -> `0005..latest`), permitted latest-version rollback, and refusal of the protected `0087`/`0088` down migrations',
+    '- [x] Malawi Kwacha (MWK, symbol `K`) is the default currency; migration 0094 rebases legacy ZMW/ZWG labels 1:1 without changing amounts',
     '- [x] SHA-256 migration checksum tracking in `schema_migrations`',
     '- [x] Zero floating-point columns (`real` / `double precision`) in schema; exact `NUMERIC(19,4)` & `NUMERIC(19,6)` arithmetic verified',
     '- [x] `ON DELETE RESTRICT` foreign key protection & `raw_material` invoice line rejection trigger verified',

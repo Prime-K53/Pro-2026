@@ -145,7 +145,7 @@ export const IntegrationManager: React.FC = () => {
                     type="button"
                     onClick={() => rotate(i)}
                     disabled={rotatingId === i.id}
-                    className="btn btn-secondary px-2 py-1 text-[11px]"
+                    className="btn btn-secondary px-2 py-1 text-2xs"
                   >
                     <KeyRound className="h-3 w-3" />
                     Rotate secret

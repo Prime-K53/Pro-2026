@@ -1,5 +1,6 @@
 import { Transaction } from '@electric-sql/pglite';
 import { writeAuditLog } from '../audit.ts';
+import { queueMessage } from './communicationsService.ts';
 import {
   AccountingError,
   ActorContext,
@@ -133,7 +134,7 @@ export async function listCustomers(tx: Transaction, companyId: number, includeI
     isActive: Boolean(r.is_active),
     customerCode: r.customer_code ?? '',
     customerStatus: r.customer_status,
-    currencyCode: r.currency_code || 'ZMW',
+    currencyCode: r.currency_code || 'MWK',
     openingBalanceInvoiceId:
       r.opening_balance_invoice_id !== null ? Number(r.opening_balance_invoice_id) : null,
   }));
@@ -172,7 +173,7 @@ export async function getCustomerCreditProfile(
     customerName: customer.company_name,
     customerCode: customer.customer_code ?? '',
     customerStatus: customer.customer_status,
-    currencyCode: customer.currency_code || 'ZMW',
+    currencyCode: customer.currency_code || 'MWK',
     creditLimit: limit4 !== null ? toMoneyNumber(limit4) : null,
     balance: toMoneyNumber(parseDecimal4(customer.balance)),
     openInvoiceBalance: toMoneyNumber(exposure.openInvoiceBalance4),
@@ -263,7 +264,7 @@ export async function createCustomer(
         [companyId]
       );
   const currencyCode = String(
-    input.currencyCode || companyCurrencyRes?.rows[0]?.base_currency || 'ZMW'
+    input.currencyCode || companyCurrencyRes?.rows[0]?.base_currency || 'MWK'
   )
     .trim()
     .toUpperCase();
@@ -286,8 +287,8 @@ export async function createCustomer(
        billing_address, shipping_address, payment_term_id, terms_label, credit_limit,
        is_tax_exempt, notes, customer_code, customer_status, currency_code,
        tax_registration_number, tax_jurisdiction, exemption_certificate_number,
-       exemption_certificate_expiry_date, withholding_tax_classification
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::NUMERIC(19,4), $13, $14, $15, 'active', $21, $16, $17, $18, $19::DATE, $20)
+       exemption_certificate_expiry_date, withholding_tax_classification, do_not_contact
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::NUMERIC(19,4), $13, $14, $15, 'active', $21, $16, $17, $18, $19::DATE, $20, $22)
      RETURNING id`,
     [
       companyId,
@@ -311,6 +312,7 @@ export async function createCustomer(
       input.exemptionCertificateExpiryDate ?? null,
       input.withholdingTaxClassification?.trim() || null,
       currencyCode,
+      Boolean((input as any).doNotContact ?? (input as any).do_not_contact),
     ]
   );
 
@@ -579,7 +581,7 @@ export async function updateCustomer(
   const nextIsActive =
     updates.isActive !== undefined ? Boolean(updates.isActive) : nextStatus !== 'inactive';
 
-  const nextCurrency = String(updates.currencyCode ?? row.currency_code ?? 'ZMW')
+  const nextCurrency = String(updates.currencyCode ?? row.currency_code ?? 'MWK')
     .trim()
     .toUpperCase();
   if (!/^[A-Z]{3}$/.test(nextCurrency)) {
@@ -1881,7 +1883,7 @@ export async function recordCustomerPayment(
   const customer = custRes.rows[0];
 
   const paymentDate = input.paymentDate ? assertIsoDate(input.paymentDate, 'paymentDate') : todayIsoDate();
-  const validMethods = ['Check', 'Credit Card', 'Cash', 'ACH / Wire', 'Mobile Money'];
+  const validMethods = ['Check', 'Credit Card', 'Cash', 'ACH / Wire', 'Mobile Money', 'Wallet'];
   const method = validMethods.includes(input.paymentMethod) ? input.paymentMethod : 'ACH / Wire';
   const depositAcctId = input.depositToAccountId ? Number(input.depositToAccountId) : ctx.bank1010;
 
@@ -1923,8 +1925,13 @@ export async function recordCustomerPayment(
     invoiceNumber: string;
   }> = [];
 
+  const seenAlloc = new Set<number>();
   for (const alloc of rawAllocs) {
     const invId = Number(alloc.invoiceId);
+    if (seenAlloc.has(invId)) {
+      throw new AccountingError(400, `Invoice ${invId} appears more than once in allocations`, 'DUPLICATE_ALLOCATION');
+    }
+    seenAlloc.add(invId);
     const allocInput4 = parseDecimal4(alloc.amount);
     if (allocInput4 <= 0n) continue;
 
@@ -3591,7 +3598,7 @@ export async function generateCustomerStatement(
     customerEmail: cust.email || '',
     billingAddress: cust.billing_address || '',
     taxRegistrationNumber: cust.tax_registration_number || '',
-    currencyCode: cust.currency_code || 'ZMW',
+    currencyCode: cust.currency_code || 'MWK',
     periodStart,
     periodEnd,
     openingBalance: toMoneyNumber(openingBal4),
@@ -4044,44 +4051,122 @@ export async function dispatchInvoiceReminder(
     balance_due: string;
     email: string | null;
     company_name: string;
+    do_not_contact: boolean;
+    phone: string | null;
   }>(
     `SELECT i.id, i.invoice_number, i.customer_id, i.due_date::text, i.balance_due::text,
-            c.email, c.company_name
+            c.email, c.company_name, c.do_not_contact, c.phone
        FROM invoices i
        JOIN customers c ON c.company_id = i.company_id AND c.id = i.customer_id
-      WHERE i.company_id = $1 AND i.id = $2 LIMIT 1`,
+       WHERE i.company_id = $1 AND i.id = $2 LIMIT 1`,
     [companyId, Number(input.invoiceId)]
   );
   if (invRes.rows.length === 0) throw new AccountingError(404, 'Invoice not found');
   const inv = invRes.rows[0];
-  const recipient = input.recipient?.trim() || inv.email || 'accounts@customer.zm';
-  const subject = input.subject?.trim() || `Payment Reminder: ${inv.invoice_number}`;
+  if (inv.do_not_contact) {
+    throw new AccountingError(422, 'Customer has opted out of reminders (do not contact)', 'CUSTOMER_DO_NOT_CONTACT');
+  }
+  let recipient = (input.recipient?.trim() || '').trim();
+  let subject = input.subject?.trim() || `Payment Reminder: ${inv.invoice_number}`;
 
   const daysRes = await tx.query<{ diff: number }>(
     `SELECT (CURRENT_DATE - $1::DATE)::INTEGER AS diff`,
     [inv.due_date]
   );
   const daysFromDue = Number(daysRes.rows[0]?.diff || 0);
+  const balanceDue = toMoneyNumber(parseDecimal4(inv.balance_due));
+
+  // De-duplicate: do not send twice within 24h for the same invoice.
+  const recent = await tx.query<{ id: number }>(
+    `SELECT id FROM invoice_reminders
+      WHERE company_id = $1 AND invoice_id = $2 AND status IN ('sent','pending')
+        AND sent_at > NOW() - INTERVAL '24 hours'
+      LIMIT 1`,
+    [companyId, inv.id]
+  );
+  if (recent.rows.length > 0) {
+    return { id: Number(recent.rows[0].id), invoiceId: inv.id, invoiceNumber: inv.invoice_number, customerName: inv.company_name, recipient, daysFromDue, balanceDue, status: 'sent', skipped: true };
+  }
+
+  // Resolve the reminder rule (explicit, else the enabled rule matching days_from_due).
+  let ruleId: number | null = input.ruleId ? Number(input.ruleId) : null;
+  let channel = 'whatsapp';
+  let body =
+    `Dear ${inv.company_name},\n\nThis is a payment reminder for invoice ${inv.invoice_number} with an outstanding balance of ${balanceDue} due ${inv.due_date}.\n\nPlease arrange payment at your earliest convenience.\n\nThank you.`;
+  if (ruleId) {
+    const rule = await tx.query<{ subject: string; body: string; channel: string }>(
+      `SELECT subject, body, channel FROM invoice_reminder_rules WHERE company_id = $1 AND id = $2 AND enabled = TRUE LIMIT 1`,
+      [companyId, ruleId]
+    );
+    if (rule.rows.length) {
+      subject = rule.rows[0].subject;
+      body = rule.rows[0].body;
+      channel = rule.rows[0].channel || 'whatsapp';
+    } else {
+      ruleId = null;
+    }
+  } else {
+    const rule = await tx.query<{ id: number; subject: string; body: string; channel: string }>(
+      `SELECT id, subject, body, channel FROM invoice_reminder_rules
+        WHERE company_id = $1 AND enabled = TRUE AND days_from_due = $2
+        ORDER BY id LIMIT 1`,
+      [companyId, daysFromDue]
+    );
+    if (rule.rows.length) {
+      ruleId = Number(rule.rows[0].id);
+      subject = rule.rows[0].subject;
+      body = rule.rows[0].body;
+      channel = rule.rows[0].channel || 'whatsapp';
+    }
+  }
+
+  if (channel === 'whatsapp') {
+    recipient = (recipient || inv.phone || '').trim();
+    if (!recipient) {
+      throw new AccountingError(422, 'Customer has no phone number; add one before sending a WhatsApp reminder', 'CUSTOMER_PHONE_REQUIRED');
+    }
+    const remIns = await tx.query<{ id: number }>(
+      `INSERT INTO invoice_reminders (
+         company_id, invoice_id, rule_id, customer_id, recipient, status, days_from_due, balance_due
+       ) VALUES ($1, $2, $3, $4, $5, 'sent', $6, $7::NUMERIC(19,4))
+       RETURNING id`,
+      [companyId, inv.id, ruleId, inv.customer_id, recipient, daysFromDue, inv.balance_due]
+    );
+    // Enqueue the WhatsApp message; the communications dispatcher sends it.
+    await queueMessage(tx, companyId, { channel: 'whatsapp', recipient, body });
+    await writeAuditLog(tx, {
+      companyId,
+      actorUserId: actor.userId,
+      actorUsername: actor.username,
+      action: 'INVOICE_REMINDER_SENT',
+      tableName: 'invoice_reminders',
+      recordId: Number(remIns.rows[0].id),
+      newValues: { invoiceNumber: inv.invoice_number, recipient, channel: 'whatsapp', daysFromDue, ruleId },
+    });
+    return { id: Number(remIns.rows[0].id), invoiceId: inv.id, invoiceNumber: inv.invoice_number, customerName: inv.company_name, recipient, daysFromDue, balanceDue, status: 'sent' };
+  }
+
+  // Email channel.
+  recipient = (recipient || inv.email || '').trim();
+  if (!recipient) {
+    throw new AccountingError(422, 'Customer has no email address; add one before sending an email reminder', 'CUSTOMER_EMAIL_REQUIRED');
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+    throw new AccountingError(422, 'Invalid recipient email address', 'INVALID_EMAIL');
+  }
 
   const remIns = await tx.query<{ id: number }>(
     `INSERT INTO invoice_reminders (
        company_id, invoice_id, rule_id, customer_id, recipient, status, days_from_due, balance_due
      ) VALUES ($1, $2, $3, $4, $5, 'sent', $6, $7::NUMERIC(19,4))
      RETURNING id`,
-    [
-      companyId,
-      inv.id,
-      input.ruleId ? Number(input.ruleId) : null,
-      inv.customer_id,
-      recipient,
-      daysFromDue,
-      inv.balance_due,
-    ]
+    [companyId, inv.id, ruleId, inv.customer_id, recipient, daysFromDue, inv.balance_due]
   );
+  // Enqueue for the nodemailer dispatcher (scheduler.ts) — it sets sent/failed + attempts.
   await tx.query(
-    `INSERT INTO email_log (company_id, recipient, subject, entity_type, entity_id, status, sent_by)
-     VALUES ($1, $2, $3, 'invoice', $4, 'sent', $5)`,
-    [companyId, recipient, subject, inv.id, actor.userId]
+    `INSERT INTO email_log (company_id, recipient, subject, body, entity_type, entity_id, status, sent_by, attempts)
+     VALUES ($1, $2, $3, $4, 'invoice', $5, 'queued', $6, 0)`,
+    [companyId, recipient, subject, body, inv.id, actor.userId]
   );
   await writeAuditLog(tx, {
     companyId,
@@ -4090,7 +4175,7 @@ export async function dispatchInvoiceReminder(
     action: 'INVOICE_REMINDER_SENT',
     tableName: 'invoice_reminders',
     recordId: Number(remIns.rows[0].id),
-    newValues: { invoiceNumber: inv.invoice_number, recipient, daysFromDue },
+    newValues: { invoiceNumber: inv.invoice_number, recipient, daysFromDue, ruleId },
   });
 
   return {
@@ -4100,9 +4185,68 @@ export async function dispatchInvoiceReminder(
     customerName: inv.company_name,
     recipient,
     daysFromDue,
-    balanceDue: toMoneyNumber(parseDecimal4(inv.balance_due)),
+    balanceDue,
     status: 'sent',
   };
+}
+
+export async function createReminderRule(
+  tx: Transaction,
+  companyId: number,
+  actor: ActorContext,
+  input: { daysFromDue: number; subject: string; body: string; enabled?: boolean; channel?: string }
+): Promise<any> {
+  const days = Number(input.daysFromDue);
+  if (!Number.isInteger(days)) throw new AccountingError(400, 'daysFromDue must be an integer', 'INVALID_RULE_DAYS');
+  const subject = String(input.subject || '').trim();
+  const body = String(input.body || '').trim();
+  if (!subject || !body) throw new AccountingError(400, 'Subject and body are required', 'RULE_FIELDS_REQUIRED');
+  const channel = input.channel === 'email' ? 'email' : 'whatsapp';
+  const r = await tx.query<{ id: number; days_from_due: number; enabled: boolean; subject: string; body: string; channel: string }>(
+    `INSERT INTO invoice_reminder_rules (company_id, days_from_due, enabled, subject, body, channel)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     RETURNING id, days_from_due, enabled, subject, body, channel`,
+    [companyId, days, input.enabled !== false, subject, body, channel]
+  );
+  await writeAuditLog(tx, { companyId, actorUserId: actor.userId, actorUsername: actor.username, action: 'REMINDER_RULE_CREATED', tableName: 'invoice_reminder_rules', recordId: Number(r.rows[0].id), newValues: { daysFromDue: days } });
+  return r.rows[0];
+}
+
+export async function deleteReminderRule(tx: Transaction, companyId: number, actor: ActorContext, ruleId: number): Promise<void> {
+  await tx.query(`DELETE FROM invoice_reminder_rules WHERE company_id = $1 AND id = $2`, [companyId, ruleId]);
+  await writeAuditLog(tx, { companyId, actorUserId: actor.userId, actorUsername: actor.username, action: 'REMINDER_RULE_DELETED', tableName: 'invoice_reminder_rules', recordId: ruleId });
+}
+
+/** Send due reminders for all open invoices that match an enabled rule and have no recent reminder. */
+export async function processDueReminders(
+  tx: Transaction,
+  companyId: number,
+  actor: ActorContext
+): Promise<{ processed: number; sent: number; skipped: number }> {
+  const due = await tx.query<{ id: number }>(
+    `SELECT i.id FROM invoices i
+      WHERE i.company_id = $1 AND i.status NOT IN ('paid','voided','cancelled')
+        AND i.balance_due > 0 AND i.due_date IS NOT NULL
+        AND i.due_date <= CURRENT_DATE
+        AND NOT EXISTS (
+          SELECT 1 FROM invoice_reminders r
+           WHERE r.company_id = i.company_id AND r.invoice_id = i.id
+             AND r.status IN ('sent','pending') AND r.sent_at > NOW() - INTERVAL '24 hours'
+        )`,
+    [companyId]
+  );
+  let sent = 0;
+  let skipped = 0;
+  for (const row of due.rows) {
+    try {
+      const r = await dispatchInvoiceReminder(tx, companyId, actor, { invoiceId: Number(row.id) });
+      if ((r as any).skipped) skipped++;
+      else sent++;
+    } catch {
+      skipped++;
+    }
+  }
+  return { processed: due.rows.length, sent, skipped };
 }
 
 

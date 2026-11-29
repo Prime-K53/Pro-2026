@@ -173,11 +173,11 @@ export const CustomerContactsTab: React.FC<CustomerContactsTabProps> = ({ custom
                       )}
                     </div>
                     {contact.role && (
-                      <div className="mt-0.5 text-[12px] text-slate-500 dark:text-slate-400">
+                      <div className="mt-0.5 text-caption text-slate-500 dark:text-slate-400">
                         {contact.role}
                       </div>
                     )}
-                    <div className="mt-1 flex flex-wrap items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="mt-1 flex flex-wrap items-center gap-3 text-2xs text-slate-500 dark:text-slate-400">
                       {contact.email && (
                         <span className="inline-flex items-center gap-1">
                           <Mail className="h-3 w-3" />
@@ -262,7 +262,7 @@ export const CustomerContactsTab: React.FC<CustomerContactsTabProps> = ({ custom
                 />
               </FormField>
             </div>
-            <label className="flex cursor-pointer items-center gap-2 text-[13px] text-slate-700 dark:text-slate-300">
+            <label className="flex cursor-pointer items-center gap-2 text-body text-slate-700 dark:text-slate-300">
               <input
                 type="checkbox"
                 checked={form.isPrimary}

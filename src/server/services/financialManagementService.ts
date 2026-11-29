@@ -406,7 +406,7 @@ export async function upsertExchangeRate(
   const compRes = await tx.query<{ base_currency: string }>(`SELECT base_currency FROM companies WHERE id = $1`, [
     companyId,
   ]);
-  const baseCurrency = compRes.rows[0]?.base_currency || 'ZMW';
+  const baseCurrency = compRes.rows[0]?.base_currency || 'MWK';
   const fromCur = String(input.fromCurrency || '').trim().toUpperCase().slice(0, 3);
   const toCur = String(input.toCurrency || baseCurrency).trim().toUpperCase().slice(0, 3);
   if (fromCur.length !== 3 || toCur.length !== 3 || fromCur === toCur) {

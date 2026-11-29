@@ -10,8 +10,9 @@ import type { DetailField, DetailSection, DetailTone } from './types';
  * (fields and/or fully custom content) so each transaction type keeps its own
  * layout — the framework never forces one identical shape.
  *
- * Accessibility: portal + backdrop, role="dialog", aria-modal, Escape to close,
- * focus trap, focus restore.
+ * Presented as a centered modal (the historic component name is retained for
+ * compatibility). Accessibility: portal + backdrop, role="dialog",
+ * aria-modal, Escape to close, focus trap, focus restore.
  */
 
 const TONE_CLASS: Record<DetailTone, string> = {
@@ -32,7 +33,7 @@ const SPAN_CLASS: Record<1 | 2 | 3 | 4, string> = {
 
 const Field: React.FC<{ field: DetailField }> = ({ field }) => (
   <div className={field.span ? SPAN_CLASS[field.span] : 'sm:col-span-1'}>
-    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+    <div className="text-2xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
       {field.label}
     </div>
     <div
@@ -130,7 +131,7 @@ export const TransactionDetailDrawer: React.FC<TransactionDetailDrawerProps> = (
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[9998] flex justify-end bg-black/40"
+      className="fixed inset-0 z-[9998] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -140,7 +141,7 @@ export const TransactionDetailDrawer: React.FC<TransactionDetailDrawerProps> = (
         role="dialog"
         aria-modal="true"
         tabIndex={-1}
-        className={`h-full overflow-y-auto bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-700 shadow-2xl outline-none ${widthClass}`}
+        className={`flex max-h-[calc(100dvh-2rem)] w-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl outline-none dark:border-slate-700 dark:bg-slate-900 ${widthClass}`}
       >
         <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 px-4 py-3 backdrop-blur">
           <div className="min-w-0">
@@ -150,7 +151,7 @@ export const TransactionDetailDrawer: React.FC<TransactionDetailDrawerProps> = (
               </h2>
               {statusBadge}
             </div>
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-2xs text-slate-500 dark:text-slate-400">
               {number != null && <span className="font-mono">{number}</span>}
               {typeLabel != null && <span>· {typeLabel}</span>}
             </div>
@@ -166,7 +167,7 @@ export const TransactionDetailDrawer: React.FC<TransactionDetailDrawerProps> = (
           </button>
         </div>
 
-        <div className="p-4 space-y-4">
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-4">
           {actions && (
             <div className="flex flex-wrap items-center gap-2 pb-1 border-b border-slate-100 dark:border-slate-800">
               {actions}
@@ -179,7 +180,7 @@ export const TransactionDetailDrawer: React.FC<TransactionDetailDrawerProps> = (
               className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3"
             >
               {section.title && (
-                <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <h3 className="mb-2 text-2xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   {section.title}
                 </h3>
               )}
@@ -196,7 +197,7 @@ export const TransactionDetailDrawer: React.FC<TransactionDetailDrawerProps> = (
 
           {audit && (
             <section className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3">
-              <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <h3 className="mb-2 text-2xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Audit trail
               </h3>
               {audit}

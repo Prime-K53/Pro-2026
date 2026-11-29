@@ -235,7 +235,7 @@ export async function listFixedAssets(tx: Transaction, companyId: number) {
             a.accumulated_depreciation::text AS accumulated_depreciation,
             a.last_depreciation_date::text AS last_depreciation_date,
             a.disposal_date::text AS disposal_date, a.status, a.description,
-            (a.purchase_price - a.accumulated_depreciation)::text AS net_book_value
+            CASE WHEN a.status = 'disposed' THEN 0 ELSE (a.purchase_price - a.accumulated_depreciation) END::text AS net_book_value
        FROM fixed_assets a
        JOIN fixed_asset_types t ON t.company_id = a.company_id AND t.id = a.asset_type_id
       WHERE a.company_id = $1
@@ -369,7 +369,10 @@ export async function runDepreciation(
   for (const asset of assets.rows) {
     const type = await loadAssetType(tx, companyId, Number(asset.asset_type_id));
     const start = asset.last_depreciation_date || asset.purchase_date;
-    const months = monthsBetween(start, periodDate);
+    const rawMonths = monthsBetween(start, periodDate);
+    // First run accrues exactly one month (the UI runs a single period); later
+    // runs use the full gap so a missed period is caught up.
+    const months = asset.last_depreciation_date ? rawMonths : Math.min(rawMonths, 1);
     if (months <= 0) continue;
 
     const monthly = monthlyDepreciation(asset, type);
@@ -399,7 +402,7 @@ export async function runDepreciation(
       txnDate: periodDate,
       description: `Depreciation — ${asset.asset_number} ${asset.name}`,
       reference: asset.asset_number,
-      sourceType: 'depreciation',
+    sourceType: 'depreciation',
       sourceId: Number(asset.id),
       idempotencyKey: `dep-${asset.id}-${periodDate}`,
       lines: [
@@ -497,7 +500,14 @@ export async function disposeFixedAsset(
     lines.push({ accountId: accumAccountId, debit: formatDecimal4(accum4), credit: '0.0000', description: `Remove accumulated depreciation — ${asset.name}` });
   }
   if (proceeds4 > 0n) {
-    const proceedsAccountId = input.proceedsAccountId ?? codes.get('1010') ?? codes.get('1000');
+    let proceedsAccountId = input.proceedsAccountId ?? codes.get('1010') ?? codes.get('1000');
+    if (!proceedsAccountId) {
+      const bank = await tx.query<{ id: number }>(
+        `SELECT id FROM accounts WHERE company_id = $1 AND account_type = 'Bank' AND is_active = TRUE ORDER BY id LIMIT 1`,
+        [companyId]
+      );
+      proceedsAccountId = bank.rows[0]?.id;
+    }
     if (!proceedsAccountId) {
       throw new AccountingError(409, 'A proceeds (bank) account is required to record disposal proceeds', 'PROCEEDS_ACCOUNT_REQUIRED');
     }
@@ -510,12 +520,28 @@ export async function disposeFixedAsset(
   let gain = 0;
   let loss = 0;
   if (difference4 > 0n) {
-    const lossAccountId = input.lossAccountId ?? type.depr_expense_account_id ?? codes.get('6300');
+    let lossAccountId = input.lossAccountId ?? type.depr_expense_account_id;
+    if (!lossAccountId) {
+      const oe = await tx.query<{ id: number }>(
+        `SELECT id FROM accounts WHERE company_id = $1 AND account_type = 'OtherExpense' AND is_active = TRUE ORDER BY id LIMIT 1`,
+        [companyId]
+      );
+      lossAccountId = oe.rows[0]?.id;
+    }
+    lossAccountId = lossAccountId ?? codes.get('6300');
     if (!lossAccountId) throw new AccountingError(409, 'A loss account is required', 'LOSS_ACCOUNT_REQUIRED');
     lines.push({ accountId: lossAccountId, debit: formatDecimal4(difference4), credit: '0.0000', description: `Loss on disposal — ${asset.name}` });
     loss = Number(formatDecimal4(difference4));
   } else if (difference4 < 0n) {
-    const gainAccountId = input.gainAccountId ?? codes.get('4000') ?? codes.get('4100');
+    let gainAccountId = input.gainAccountId;
+    if (!gainAccountId) {
+      const oi = await tx.query<{ id: number }>(
+        `SELECT id FROM accounts WHERE company_id = $1 AND account_type IN ('OtherIncome','Income') AND is_active = TRUE ORDER BY (account_type = 'OtherIncome') DESC, id LIMIT 1`,
+        [companyId]
+      );
+      gainAccountId = oi.rows[0]?.id;
+    }
+    gainAccountId = gainAccountId ?? codes.get('4000') ?? codes.get('4100');
     if (!gainAccountId) throw new AccountingError(409, 'A gain account is required', 'GAIN_ACCOUNT_REQUIRED');
     lines.push({ accountId: gainAccountId, debit: '0.0000', credit: formatDecimal4(-difference4), description: `Gain on disposal — ${asset.name}` });
     gain = Number(formatDecimal4(-difference4));

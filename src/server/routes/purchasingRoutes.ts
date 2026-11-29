@@ -723,7 +723,7 @@ export function createPurchasingRouter(db: ServerDatabase): Router {
       const vendorCredit = await db.withCompanyDb(req.auth!.companyId, tx =>
         createVendorCredit(tx, req.auth!.companyId, toActor(req), req.body || {})
       );
-      return res.status(201).json({ vendorCredit });
+      return res.status(201).json(vendorCredit);
     } catch (err) {
       return handlePurchasingError(res, err);
     }

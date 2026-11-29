@@ -37,6 +37,7 @@ import {
   ExternalLink,
   X,
 } from 'lucide-react';
+import { PageHeader } from '../common/ui';
 import { appDialog } from '../../design-system';
 
 const KIND_LABELS: Record<DocumentPreviewKind, string> = {
@@ -828,14 +829,11 @@ export const AllDocumentsView: React.FC = () => {
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
-            All Documents & File Vault
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Unified repository of Invoices, Sales Receipts, Estimates, School Contracts, Examination Sheets, Vendor Bills, and Uploaded Files.
-          </p>
-        </div>
+        <PageHeader
+          title="All Documents & File Vault"
+          subtitle="Unified repository of Invoices, Sales Receipts, Estimates, School Contracts, Examination Sheets, Vendor Bills, and Uploaded Files."
+          icon={<FileText className="h-5 w-5" />}
+        />
 
         {canWriteAttachments && (
           <button
@@ -867,13 +865,13 @@ export const AllDocumentsView: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+            <div className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">
               Total Indexed Documents
             </div>
             <div className="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 tabular-nums">
               {counts.all}
             </div>
-            <div className="text-[11px] text-slate-500 mt-1">Company-isolated ledger & vault</div>
+            <div className="text-2xs text-slate-500 mt-1">Company-isolated ledger & vault</div>
           </div>
           <div className="w-10 h-10 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
             <FolderOpen className="w-5 h-5" />
@@ -882,13 +880,13 @@ export const AllDocumentsView: React.FC = () => {
 
         <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+            <div className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">
               Invoices & Receipts Value
             </div>
             <div className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
               {formatCurrency(salesTotalValue, currency)}
             </div>
-            <div className="text-[11px] text-slate-500 mt-1 font-mono">
+            <div className="text-2xs text-slate-500 mt-1 font-mono">
               {counts.sales} commercial documents
             </div>
           </div>
@@ -899,13 +897,13 @@ export const AllDocumentsView: React.FC = () => {
 
         <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+            <div className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">
               Contracts & Exam Sheets
             </div>
             <div className="text-xl font-bold font-mono text-indigo-600 dark:text-indigo-400 mt-1 tabular-nums">
               {contractsAndExamsCount}
             </div>
-            <div className="text-[11px] text-slate-500 mt-1">
+            <div className="text-2xs text-slate-500 mt-1">
               Ready for preview & invoicing
             </div>
           </div>
@@ -916,13 +914,13 @@ export const AllDocumentsView: React.FC = () => {
 
         <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+            <div className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">
               Uploaded Vault Files
             </div>
             <div className="text-xl font-bold font-mono text-amber-600 dark:text-amber-400 mt-1 tabular-nums">
               {vaultFilesCount}
             </div>
-            <div className="text-[11px] text-slate-500 mt-1">
+            <div className="text-2xs text-slate-500 mt-1">
               PDFs, scans, snapshots & files
             </div>
           </div>
@@ -989,7 +987,7 @@ export const AllDocumentsView: React.FC = () => {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase tracking-wider font-bold text-[10px] border-b border-slate-200 dark:border-slate-800">
+              <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase tracking-wider font-bold text-2xs border-b border-slate-200 dark:border-slate-800">
                 <tr>
                   <th className="px-4 py-3">DOCUMENT #</th>
                   <th className="px-4 py-3">TYPE</th>
@@ -1030,7 +1028,7 @@ export const AllDocumentsView: React.FC = () => {
                             {doc.title}
                           </div>
                           {(doc.linkedInvoiceNumber || doc.notes) && (
-                            <div className="text-[11px] text-slate-500 truncate">
+                            <div className="text-2xs text-slate-500 truncate">
                               {doc.linkedInvoiceNumber
                                 ? `Linked Invoice: ${doc.linkedInvoiceNumber}`
                                 : doc.notes}
@@ -1048,7 +1046,7 @@ export const AllDocumentsView: React.FC = () => {
                             ? `${(doc.fileInfo.sizeBytes / 1024).toFixed(1)} KB`
                             : formatCurrency(doc.amount || 0, currency)}
                         </td>
-                        <td className={`${cellPad} text-center font-sans text-[11px] font-semibold`}>
+                        <td className={`${cellPad} text-center font-sans text-2xs font-semibold`}>
                           <span className={getStatusColorClass(doc.status)}>
                             {formatStatusLabel(doc.status)}
                           </span>
@@ -1059,7 +1057,7 @@ export const AllDocumentsView: React.FC = () => {
                               type="button"
                               onClick={() => handlePreviewDocument(doc)}
                               disabled={isBusy}
-                              className="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1"
+                              className="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-2xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1"
                             >
                               {isBusy ? (
                                 <Loader2 className="w-3 h-3 animate-spin" />
@@ -1084,99 +1082,108 @@ export const AllDocumentsView: React.FC = () => {
 
       {/* Upload & Attach Document Modal */}
       {isUploadOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-300 dark:border-slate-800 overflow-hidden">
-            <div className="px-5 py-3 bg-[#0f3d63] text-white flex items-center justify-between">
-              <span className="font-bold text-sm flex items-center gap-2">
-                <Upload className="w-4 h-4 text-amber-400" />
-                <span>Upload & Attach Document to Company Vault</span>
-              </span>
-              <button onClick={() => setIsUploadOpen(false)} className="p-1 text-white/80 hover:text-white">
-                <X className="w-5 h-5" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+          <div role="dialog" aria-modal="true" aria-label="Document preview" className="modal-themed flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]">
+            <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
+                  <Upload className="h-5 w-5" strokeWidth={1.8} />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="text-[22px] leading-tight tracking-[0.2px]">Upload a Document</h2>
+                  <p className="mt-0.5 text-caption leading-relaxed opacity-80">
+                    Store a file in the company vault and link it to a record
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsUploadOpen(false)}
+                aria-label="Close"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white transition-colors"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
-            <form onSubmit={handleSubmitUpload} className="p-5 space-y-4 text-xs">
+            <form onSubmit={handleSubmitUpload} className="space-y-4 p-5 text-body">
               <div>
-                <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300">
-                  Select File (PDF, Image, CSV, Text, Word/Document) *
+                <label className="app-label">
+                  Select a file (PDF, image, CSV, text or Word) <span className="text-rose-600">*</span>
                 </label>
                 <input
                   type="file"
                   onChange={handleFileSelected}
-                  className="w-full border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 bg-slate-50 dark:bg-slate-950"
+                  className="w-full rounded-lg border border-[#dfe7e5] bg-[#fbfaf6] px-3 py-2 text-caption dark:border-white/10 dark:bg-white/[0.03]"
                   required
                 />
                 {uploadFileName && (
-                  <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1 font-mono">
-                    Ready: {uploadFileName} ({uploadContentType})
+                  <div className="mt-1 font-mono text-2xs text-emerald-700 dark:text-emerald-400">
+                    Ready to upload: {uploadFileName} ({uploadContentType})
                   </div>
                 )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300">
-                    Link To Module
-                  </label>
+                  <label className="app-label">Link to module</label>
                   <select
                     value={uploadEntityType}
                     onChange={e => setUploadEntityType(e.target.value)}
-                    className="w-full border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-2 bg-white dark:bg-slate-950"
+                    className="app-input"
                   >
-                    <option value="company_vault">General Company Vault</option>
-                    <option value="printing_contract">School Printing Contract</option>
-                    <option value="exam_batch">Examination Batch</option>
-                    <option value="invoice">Invoice / Sales Receipt</option>
-                    <option value="estimate">Quote / Estimate</option>
-                    <option value="bill">Vendor Bill</option>
+                    <option value="company_vault">General company vault</option>
+                    <option value="printing_contract">School printing contract</option>
+                    <option value="exam_batch">Examination batch</option>
+                    <option value="invoice">Invoice / sales receipt</option>
+                    <option value="estimate">Quote / estimate</option>
+                    <option value="bill">Vendor bill</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300">
-                    Record Reference ID
-                  </label>
+                  <label className="app-label">Record reference ID</label>
                   <input
                     type="number"
                     min="1"
                     value={uploadEntityId}
                     onChange={e => setUploadEntityId(e.target.value)}
-                    className="w-full border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-2 bg-white dark:bg-slate-950 font-mono"
+                    className="app-input font-mono"
                     required
                   />
                 </div>
               </div>
 
               <div>
-                <label className="font-semibold block mb-1 text-slate-700 dark:text-slate-300">
-                  Description / Notes
-                </label>
+                <label className="app-label">Description or notes</label>
                 <input
                   type="text"
                   value={uploadNotes}
                   onChange={e => setUploadNotes(e.target.value)}
                   placeholder="e.g. Signed 2026 school printing agreement scan"
-                  className="w-full border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-2 bg-white dark:bg-slate-950"
+                  className="app-input"
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setIsUploadOpen(false)}
-                  className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={uploading || !uploadBase64}
-                  className="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-bold flex items-center gap-1.5"
-                >
-                  {uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Receipt className="w-3.5 h-3.5" />}
-                  <span>Save to Documents</span>
-                </button>
+              <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] pt-3 dark:border-white/10">
+                <span className="modal-status">Files are immutable once stored</span>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setIsUploadOpen(false)}
+                    className="btn btn-secondary modal-btn-secondary"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={uploading || !uploadBase64}
+                    className="btn modal-btn-primary"
+                  >
+                    {uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Receipt className="w-3.5 h-3.5" />}
+                    <span>Save to Documents</span>
+                  </button>
+                </div>
               </div>
             </form>
           </div>

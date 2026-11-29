@@ -73,7 +73,7 @@ async function main() {
       terms: 'Net 30',
       openingBalance: 750,
       openingBalanceDate: '2026-11-01',
-      currencyCode: 'ZMW',
+      currencyCode: 'MWK',
       vendorCategory: 'goods',
       isPreferred: true,
       notes: 'Opening balance captured during migration',

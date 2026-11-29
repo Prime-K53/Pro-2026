@@ -4,6 +4,7 @@ import { formatCurrency } from '../../utils/currency';
 import { quoteApi, ApiQuote, ApiQuoteDetail } from '../../services/quoteApi';
 import { commercialApi, ApiCustomer } from '../../services/commercialApi';
 import { Loader2, Plus, FileText, X, AlertTriangle } from 'lucide-react';
+import { PageHeader } from '../common/ui';
 
 type LineDraft = { description: string; quantity: string; rate: string };
 
@@ -224,10 +225,7 @@ export const QuotesView: React.FC = () => {
   return (
     <div className="p-6 space-y-6 max-w-6xl mx-auto">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">Quotes</h1>
-          <p className="text-xs text-slate-500 mt-0.5">Versioned commercial quotes (quote → PO → job).</p>
-        </div>
+        <PageHeader title="Quotes" subtitle="Versioned commercial quotes (quote → job)." icon={<FileText className="h-5 w-5" />} />
         <button onClick={() => setShowForm(v => !v)} className="btn btn-primary text-xs">
           <Plus className="w-4 h-4" /> New Quote
         </button>
@@ -293,7 +291,7 @@ export const QuotesView: React.FC = () => {
       ) : (
         <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 text-[10px] uppercase font-bold text-slate-500 border-b border-slate-200 dark:border-slate-800">
+            <thead className="bg-slate-50 dark:bg-slate-800/60 text-2xs uppercase font-bold text-slate-500 border-b border-slate-200 dark:border-slate-800">
               <tr>
                 <th className="px-4 py-2.5">Number</th>
                 <th className="px-4 py-2.5">Title</th>
@@ -311,7 +309,7 @@ export const QuotesView: React.FC = () => {
                   <td className="px-4 py-2">{q.title}</td>
                   <td className="px-4 py-2 text-slate-500">{q.customer_name || '—'}</td>
                   <td className="px-4 py-2 text-center">v{q.current_version}</td>
-                  <td className="px-4 py-2"><span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${STATUS_TONE[q.status] || ''}`}>{q.status}</span></td>
+                  <td className="px-4 py-2"><span className={`rounded-full px-2 py-0.5 text-2xs font-bold ${STATUS_TONE[q.status] || ''}`}>{q.status}</span></td>
                   <td className="px-4 py-2 text-right tabular-nums font-mono">{formatCurrency(Number(q.total), currency)}</td>
                   <td className="px-4 py-2 text-right text-slate-400">→</td>
                 </tr>
@@ -323,31 +321,45 @@ export const QuotesView: React.FC = () => {
 
       {/* Detail drawer */}
       {detail && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 dark:bg-black/60 p-4" onClick={() => setDetail(null)}>
-          <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-pop overflow-hidden" onClick={e => e.stopPropagation()}>
-            <div className="flex items-start justify-between gap-3 p-5 border-b border-slate-200 dark:border-slate-800">
-              <div>
-                <div className="font-mono text-[11px] font-bold text-slate-500">{detail.quote.quote_number}</div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">{detail.quote.title}</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm" onClick={() => setDetail(null)}>
+          <div role="dialog" aria-modal="true" aria-label="Quote details" className="modal-themed w-full max-w-2xl overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]" onClick={e => e.stopPropagation()}>
+            <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
+                  <FileText className="h-5 w-5" strokeWidth={1.8} />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="text-[22px] leading-tight tracking-[0.2px]">{detail.quote.title}</h2>
+                  <p className="mt-0.5 font-mono text-2xs opacity-80">
+                    {detail.quote.quote_number} · {formatCurrency(Number(detail.quote.total), currency)}
+                  </p>
+                </div>
               </div>
-              <button onClick={() => setDetail(null)} className="text-slate-400 hover:text-slate-600"><X className="w-5 h-5" /></button>
+              <button
+                type="button"
+                onClick={() => setDetail(null)}
+                aria-label="Close"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white transition-colors"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
             </div>
 
-            <div className="p-5 space-y-4 text-xs max-h-[60vh] overflow-y-auto">
+            <div className="max-h-[60vh] space-y-4 overflow-y-auto p-5 text-body">
               {/* Version history */}
               <div className="space-y-3">
-                <h4 className="text-[11px] font-bold uppercase text-slate-500">Version History</h4>
+                <div className="modal-section-title"><span>Version history</span></div>
                 {detail.versions.map(v => (
-                  <div key={v.id} className={`rounded-xl border p-3 ${v.version_no === detail.quote.current_version ? 'border-blue-400 dark:border-blue-500' : 'border-slate-200 dark:border-slate-800'}`}>
+                  <div key={v.id} className={`rounded-xl border p-3 ${v.version_no === detail.quote.current_version ? 'border-[#14706b] dark:border-[#2aa39b]' : 'border-[#dfe7e5] dark:border-white/10'}`}>
                     <div className="flex items-center justify-between">
-                      <span className="font-bold">v{v.version_no}</span>
-                      <span className="font-mono font-bold">{formatCurrency(Number(v.total), currency)}</span>
+                      <span className="font-semibold">v{v.version_no}</span>
+                      <span className="font-mono font-semibold tabular-nums">{formatCurrency(Number(v.total), currency)}</span>
                     </div>
-                    <div className="mt-1 divide-y divide-slate-100 dark:divide-slate-800">
+                    <div className="mt-1 divide-y divide-dashed divide-[#dfe7e5] dark:divide-white/10">
                       {(v.lines || []).map((l, i) => (
                         <div key={i} className="flex justify-between py-0.5">
-                          <span className="text-slate-500">{l.description} × {l.quantity}</span>
-                          <span className="font-mono">{formatCurrency(Number(l.amount), currency)}</span>
+                          <span className="text-[#5d7573] dark:text-[#8faba8]">{l.description} × {l.quantity}</span>
+                          <span className="font-mono tabular-nums">{formatCurrency(Number(l.amount), currency)}</span>
                         </div>
                       ))}
                     </div>
@@ -362,7 +374,7 @@ export const QuotesView: React.FC = () => {
                 </button>
               )}
               {showVersionForm && (
-                <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 space-y-3">
+                <div className="modal-paper space-y-3 p-3">
                   <LineEditor
                     lines={newVersionLines}
                     onChange={updateVersionLine}
@@ -370,20 +382,22 @@ export const QuotesView: React.FC = () => {
                     onRemove={i => setNewVersionLines(p => p.filter((_, j) => j !== i))}
                   />
                   <div className="flex items-center justify-between">
-                    <span className="font-mono font-bold">Total: {formatCurrency(total(newVersionLines), currency)}</span>
-                    <button onClick={handleAddVersion} disabled={busy} className="btn btn-primary disabled:opacity-50">Save Revision</button>
+                    <span className="font-mono font-semibold tabular-nums">Total {formatCurrency(total(newVersionLines), currency)}</span>
+                    <button onClick={handleAddVersion} disabled={busy} className="btn modal-btn-primary disabled:opacity-50">Save Revision</button>
                   </div>
                 </div>
               )}
 
-              {/* Status actions */}
-              <div className="flex flex-wrap gap-2 border-t border-slate-200 dark:border-slate-800 pt-3">
-                <button onClick={handlePreviewPdf} disabled={busy} className="btn btn-secondary">
+            </div>
+            <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] px-[22px] py-3.5 dark:border-white/10">
+              <span className="modal-status">{detail.versions.length} version{detail.versions.length === 1 ? '' : 's'}</span>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button onClick={handlePreviewPdf} disabled={busy} className="btn btn-secondary modal-btn-secondary">
                   <FileText className="w-4 h-4" /> Preview / PDF
                 </button>
-                {detail.quote.status === 'draft' && <button onClick={() => handleStatus('sent')} disabled={busy} className="btn btn-secondary">Mark Sent</button>}
-                {detail.quote.status === 'sent' && <><button onClick={() => handleStatus('accepted')} disabled={busy} className="btn btn-primary">Accept</button><button onClick={() => handleStatus('declined')} disabled={busy} className="btn btn-danger">Decline</button></>}
-                {detail.quote.status === 'accepted' && <button onClick={handleConvert} disabled={busy} className="btn btn-primary">Convert to Invoice</button>}
+                {detail.quote.status === 'draft' && <button onClick={() => handleStatus('sent')} disabled={busy} className="btn btn-secondary modal-btn-secondary">Mark Sent</button>}
+                {detail.quote.status === 'sent' && <><button onClick={() => handleStatus('accepted')} disabled={busy} className="btn modal-btn-primary">Accept</button><button onClick={() => handleStatus('declined')} disabled={busy} className="btn modal-btn-danger">Decline</button></>}
+                {detail.quote.status === 'accepted' && <button onClick={handleConvert} disabled={busy} className="btn modal-btn-primary">Convert to Invoice</button>}
               </div>
             </div>
           </div>
@@ -406,10 +420,10 @@ function LineEditor({ lines, onChange, onAdd, onRemove }: {
           <input value={l.description} onChange={e => onChange(i, { description: e.target.value })} placeholder="Description" className="col-span-6 bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2 py-1" />
           <input type="number" min="0" step="0.0001" value={l.quantity} onChange={e => onChange(i, { quantity: e.target.value })} className="col-span-2 bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2 py-1" />
           <input type="number" min="0" step="0.0001" value={l.rate} onChange={e => onChange(i, { rate: e.target.value })} className="col-span-2 bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2 py-1" />
-          <button type="button" onClick={() => onRemove(i)} className="col-span-2 text-rose-500 text-[11px]">Remove</button>
+          <button type="button" onClick={() => onRemove(i)} className="col-span-2 text-rose-500 text-2xs">Remove</button>
         </div>
       ))}
-      <button type="button" onClick={onAdd} className="text-[11px] font-semibold text-blue-600">+ Add line</button>
+      <button type="button" onClick={onAdd} className="text-2xs font-semibold text-blue-600">+ Add line</button>
     </div>
   );
 }

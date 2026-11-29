@@ -25,7 +25,7 @@ export const PromotionsTab: React.FC<PromotionsTabProps> = ({ onDataChanged }) =
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [discountType, setDiscountType] = useState<'percent' | 'fixed_amount' | 'bogo' | 'bundle'>('percent');
-  const [discountValue, setDiscountValue] = useState('10');
+  const [discountValue, setDiscountValue] = useState('50');
   const [minOrderAmount, setMinOrderAmount] = useState('0');
   const [maxDiscountAmount, setMaxDiscountAmount] = useState('');
   const [applicableItemType, setApplicableItemType] = useState('all');
@@ -345,7 +345,7 @@ export const PromotionsTab: React.FC<PromotionsTabProps> = ({ onDataChanged }) =
                         </span>
                         <span className="font-semibold text-slate-900 dark:text-white">{p.name}</span>
                       </div>
-                      <div className="mt-0.5 text-[11px] text-slate-500">
+                      <div className="mt-0.5 text-2xs text-slate-500">
                         Scope: {p.applicableItemType.replace(/_/g, ' ')} · Min{' '}
                         {formatCurrency(p.minOrderAmount, currency)}
                         {p.endsAt ? ` · Ends ${p.endsAt}` : ''}
@@ -409,7 +409,7 @@ export const PromotionsTab: React.FC<PromotionsTabProps> = ({ onDataChanged }) =
                   <th>Date</th>
                   <th>Promo Code</th>
                   <th>Customer</th>
-                  <th className="text-right">Order Subtotal</th>
+                  <th className="text-right">Net Subtotal</th>
                   <th className="text-right">Discount Applied</th>
                 </tr>
               </thead>

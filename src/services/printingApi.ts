@@ -248,8 +248,60 @@ export const printingApi = {
   },
 
   async getJobProfitability(id: number): Promise<any> {
-    const d = await requestJson<{ report: any }>(`/api/printing/jobs/${id}/profitability`);
-    return d.report;
+    const d = await requestJson<{ profitability: any }>(`/api/printing/jobs/${id}/profitability`);
+    return d.profitability;
+  },
+
+  // Job material lifecycle (reserve → issue → consume → return).
+  async reserveJobMaterials(id: number, payload: Record<string, unknown> = {}): Promise<any> {
+    const d = await requestJson<any>(`/api/printing/jobs/${id}/materials/reserve`, { method: 'POST', body: JSON.stringify(payload) });
+    emitAccountingUpdated();
+    return d;
+  },
+  async issueJobMaterials(id: number, payload: Record<string, unknown> = {}): Promise<any> {
+    const d = await requestJson<any>(`/api/printing/jobs/${id}/materials/issue`, { method: 'POST', body: JSON.stringify(payload) });
+    emitAccountingUpdated();
+    return d;
+  },
+  async consumeJobMaterials(id: number, payload: Record<string, unknown> = {}): Promise<any> {
+    const d = await requestJson<any>(`/api/printing/jobs/${id}/materials/consume`, { method: 'POST', body: JSON.stringify(payload) });
+    emitAccountingUpdated();
+    return d;
+  },
+  async returnJobMaterials(id: number, payload: Record<string, unknown> = {}): Promise<any> {
+    const d = await requestJson<any>(`/api/printing/jobs/${id}/materials/return`, { method: 'POST', body: JSON.stringify(payload) });
+    emitAccountingUpdated();
+    return d;
+  },
+  async recordJobOperation(id: number, payload: Record<string, unknown> = {}): Promise<any> {
+    const d = await requestJson<any>(`/api/printing/jobs/${id}/operations`, { method: 'POST', body: JSON.stringify(payload) });
+    emitAccountingUpdated();
+    return d;
+  },
+  async recordJobFinishing(id: number, payload: Record<string, unknown> = {}): Promise<any> {
+    const d = await requestJson<any>(`/api/printing/jobs/${id}/finishing`, { method: 'POST', body: JSON.stringify(payload) });
+    emitAccountingUpdated();
+    return d;
+  },
+  async recordJobQc(id: number, payload: Record<string, unknown> = {}): Promise<any> {
+    const d = await requestJson<any>(`/api/printing/jobs/${id}/qc`, { method: 'POST', body: JSON.stringify(payload) });
+    emitAccountingUpdated();
+    return d;
+  },
+  async reprintJob(id: number, payload: Record<string, unknown> = {}): Promise<any> {
+    const d = await requestJson<any>(`/api/printing/jobs/${id}/reprint`, { method: 'POST', body: JSON.stringify(payload) });
+    emitAccountingUpdated();
+    return d;
+  },
+
+  async listMachines(): Promise<any[]> {
+    const d = await requestJson<{ machines: any[] }>('/api/printing/machines');
+    return d.machines || [];
+  },
+  async createMachine(payload: { name: string; machineType?: string; status?: string }): Promise<any> {
+    const d = await requestJson<any>('/api/printing/machines', { method: 'POST', body: JSON.stringify(payload) });
+    emitAccountingUpdated();
+    return d;
   },
 
   /** Create a prepaid school printing retainer. Always creates a draft. */
@@ -785,6 +837,23 @@ export const printingApi = {
   ): Promise<any> {
     const d = await requestJson<{ request: any }>(
       `/api/printing/contracts/${id}/assessment-changes`,
+      {
+        method: 'POST',
+        headers: idempotencyHeaders(payload.idempotencyKey),
+        body: JSON.stringify(payload),
+      }
+    );
+    emitAccountingUpdated();
+    return d.request;
+  },
+
+  /** Request a contract amendment (terms / schedule / amount) — maker-checker. */
+  async requestContractAmendment(
+    id: number,
+    payload: { changeType?: string; reason?: string | null; proposedTerms?: Record<string, unknown>; idempotencyKey?: string | null }
+  ): Promise<any> {
+    const d = await requestJson<{ request: any }>(
+      `/api/printing/contracts/${id}/amendments`,
       {
         method: 'POST',
         headers: idempotencyHeaders(payload.idempotencyKey),

@@ -25,6 +25,9 @@ import {
   createRecurringInvoice,
   createResellerPermit,
   dispatchInvoiceReminder,
+  processDueReminders,
+  createReminderRule,
+  deleteReminderRule,
   generateCustomerStatement,
   getArAgingReport,
   getCustomerCreditProfile,
@@ -956,6 +959,64 @@ export function createSalesRouter(db: ServerDatabase): Router {
         })
       );
       return res.status(201).json({ reminder });
+    } catch (err) {
+      return handleSalesError(res, err);
+    }
+  });
+
+  router.post('/invoices/reminders/process-due', requirePermission('invoices:write'), async (req: Request, res: Response) => {
+    try {
+      const result = await db.withCompanyDb(req.auth!.companyId, tx =>
+        processDueReminders(tx, req.auth!.companyId, toActor(req))
+      );
+      return res.json(result);
+    } catch (err) {
+      return handleSalesError(res, err);
+    }
+  });
+
+  router.post('/invoices/reminder-rules', requirePermission('invoices:write'), async (req: Request, res: Response) => {
+    try {
+      const rule = await db.withCompanyDb(req.auth!.companyId, tx =>
+        createReminderRule(tx, req.auth!.companyId, toActor(req), {
+          daysFromDue: req.body?.daysFromDue,
+          subject: req.body?.subject,
+          body: req.body?.body,
+          enabled: req.body?.enabled,
+          channel: req.body?.channel,
+        })
+      );
+      return res.status(201).json({ rule });
+    } catch (err) {
+      return handleSalesError(res, err);
+    }
+  });
+
+  router.delete('/invoices/reminder-rules/:id', requirePermission('invoices:write'), async (req: Request, res: Response) => {
+    try {
+      const ruleId = Number(req.params.id);
+      if (!Number.isInteger(ruleId) || ruleId <= 0) return res.status(400).json({ error: 'Invalid rule id' });
+      await db.withCompanyDb(req.auth!.companyId, tx => deleteReminderRule(tx, req.auth!.companyId, toActor(req), ruleId));
+      return res.json({ ok: true });
+    } catch (err) {
+      return handleSalesError(res, err);
+    }
+  });
+
+  router.post('/invoices/reminders/:emailLogId/resend', requirePermission('invoices:write'), async (req: Request, res: Response) => {
+    try {
+      const emailLogId = Number(req.params.emailLogId);
+      if (!Number.isInteger(emailLogId) || emailLogId <= 0) return res.status(400).json({ error: 'Invalid email log id' });
+      const ok = await db.withCompanyDb(req.auth!.companyId, async tx => {
+        const r = await tx.query(
+          `UPDATE email_log SET status = 'queued', attempts = 0, next_attempt_at = NOW()
+            WHERE company_id = $1 AND id = $2 AND status IN ('failed','sent')`,
+          [req.auth!.companyId, emailLogId]
+        );
+        return (r.rowCount ?? 0) > 0;
+      });
+      if (!ok) return res.status(404).json({ error: 'Email log entry not found or not re-queueable' });
+      return res.json({ ok: true });
     } catch (err) {
       return handleSalesError(res, err);
     }

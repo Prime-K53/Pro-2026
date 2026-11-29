@@ -40,6 +40,8 @@ import { SettingsView } from './components/views/SettingsView';
 import { AccessControlView } from './components/views/AccessControlView';
 import { FixedAssetsView } from './components/views/FixedAssetsView';
 import { InventoryOperationsView } from './components/views/InventoryOperationsView';
+import { LotsView } from './components/views/LotsView';
+import { EstimatesView } from './components/views/EstimatesView';
 import { ProductionScheduleView } from './components/views/ProductionScheduleView';
 import { TaxCodesView } from './components/views/TaxCodesView';
 import { QuotesView } from './components/views/QuotesView';
@@ -115,12 +117,12 @@ class AppErrorBoundary extends React.Component<
                 <h1 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
                   This screen could not be displayed
                 </h1>
-                <p className="text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
+                <p className="text-body leading-relaxed text-slate-500 dark:text-slate-400">
                   The interface hit an unexpected rendering error. Your server data was not changed. Reload
                   to continue; if it repeats, share the details below with an administrator.
                 </p>
               </div>
-              <pre className="max-h-32 overflow-auto rounded-xl border border-slate-200 bg-slate-50 p-3 font-mono text-[10px] leading-relaxed whitespace-pre-wrap text-rose-700 dark:border-white/10 dark:bg-slate-950 dark:text-rose-300">
+              <pre className="max-h-32 overflow-auto rounded-xl border border-slate-200 bg-slate-50 p-3 font-mono text-2xs leading-relaxed whitespace-pre-wrap text-rose-700 dark:border-white/10 dark:bg-slate-950 dark:text-rose-300">
                 {this.state.error.message}
               </pre>
               <button
@@ -172,12 +174,12 @@ const AccessDeniedView: React.FC<{ viewId: string; onHome: () => void }> = ({ vi
             <h1 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
               You do not have access to this module
             </h1>
-            <p className="text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
+            <p className="text-body leading-relaxed text-slate-500 dark:text-slate-400">
               The <strong className="text-slate-700 dark:text-slate-300">{label}</strong> module
               {required ? (
                 <>
                   {' '}requires the{' '}
-                  <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                  <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-2xs text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                     {required}
                   </span>{' '}
                   permission
@@ -251,6 +253,10 @@ const AppContent: React.FC = () => {
         return <InventoryView />;
       case 'inventory-operations':
         return <InventoryOperationsView />;
+      case 'lots':
+        return <LotsView />;
+      case 'estimates':
+        return <EstimatesView />;
       case 'quick-print':
         return <QuickPrintView />;
       case 'examinations':
@@ -361,7 +367,7 @@ const AppContent: React.FC = () => {
         <div
           role="status"
           aria-live="polite"
-          className={`animate-toast-enter no-print fixed right-4 bottom-11 z-50 flex max-w-sm items-center gap-3 rounded-xl border py-3 pr-2.5 pl-3.5 text-[13px] font-medium shadow-pop backdrop-blur-md ${
+          className={`animate-toast-enter no-print fixed right-4 bottom-11 z-50 flex max-w-sm items-center gap-3 rounded-xl border py-3 pr-2.5 pl-3.5 text-body font-medium shadow-pop backdrop-blur-md ${
             activeShortcutNotice.tone === 'error'
               ? 'border-rose-500/30 bg-rose-600 text-white'
               : activeShortcutNotice.tone === 'warning'

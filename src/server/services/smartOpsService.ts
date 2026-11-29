@@ -208,7 +208,7 @@ export async function getSmartOpsOverview(tx: Transaction, companyId: number) {
     }>(
       `SELECT
          (SELECT COUNT(*) FROM marketing_campaigns WHERE company_id = $1)::text AS campaigns_count,
-         (SELECT COUNT(*) FROM marketing_messages WHERE company_id = $1)::text AS messages_sent,
+         (SELECT COUNT(*) FROM marketing_messages WHERE company_id = $1 AND status IN ('sent','delivered','clicked'))::text AS messages_sent,
          (SELECT COUNT(*) FROM marketing_automation_rules WHERE company_id = $1 AND is_enabled = TRUE)::text AS active_rules,
          COALESCE((SELECT SUM(actual_spend) FROM marketing_campaigns WHERE company_id = $1), 0)::NUMERIC(19,4)::text AS total_spend`,
       [companyId]
@@ -599,14 +599,15 @@ export async function evaluatePromotionDiscount4(
 
   const val4 = parseDecimal4(p.discount_value);
   let discount4 = 0n;
-  if (p.discount_type === 'percent' || p.discount_type === 'bundle') {
+  if (p.discount_type === 'percent') {
     // val4 is scaled *10000 (e.g. 15.0000% = 150000n), divide by 100 * 10000 = 1000000n
     discount4 = divRoundBigInt(eligibleSubtotal4 * val4, 1000000n, 'HALF_EVEN');
-  } else if (p.discount_type === 'fixed_amount') {
+  } else if (p.discount_type === 'bundle' || p.discount_type === 'fixed_amount') {
+    // Bundle and fixed_amount are absolute currency amounts off the order.
     discount4 = val4;
   } else if (p.discount_type === 'bogo') {
     // Buy 1 get 1 (or discount_value% off every 2nd unit on eligible lines)
-    const pct4 = val4 > 0n ? val4 : 1000000n; // default 100% off 2nd unit if 0/100
+    const pct4 = val4 > 0n ? val4 : 500000n; // default 50% off 2nd unit if 0
     for (const l of eligibleLines) {
       const freeUnits = l.quantity6 / 2000000n; // integer pairs
       if (freeUnits > 0n) {
@@ -682,8 +683,7 @@ export async function listReferralWorkspace(tx: Transaction, companyId: number) 
          LEFT JOIN accounts pa ON pa.company_id = re.company_id AND pa.id = re.payout_account_id
          LEFT JOIN pos_orders po ON po.company_id = re.company_id AND po.id = re.pos_order_id
         WHERE re.company_id = $1
-        ORDER BY re.created_at DESC, re.id DESC
-        LIMIT 100`,
+        ORDER BY re.created_at DESC, re.id DESC`,
       [companyId]
     ),
   ]);
@@ -2343,7 +2343,7 @@ export async function getPriceCardWorkspace(tx: Transaction, companyId: number) 
       address: '',
       city_state_zip: '',
       currency_symbol: 'K',
-      base_currency: 'ZMW',
+      base_currency: 'MWK',
     },
     items: itemsRes.rows.map(it => ({
       id: Number(it.id),

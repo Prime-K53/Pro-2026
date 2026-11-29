@@ -259,7 +259,7 @@ const ChatTab: React.FC<{
             <button
               type="button"
               onClick={newConversation}
-              className="btn btn-secondary px-2 py-1 text-[11px]"
+              className="btn btn-secondary px-2 py-1 text-2xs"
             >
               <Plus className="h-3 w-3" />
               New
@@ -380,20 +380,20 @@ const ChatBubble: React.FC<{ message: ChatMessage }> = ({ message }) => {
         </pre>
         {claims.length > 0 && (
           <div className="mt-2 space-y-1.5 border-t border-slate-200 pt-2 dark:border-white/[0.07]">
-            <div className="text-[10px] font-semibold uppercase tracking-wide text-emerald-600">
+            <div className="text-2xs font-semibold uppercase tracking-wide text-emerald-600">
               Verified from authoritative records
             </div>
             {claims.map((c, i) => (
               <div
                 key={`claim-${i}`}
-                className="rounded bg-emerald-50 px-2 py-1 text-[11px] text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
+                className="rounded bg-emerald-50 px-2 py-1 text-2xs text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
               >
                 <div>{c.explanation || `${c.metric} = ${c.amount}`}</div>
                 <div className="mt-0.5 flex flex-wrap gap-1">
                   {c.citations.map((ct, j) => (
                     <span
                       key={`cit-${i}-${j}`}
-                      className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-600 ring-1 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-white/10"
+                      className="rounded bg-white px-1.5 py-0.5 font-mono text-2xs text-slate-600 ring-1 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-white/10"
                       title={`${ct.kind} #${ct.id}`}
                     >
                       {ct.kind} #{ct.id} · {ct.label}
@@ -403,18 +403,18 @@ const ChatBubble: React.FC<{ message: ChatMessage }> = ({ message }) => {
               </div>
             ))}
             {message.explanation && (
-              <div className="text-[10px] text-slate-400">
+              <div className="text-2xs text-slate-400">
                 AI explanation (not independently verified).
               </div>
             )}
           </div>
         )}
         {!isUser && message.abstained && claims.length === 0 && (
-          <div className="mt-1 text-[11px] text-amber-600">Not verified from records.</div>
+          <div className="mt-1 text-2xs text-amber-600">Not verified from records.</div>
         )}
         {message.tokenCount != null && (
           <div
-            className={`mt-1.5 text-[10px] ${
+            className={`mt-1.5 text-2xs ${
               isUser ? 'text-slate-300' : 'text-slate-400'
             }`}
           >
@@ -536,12 +536,12 @@ const AnomaliesTab: React.FC<{ onNotice: (m: string, t?: any) => void }> = ({ on
                 <StatusBadge tone={tone(a.severity)}>{a.anomalyType}</StatusBadge>
               </div>
               {a.evidence && (
-                <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-50 p-2 font-mono text-[11px] text-slate-600 dark:bg-slate-900 dark:text-slate-400">
+                <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-50 p-2 font-mono text-2xs text-slate-600 dark:bg-slate-900 dark:text-slate-400">
                   {a.evidence}
                 </pre>
               )}
               <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                <div className="text-[11px] text-slate-400">
+                <div className="text-2xs text-slate-400">
                   {new Date(a.createdAt).toLocaleString()}
                 </div>
                 <div className="flex gap-2">
@@ -666,7 +666,7 @@ const ActionsTab: React.FC<{ onNotice: (m: string, t?: any) => void }> = ({ onNo
                   {a.status}
                 </StatusBadge>
               </div>
-              <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-50 p-2 font-mono text-[11px] text-slate-600 dark:bg-slate-900 dark:text-slate-400">
+              <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-50 p-2 font-mono text-2xs text-slate-600 dark:bg-slate-900 dark:text-slate-400">
                 {JSON.stringify(a.parameters, null, 2)}
               </pre>
               {a.status === 'pending' && (
@@ -938,8 +938,14 @@ const SettingsTab: React.FC<{ onNotice: (m: string, t?: any) => void }> = ({ onN
               value={apiKey}
               onChange={e => setApiKey(e.target.value)}
               autoComplete="off"
+              placeholder={config?.hasApiKey ? '•••••••• (saved) — leave blank to keep' : 'Enter API key'}
               className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
             />
+            {config?.hasApiKey && (
+              <span className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                ✓ API key configured
+              </span>
+            )}
           </label>
 
           <label className="flex items-end gap-2 pb-2 text-xs">
@@ -987,6 +993,7 @@ const SettingsTab: React.FC<{ onNotice: (m: string, t?: any) => void }> = ({ onN
               value={fallbackApiKey}
               onChange={e => setFallbackApiKey(e.target.value)}
               autoComplete="off"
+              placeholder="Leave blank to keep current"
               className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
             />
           </label>

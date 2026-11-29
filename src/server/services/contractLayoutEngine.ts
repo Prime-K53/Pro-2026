@@ -377,7 +377,7 @@ function renderFixedSection(
  * Builds the template context from a document.
  */
 function buildContext(doc: ERPDocument<unknown, unknown>): Record<string, unknown> {
-  const currency = (doc.payload.totals as { currency?: string })?.currency ?? 'ZMW';
+  const currency = (doc.payload.totals as { currency?: string })?.currency ?? 'MWK';
   return {
     identity: doc.identity,
     lifecycle: doc.lifecycle,

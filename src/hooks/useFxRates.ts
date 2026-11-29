@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { commercialApi } from '../services/commercialApi';
 import { companyApi } from '../services/companyApi';
 import { useAuth } from '../context/AuthContext';
+import { CURRENCY_CODES, DEFAULT_CURRENCY, getCurrencyName } from '../utils/currency';
 
 export interface FxRate {
   id: number;
@@ -21,7 +22,11 @@ export interface CurrencyOption {
   rateToBase: number | null;
 }
 
-const ALWAYS_AVAILABLE = ['ZMW', 'USD', 'ZAR', 'GBP', 'EUR'];
+/**
+ * Catalogue currencies are always offered even before an FX rate exists.
+ * Malawi Kwacha is first because it is the default base currency.
+ */
+const ALWAYS_AVAILABLE = CURRENCY_CODES;
 
 export interface UseFxRatesResult {
   options: CurrencyOption[];
@@ -37,8 +42,8 @@ export interface UseFxRatesResult {
  * Loads the company's FX rate store and derives the currency list used by
  * every currency selector.
  *
- * Previously the invoice and bill screens hard-coded ZMW/USD/ZAR even though
- * the server supports arbitrary ISO currency codes through `/api/fx/rates`.
+ * The catalogue in `utils/currency` always offers Malawi Kwacha first, and the
+ * server supports arbitrary ISO currency codes through `/api/fx/rates`.
  */
 export function useFxRates(): UseFxRatesResult {
   const { activeCompany, hasPermission } = useAuth();
@@ -95,7 +100,7 @@ export function useFxRates(): UseFxRatesResult {
   const baseCurrency = useMemo(() => {
     if (companyBase) return companyBase;
     const toBase = rates.find(r => r.toCurrency && r.toCurrency !== r.fromCurrency);
-    return toBase?.toCurrency || '';
+    return toBase?.toCurrency || DEFAULT_CURRENCY;
   }, [companyBase, rates]);
 
   const options = useMemo<CurrencyOption[]>(() => {
@@ -110,12 +115,16 @@ export function useFxRates(): UseFxRatesResult {
     return Array.from(codes)
       .filter(Boolean)
       .sort((a, b) => (a === baseCurrency ? -1 : b === baseCurrency ? 1 : a.localeCompare(b)))
-      .map(code => ({
-        code,
-        label: baseCurrency && code === baseCurrency ? `${code} (Base)` : code,
-        isBase: Boolean(baseCurrency && code === baseCurrency),
-        rateToBase: baseCurrency ? latestRateToBase(code, baseCurrency, rates) : null,
-      }));
+      .map(code => {
+        const isBase = Boolean(baseCurrency && code === baseCurrency);
+        const name = getCurrencyName(code);
+        return {
+          code,
+          label: isBase ? `${code} · ${name} (Base)` : `${code} · ${name}`,
+          isBase,
+          rateToBase: baseCurrency ? latestRateToBase(code, baseCurrency, rates) : null,
+        };
+      });
   }, [rates, baseCurrency]);
 
   const rateFor = useCallback(

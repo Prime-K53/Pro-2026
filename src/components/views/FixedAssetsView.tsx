@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAccounting } from '../../context/AccountingContext';
 import { formatCurrency } from '../../utils/currency';
+import { PageHeader, PageShell } from '../common/ui';
 import { fixedAssetApi, ApiFixedAsset, ApiFixedAssetType, ApiRollForward } from '../../services/fixedAssetApi';
 import { appDialog } from '../../design-system';
 import { Loader2, Plus, PlayCircle, Archive, AlertTriangle, CheckCircle2 } from 'lucide-react';
@@ -170,14 +171,13 @@ export const FixedAssetsView: React.FC = () => {
   };
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
+    <PageShell>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">Fixed Assets</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Register capitalised assets, run depreciation and retire assets with gain/loss.
-          </p>
-        </div>
+      <PageHeader
+        title="Fixed Assets"
+        subtitle="Register capitalised assets, run depreciation and retire assets with gain/loss."
+        icon={<Archive className="h-5 w-5" />}
+      />
         <div className="flex items-center gap-2">
           <button
             onClick={() => setShowTypeForm(v => !v)}
@@ -304,25 +304,25 @@ export const FixedAssetsView: React.FC = () => {
       {/* Roll-forward KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
-          <div className="text-[11px] uppercase font-bold text-slate-500">Total Cost</div>
+          <div className="text-2xs uppercase font-bold text-slate-500">Total Cost</div>
           <div className="text-lg font-black tabular-nums font-mono text-slate-900 dark:text-white mt-1">
             {formatCurrency(Number(rollForward?.totalCost ?? 0), currency)}
           </div>
         </div>
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
-          <div className="text-[11px] uppercase font-bold text-slate-500">Accumulated Depreciation</div>
+          <div className="text-2xs uppercase font-bold text-slate-500">Accumulated Depreciation</div>
           <div className="text-lg font-black tabular-nums font-mono text-amber-700 dark:text-amber-400 mt-1">
             {formatCurrency(Number(rollForward?.totalAccumulatedDepreciation ?? 0), currency)}
           </div>
         </div>
         <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-800 rounded-xl p-4">
-          <div className="text-[11px] uppercase font-bold text-emerald-800 dark:text-emerald-300">Net Book Value</div>
+          <div className="text-2xs uppercase font-bold text-emerald-800 dark:text-emerald-300">Net Book Value</div>
           <div className="text-lg font-black tabular-nums font-mono text-emerald-900 dark:text-emerald-200 mt-1">
             {formatCurrency(Number(rollForward?.totalNetBookValue ?? 0), currency)}
           </div>
         </div>
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
-          <div className="text-[11px] uppercase font-bold text-slate-500">Active / Disposed</div>
+          <div className="text-2xs uppercase font-bold text-slate-500">Active / Disposed</div>
           <div className="text-lg font-black tabular-nums font-mono text-slate-900 dark:text-white mt-1">
             {rollForward?.activeCount ?? 0} / {rollForward?.disposedCount ?? 0}
           </div>
@@ -424,7 +424,7 @@ export const FixedAssetsView: React.FC = () => {
       ) : (
         <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 text-[10px] uppercase font-bold text-slate-500 border-b border-slate-200 dark:border-slate-800">
+            <thead className="bg-slate-50 dark:bg-slate-800/60 text-2xs uppercase font-bold text-slate-500 border-b border-slate-200 dark:border-slate-800">
               <tr>
                 <th className="px-4 py-2.5">Number</th>
                 <th className="px-4 py-2.5">Name</th>
@@ -449,11 +449,11 @@ export const FixedAssetsView: React.FC = () => {
                   <td className="px-4 py-2 text-right tabular-nums font-mono">{formatCurrency(Number(a.net_book_value), currency)}</td>
                   <td className="px-4 py-2">
                     {a.status === 'disposed' ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-500">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-2xs font-bold text-slate-500">
                         <CheckCircle2 className="w-3 h-3" /> Disposed
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-900/40 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-900/40 px-2 py-0.5 text-2xs font-bold text-emerald-700 dark:text-emerald-300">
                         Active
                       </span>
                     )}
@@ -463,7 +463,7 @@ export const FixedAssetsView: React.FC = () => {
                       <button
                         onClick={() => handleDispose(a)}
                         disabled={busy}
-                        className="text-[11px] font-semibold text-rose-600 hover:text-rose-500 disabled:opacity-50"
+                        className="text-2xs font-semibold text-rose-600 hover:text-rose-500 disabled:opacity-50"
                       >
                         Dispose
                       </button>
@@ -475,6 +475,6 @@ export const FixedAssetsView: React.FC = () => {
           </table>
         </div>
       )}
-    </div>
+    </PageShell>
   );
 };

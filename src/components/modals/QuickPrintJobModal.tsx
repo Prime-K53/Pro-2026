@@ -3,8 +3,8 @@ import { useAccounting } from '../../context/AccountingContext';
 import { formatCurrency } from '../../utils/currency';
 import { computeQuickPrintEstimate, type QuickPrintEstimate } from '../../utils/quickPrintCalc';
 import type { QuickPrintJobType } from '../../types/accounting';
-import { ModalShell } from '../common/ui';
-import { AlertTriangle, Copy, FileText, Plus, Printer, X } from 'lucide-react';
+import { ModalHeader, ModalShell } from '../common/ui';
+import { AlertTriangle, Copy, FileText, Plus, Printer } from 'lucide-react';
 
 export interface QuickPrintJobDraft {
   jobType: QuickPrintJobType;
@@ -165,29 +165,17 @@ export const QuickPrintJobModal: React.FC<{
       titleId="quick-print-line-title"
       className="!max-w-[860px]"
     >
-      <div className="flex shrink-0 items-center gap-3 bg-gradient-to-r from-brand-800 via-brand-600 to-brand-500 px-5 py-3 text-white">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/15 text-lg ring-1 ring-white/20 ring-inset">
-          <Copy className="h-4 w-4" />
-        </span>
-        <div className="min-w-0">
-          <div id="quick-print-line-title" className="text-[14.5px] leading-tight font-semibold">
-            Quick Photocopy / Quick Print
-          </div>
-          <div className="truncate text-[11.5px] text-white/80">Adds a print job to {targetLabel}</div>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="ml-auto rounded-lg p-1.5 text-white/80 transition-colors hover:bg-white/15 hover:text-white"
-          aria-label="Close"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
+      <ModalHeader
+        title="Quick Photocopy / Quick Print"
+        subtitle={`Adds a print job to ${targetLabel}`}
+        icon={<Copy className="h-4 w-4" />}
+        onClose={onClose}
+        titleId="quick-print-line-title"
+      />
 
       <div className="min-h-0 flex-1 overflow-y-auto p-5">
         {rawMaterials.length === 0 ? (
-          <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-[12.5px] text-amber-800 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-200">
+          <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-body text-amber-800 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-200">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>
               No raw materials found. Add paper and toner raw materials before recording a copy or print job —
@@ -205,7 +193,7 @@ export const QuickPrintJobModal: React.FC<{
                       key={t}
                       type="button"
                       onClick={() => applyTypePreset(t)}
-                      className={`rounded-lg px-3 py-1.5 text-[12px] font-semibold transition-colors ${
+                      className={`rounded-lg px-3 py-1.5 text-caption font-semibold transition-colors ${
                         jobType === t
                           ? 'bg-brand-600 text-white'
                           : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/[0.06] dark:text-slate-300'
@@ -263,7 +251,7 @@ export const QuickPrintJobModal: React.FC<{
                 </div>
               </div>
 
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="text-2xs text-slate-500 dark:text-slate-400">
                 Priced at{' '}
                 <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">
                   {fmt(defaultSheetPrice)}
@@ -336,10 +324,8 @@ export const QuickPrintJobModal: React.FC<{
               </div>
             </div>
 
-            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-[12px] dark:border-white/10 dark:bg-white/[0.03]">
-              <div className="border-b border-slate-200 pb-2 text-[10.5px] font-bold tracking-wider text-slate-500 uppercase dark:border-white/[0.08]">
-                Material &amp; price preview
-              </div>
+            <div className="modal-paper space-y-2 p-3.5 text-caption">
+              <div className="modal-section-title"><span>Material &amp; price preview</span></div>
               <div className="flex justify-between gap-2">
                 <span className="text-slate-500 dark:text-slate-400">
                   Sheets ({estimate.sheetsUsed.toLocaleString()})
@@ -398,7 +384,7 @@ export const QuickPrintJobModal: React.FC<{
                   {fmt(estimate.sellingPriceTotal)}
                 </span>
               </div>
-              <div className="flex justify-between gap-2 text-[11.5px]">
+              <div className="flex justify-between gap-2 text-2xs">
                 <span className="text-slate-500 dark:text-slate-400">Margin</span>
                 <span
                   className={`font-mono font-semibold ${
@@ -411,18 +397,18 @@ export const QuickPrintJobModal: React.FC<{
                 </span>
               </div>
               {defaultSheetPrice <= 0 && (
-                <p className="flex items-start gap-1.5 pt-1 text-[10.5px] text-amber-700 dark:text-amber-400">
+                <p className="flex items-start gap-1.5 pt-1 text-2xs text-amber-700 dark:text-amber-400">
                   <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
                   No selling price configured — set Manual Selling Price / Sheet in Settings.
                 </p>
               )}
               {estimate.isEstimated && (
-                <p className="flex items-start gap-1.5 pt-1 text-[10.5px] text-amber-700 dark:text-amber-400">
+                <p className="flex items-start gap-1.5 pt-1 text-2xs text-amber-700 dark:text-amber-400">
                   <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
                   Toner cost is estimated — this material has no rated yield yet.
                 </p>
               )}
-              <p className="flex items-start gap-1.5 pt-1 text-[10.5px] text-slate-500 dark:text-slate-400">
+              <p className="flex items-start gap-1.5 pt-1 text-2xs text-slate-500 dark:text-slate-400">
                 <FileText className="mt-0.5 h-3 w-3 shrink-0" />
                 Stock leaves inventory and cost enters WIP when the document is saved.
               </p>
@@ -431,29 +417,31 @@ export const QuickPrintJobModal: React.FC<{
         )}
       </div>
 
-      <footer className="flex shrink-0 items-center gap-2 border-t border-slate-200 bg-white px-5 py-3 dark:border-white/[0.06] dark:bg-slate-900">
-        <span className="mr-auto truncate text-[11.5px] text-slate-500 dark:text-slate-400">
+      <footer className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] px-[22px] py-3.5 dark:border-white/10">
+        <span className="modal-status">
           {fmt(estimate.sellingPriceTotal)} · {estimate.sheetsUsed.toLocaleString()} sheets
         </span>
-        <button type="button" onClick={onClose} className="btn btn-secondary">
-          Cancel
-        </button>
-        <button
-          type="button"
-          onClick={handleAdd}
-          disabled={!canAdd}
-          className="btn btn-primary"
-          title={
-            canAdd
-              ? undefined
-              : defaultSheetPrice > 0
-                ? 'Fill in the job description, paper and toner materials'
-                : 'Set the Manual Selling Price / Sheet in Settings first'
-          }
-        >
-          {jobType === 'quick_photocopy' ? <Printer className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
-          Add to {targetLabel}
-        </button>
+        <div className="flex items-center gap-2.5">
+          <button type="button" onClick={onClose} className="btn btn-secondary modal-btn-secondary">
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleAdd}
+            disabled={!canAdd}
+            className="btn modal-btn-primary"
+            title={
+              canAdd
+                ? undefined
+                : defaultSheetPrice > 0
+                  ? 'Fill in the job description, paper and toner materials'
+                  : 'Set the Manual Selling Price / Sheet in Settings first'
+            }
+          >
+            {jobType === 'quick_photocopy' ? <Printer className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+            Add to {targetLabel}
+          </button>
+        </div>
       </footer>
     </ModalShell>
   );

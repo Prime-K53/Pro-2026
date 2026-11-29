@@ -3,6 +3,7 @@ import { useAccounting } from '../../context/AccountingContext';
 import { useAuth } from '../../context/AuthContext';
 import { ContractAssessmentMilestone, PrintingContract } from '../../types/accounting';
 import { documentsApi } from '../../services/documentsApi';
+import { printingApi } from '../../services/printingApi';
 import {
   mapApiPreviewToModel,
   mapContractToPreviewModel,
@@ -56,6 +57,7 @@ import {
   CalendarDays,
   ReceiptText,
 } from 'lucide-react';
+import { PageHeader } from '../common/ui';
 import {
   buildPaperStockFromInventoryItem,
   buildTonerSpecFromInventoryItem,
@@ -430,9 +432,9 @@ export const PrintingContractsView: React.FC = () => {
         rawTonerItemId: draftTonerItemId || undefined,
         estimatedSheets: perAssessmentSheets,
         estimatedImpressions: 0,
-        paperCost: 0,
-        tonerCost: 0,
-        totalCost: 0,
+        paperCost: draftAssessmentsList[idx]?.paperCost ?? 0,
+        tonerCost: draftAssessmentsList[idx]?.tonerCost ?? 0,
+        totalCost: draftAssessmentsList[idx]?.totalCost ?? 0,
         profit: amount,
         status: 'pending',
       };
@@ -942,15 +944,56 @@ export const PrintingContractsView: React.FC = () => {
       defs.push({ id: 'contract.credit-refund', label: `Refund Unallocated Retainer (${formatCurrency(contract.remainingBalance, currency)})`, icon: <Undo2 className="w-3.5 h-3.5 text-amber-600" />, group: 'danger', groupLabel: 'Sensitive operations', destructive: true, risk: 'destructive', requiredPermission: 'printing:contracts:manage', execute: async () => setActiveModal({ type: 'cancel', contractId: contract.id }) });
       defs.push({ id: 'contract.credit-renew', label: 'Renew to Clear Retainer', icon: <Repeat className="w-3.5 h-3.5 text-blue-600" />, group: 'process', groupLabel: 'Contract management', requiredPermission: 'printing:contracts:manage', execute: async () => setActiveModal({ type: 'renew', contractId: contract.id }) });
     }
-    if (contract.status !== 'active' && contract.status !== 'draft') {
+    if (contract.status === 'draft' && contract.customerAcceptanceId && contract.allocatedAmount >= contract.totalPrepaidAmount) {
       defs.push({ id: 'contract.activate', label: 'Activate Contract', icon: <Play className="w-3.5 h-3.5 text-emerald-600" />, group: 'process', groupLabel: 'Contract management', requiredPermission: 'printing:contracts:manage', execute: async () => { await activatePrintingContract(contract.id); triggerShortcutNotice(`Activated ${contract.contractNumber}`); } });
     }
-    if (contract.status === 'active' || contract.status === 'completed' || contract.status === 'cancelled') {
+    if (contract.status === 'active' || contract.status === 'completed') {
       defs.push({ id: 'contract.renew', label: 'Renew Contract', icon: <Repeat className="w-3.5 h-3.5 text-blue-600" />, group: 'process', groupLabel: 'Contract management', requiredPermission: 'printing:contracts:manage', execute: async () => setActiveModal({ type: 'renew', contractId: contract.id }) });
     }
     defs.push({ id: 'contract.edit-draft', label: 'Edit Draft', icon: <Pencil className="w-3.5 h-3.5 text-slate-600" />, group: 'admin', groupLabel: 'Contract management', requiredPermission: 'printing:contracts:manage', isVisible: () => contract.status === 'draft', execute: async () => setActiveModal({ type: 'amend', contractId: contract.id }) });
-    defs.push({ id: 'contract.add-assessment', label: 'Add Assessment', icon: <Plus className="w-3.5 h-3.5 text-emerald-600" />, group: 'process', groupLabel: 'Assessments', requiredPermission: 'printing:contracts:manage', execute: async () => setActiveModal({ type: 'add', contractId: contract.id }) });
-    defs.push({ id: 'contract.remove-assessment', label: 'Remove Eligible Assessment', icon: <Trash2 className="w-3.5 h-3.5 text-rose-600" />, group: 'danger', groupLabel: 'Assessments', destructive: true, requiredPermission: 'printing:contracts:manage', execute: async () => setActiveModal({ type: 'remove', contractId: contract.id }) });
+    defs.push({ id: 'contract.add-assessment', label: 'Add Assessment', icon: <Plus className="w-3.5 h-3.5 text-emerald-600" />, group: 'process', groupLabel: 'Assessments', requiredPermission: 'printing:contracts:manage', isVisible: () => ['draft', 'active'].includes(contract.status), execute: async () => setActiveModal({ type: 'add', contractId: contract.id }) });
+    defs.push({ id: 'contract.remove-assessment', label: 'Remove Eligible Assessment', icon: <Trash2 className="w-3.5 h-3.5 text-rose-600" />, group: 'danger', groupLabel: 'Assessments', destructive: true, requiredPermission: 'printing:contracts:manage', isVisible: () => ['draft', 'active'].includes(contract.status), execute: async () => setActiveModal({ type: 'remove', contractId: contract.id }) });
+    defs.push({
+      id: 'contract.request-amendment',
+      label: 'Request Amendment',
+      icon: <FileText className="w-3.5 h-3.5 text-amber-600" />,
+      group: 'process',
+      groupLabel: 'Contract management',
+      requiredPermission: 'printing:contracts:manage',
+      isVisible: () => ['active', 'draft'].includes(contract.status),
+      execute: async () => {
+        const reason = window.prompt('Reason for the amendment?');
+        if (reason == null) return;
+        const changeType = window.prompt('Change type (terms / schedule / amount)', 'terms') || 'terms';
+        try {
+          await printingApi.requestContractAmendment(Number(contract.backendId ?? contract.id), { changeType, reason });
+          triggerShortcutNotice('Amendment request submitted for approval');
+        } catch (e: any) {
+          triggerShortcutNotice(e?.message || 'Amendment request failed', 'error');
+        }
+      },
+    });
+    defs.push({
+      id: 'contract.request-assessment-change',
+      label: 'Request Assessment Change',
+      icon: <CalendarDays className="w-3.5 h-3.5 text-amber-600" />,
+      group: 'process',
+      groupLabel: 'Assessments',
+      requiredPermission: 'printing:contracts:manage',
+      isVisible: () => ['active', 'draft'].includes(contract.status),
+      execute: async () => {
+        const numRaw = window.prompt('Assessment number to change?');
+        const num = Number(numRaw);
+        if (!num) return;
+        const reason = window.prompt('Reason for the change?') || '';
+        try {
+          await printingApi.requestAssessmentChange(Number(contract.backendId ?? contract.id), { assessmentNumber: num, reason });
+          triggerShortcutNotice('Assessment change requested for approval');
+        } catch (e: any) {
+          triggerShortcutNotice(e?.message || 'Assessment change request failed', 'error');
+        }
+      },
+    });
     const ctx = buildContractActionContext(contract, null);
     const resolved = resolveActions(defs, ctx);
     if (resolved.length === 0) return null;
@@ -994,14 +1037,11 @@ export const PrintingContractsView: React.FC = () => {
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
-            School Printing Contracts & Assessment Profit Schedule
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Manage lump-sum school agreements (2 to 5 assessments), each with a specific scheduled date, prepaid deduction, and paper & toner profit calculation.
-          </p>
-        </div>
+        <PageHeader
+          title="School Printing Contracts & Assessment Profit Schedule"
+          subtitle="Manage lump-sum school agreements (2 to 5 assessments), each with a specific scheduled date, prepaid deduction, and paper & toner profit calculation."
+          icon={<FileText className="h-5 w-5" />}
+        />
 
         <div className="flex items-center gap-2">
           <button
@@ -1025,13 +1065,13 @@ export const PrintingContractsView: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+            <div className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">
               Total Contract Deposits
             </div>
             <div className="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 tabular-nums">
               {formatCurrency(totalContracted, currency)}
             </div>
-            <div className="text-[11px] text-slate-500 mt-1">
+            <div className="text-2xs text-slate-500 mt-1">
               {printingContracts.length} school agreements
             </div>
           </div>
@@ -1042,13 +1082,13 @@ export const PrintingContractsView: React.FC = () => {
 
         <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+            <div className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">
               Remaining Prepaid Balance
             </div>
             <div className="text-xl font-bold font-mono text-amber-600 dark:text-amber-400 mt-1 tabular-nums">
               {formatCurrency(totalRemainingRetainer, currency)}
             </div>
-            <div className="text-[11px] text-slate-500 mt-1">
+            <div className="text-2xs text-slate-500 mt-1">
               {selectedContract?.liabilityAccountId ? `Account #${selectedContract.liabilityAccountId} · ` : ''}
               {totalCompletedAssessments}/{totalAgreedAssessments} completed
             </div>
@@ -1060,13 +1100,13 @@ export const PrintingContractsView: React.FC = () => {
 
         <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+            <div className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">
               Paper & Toner Budget
             </div>
             <div className="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 tabular-nums">
               {formatCurrency(totalContractMaterialCost, currency)}
             </div>
-            <div className="text-[11px] text-slate-500 mt-1">
+            <div className="text-2xs text-slate-500 mt-1">
               Driven from Raw Material costs
             </div>
           </div>
@@ -1077,13 +1117,13 @@ export const PrintingContractsView: React.FC = () => {
 
         <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+            <div className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">
               Projected Contract Profit
             </div>
             <div className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
               {formatCurrency(totalContractProfit, currency)}
             </div>
-            <div className="text-[11px] text-slate-500 mt-1 font-mono">
+            <div className="text-2xs text-slate-500 mt-1 font-mono">
               {totalContracted > 0 ? ((totalContractProfit / totalContracted) * 100).toFixed(1) : '0.0'}% contract margin
             </div>
           </div>
@@ -1108,7 +1148,7 @@ export const PrintingContractsView: React.FC = () => {
                 setPage(1);
               }}
               placeholder="Search contract #, school or title"
-              className="w-56 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="w-56 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-2xs text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             />
             <select
               value={statusFilter}
@@ -1116,7 +1156,7 @@ export const PrintingContractsView: React.FC = () => {
                 setStatusFilter(e.target.value as 'all' | PrintingContract['status']);
                 setPage(1);
               }}
-              className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-2xs text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             >
               <option value="all">All statuses</option>
               <option value="draft">Draft</option>
@@ -1132,7 +1172,7 @@ export const PrintingContractsView: React.FC = () => {
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase tracking-wider font-bold text-[10px] border-b border-slate-200 dark:border-slate-800">
+            <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase tracking-wider font-bold text-2xs border-b border-slate-200 dark:border-slate-800">
               <tr>
                 <th className="px-4 py-3">CONTRACT #</th>
                 <th className="px-4 py-3">SCHOOL / AGREEMENT TITLE</th>
@@ -1171,7 +1211,7 @@ export const PrintingContractsView: React.FC = () => {
                       <div className="font-semibold text-slate-900 dark:text-white">
                         {school?.companyName || 'School'}
                       </div>
-                      <div className="text-[11px] text-slate-500">{contract.title}</div>
+                      <div className="text-2xs text-slate-500">{contract.title}</div>
                     </td>
                     <td className="px-4 py-3 text-center font-bold tabular-nums text-slate-800 dark:text-slate-200">
                       {contract.completedAssessments} / {contract.totalAssessments}
@@ -1188,7 +1228,7 @@ export const PrintingContractsView: React.FC = () => {
                     <td className="px-4 py-3 text-right font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
                       {formatCurrency(contractProfit, currency)}
                     </td>
-                    <td className="px-4 py-3 text-center font-sans text-[11px] font-semibold">
+                    <td className="px-4 py-3 text-center font-sans text-2xs font-semibold">
                       {contract.creditBalance && (
                         <span className="mr-1 rounded bg-amber-100 px-1.5 py-0.5 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
                           Credit balance
@@ -1218,7 +1258,7 @@ export const PrintingContractsView: React.FC = () => {
           </table>
         </div>
         {filteredContracts.length > PAGE_SIZE && (
-          <div className="flex items-center justify-between border-t border-slate-200 px-4 py-2 text-[11px] text-slate-500 dark:border-slate-800">
+          <div className="flex items-center justify-between border-t border-slate-200 px-4 py-2 text-2xs text-slate-500 dark:border-slate-800">
             <span>
               Showing {(currentPage - 1) * PAGE_SIZE + 1}–
               {Math.min(currentPage * PAGE_SIZE, filteredContracts.length)} of {filteredContracts.length}
@@ -1253,7 +1293,7 @@ export const PrintingContractsView: React.FC = () => {
         <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
           <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
             <div>
-              <div className="text-[11px] font-mono font-bold text-slate-500">
+              <div className="text-2xs font-mono font-bold text-slate-500">
                 {selectedContract.contractNumber} · {selectedContract.academicYear} Academic Year · {selectedContract.startDate} to {selectedContract.endDate}
               </div>
               <h3 className="text-base font-bold text-slate-900 dark:text-white mt-0.5">
@@ -1273,7 +1313,7 @@ export const PrintingContractsView: React.FC = () => {
 
               {/* Activation checklist: Accepted / Funded / Approved (G-03). */}
               {selectedContract.status === 'draft' && (
-                <div className="flex items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-[11px] font-sans dark:border-slate-700 dark:bg-slate-800">
+                <div className="flex items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-2xs font-sans dark:border-slate-700 dark:bg-slate-800">
                   <span
                     className={
                       selectedContract.customerAcceptanceId
@@ -1300,14 +1340,14 @@ export const PrintingContractsView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setActiveModal({ type: 'fund', contractId: selectedContract.id })}
-                    className="ml-1 rounded bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-emerald-500"
+                    className="ml-1 rounded bg-emerald-600 px-2 py-0.5 text-2xs font-bold text-white hover:bg-emerald-500"
                   >
                     Allocate
                   </button>
                   <button
                     type="button"
                     onClick={() => setActiveModal({ type: 'activation', contractId: selectedContract.id })}
-                    className="rounded bg-blue-600 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-blue-500"
+                    className="rounded bg-blue-600 px-2 py-0.5 text-2xs font-bold text-white hover:bg-blue-500"
                   >
                     Request Approval
                   </button>
@@ -1359,7 +1399,7 @@ export const PrintingContractsView: React.FC = () => {
 
               <div className="flex items-center gap-6 font-mono ml-2">
                 <div className="text-right">
-                  <div className="text-[10px] text-slate-500 uppercase font-sans font-bold">
+                  <div className="text-2xs text-slate-500 uppercase font-sans font-bold">
                     Remaining Prepaid Fund
                   </div>
                   <div className="text-lg font-bold text-blue-600 dark:text-blue-400 tabular-nums">
@@ -1388,21 +1428,21 @@ export const PrintingContractsView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setActiveModal({ type: 'cancel', contractId: selectedContract.id })}
-                    className="rounded bg-amber-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-amber-500"
+                    className="rounded bg-amber-600 px-2.5 py-1 text-2xs font-bold text-white hover:bg-amber-500"
                   >
                     Refund
                   </button>
                   <button
                     type="button"
                     onClick={() => setActiveModal({ type: 'renew', contractId: selectedContract.id })}
-                    className="rounded bg-blue-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-blue-500"
+                    className="rounded bg-blue-600 px-2.5 py-1 text-2xs font-bold text-white hover:bg-blue-500"
                   >
                     Renew
                   </button>
                 </span>
               </div>
             )}
-            <div className="flex justify-between text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1.5">
+            <div className="flex justify-between text-2xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">
               <span>
                 Assessments Completed: {selectedContract.completedAssessments} of{' '}
                 {selectedContract.totalAssessments}
@@ -1434,7 +1474,7 @@ export const PrintingContractsView: React.FC = () => {
           {/* Milestones Table */}
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase tracking-wider font-bold text-[10px] border-b border-slate-200 dark:border-slate-800">
+              <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase tracking-wider font-bold text-2xs border-b border-slate-200 dark:border-slate-800">
                 <tr>
                   <th className="px-4 py-3">#</th>
                   <th className="px-4 py-3">ASSESSMENT MILESTONE</th>
@@ -1481,7 +1521,7 @@ export const PrintingContractsView: React.FC = () => {
                           {milestone.label}
                         </div>
                         {milestone.examBatchNote && (
-                          <div className="text-[11px] text-slate-500 mt-0.5">
+                          <div className="text-2xs text-slate-500 mt-0.5">
                             {milestone.examBatchNote}
                           </div>
                         )}
@@ -1492,19 +1532,19 @@ export const PrintingContractsView: React.FC = () => {
                           <span>{milestone.scheduledDate}</span>
                         </div>
                         {milestone.completedDate && (
-                          <div className="text-[10px] text-emerald-600 dark:text-emerald-400">
+                          <div className="text-2xs text-emerald-600 dark:text-emerald-400">
                             Completed: {milestone.completedDate}
                           </div>
                         )}
                       </td>
                       <td className="px-4 py-3 text-right tabular-nums text-amber-700 dark:text-amber-400">
                         <div className="font-bold">{formatCurrency(usedCost, currency)}</div>
-                        <div className="text-[10px] text-slate-500">
+                        <div className="text-2xs text-slate-500">
                           {usedSheets.toLocaleString()} shts ({formatCurrency(usedPaperCost, currency)}) ·{' '}
                           {usedImps.toLocaleString()} imp ({formatCurrency(usedTonerCost, currency)})
                         </div>
                         {actuals.papersCount > 0 && (
-                          <div className="text-[10px] text-indigo-600 dark:text-indigo-400 font-sans">
+                          <div className="text-2xs text-indigo-600 dark:text-indigo-400 font-sans">
                             Actual from {actuals.papersCount} linked exam job(s)
                           </div>
                         )}
@@ -1522,11 +1562,11 @@ export const PrintingContractsView: React.FC = () => {
                         >
                           {formatCurrency(profit, currency)}
                         </div>
-                        <div className="text-[10px] text-slate-500">
+                        <div className="text-2xs text-slate-500">
                           {marginPct.toFixed(1)}% margin
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-center font-sans text-[11px]">
+                      <td className="px-4 py-3 text-center font-sans text-2xs">
                         {milestone.status === 'completed' ? (
                           <span className="inline-flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400">
                             <CheckCircle2 className="w-3.5 h-3.5" /> Deducted
@@ -1551,24 +1591,31 @@ export const PrintingContractsView: React.FC = () => {
 
 {/* New Prepaid School Contract Modal */}
       {isNewContractOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-5xl bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-300 dark:border-slate-800 overflow-hidden flex flex-col max-h-[94vh]">
-            <div className="px-5 py-3 bg-[#0f3d63] text-white flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <FileSpreadsheet className="w-5 h-5 text-amber-400" />
-                <h2 className="font-bold text-base">New Printing Contract</h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+          <div role="dialog" aria-modal="true" aria-label="Contract detail" className="modal-themed flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]">
+            <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
+                  <FileSpreadsheet className="h-5 w-5" strokeWidth={1.8} />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="text-[22px] leading-tight tracking-[0.2px]">New Printing Contract</h2>
+                  <p className="mt-0.5 text-caption leading-relaxed opacity-80">
+                    Agree a prepaid printing programme with scheduled assessments
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setIsNewContractOpen(false)}
-                className="p-1 text-white/80 hover:text-white"
                 aria-label="Close"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white transition-colors"
               >
-                <X className="w-5 h-5" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateContract} className="p-5 space-y-6 text-xs overflow-y-auto">
+            <form onSubmit={handleCreateContract} className="min-h-0 flex-1 space-y-6 overflow-y-auto p-5 text-body">
               {/* Title */}
               <div className="space-y-1">
                 <label className="font-semibold text-slate-700 dark:text-slate-300">
@@ -1586,7 +1633,7 @@ export const PrintingContractsView: React.FC = () => {
 
               {/* Parties & Type */}
               <section className="space-y-3">
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Parties &amp; Type</h3>
+                <h3 className="text-2xs font-bold uppercase tracking-wider text-slate-500">Parties &amp; Type</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1">
                     <label className="font-semibold text-slate-700 dark:text-slate-300">Customer <span className="text-rose-500">*</span></label>
@@ -1618,7 +1665,7 @@ export const PrintingContractsView: React.FC = () => {
 
               {/* Candidature */}
               <section className="space-y-3">
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Candidature</h3>
+                <h3 className="text-2xs font-bold uppercase tracking-wider text-slate-500">Candidature</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1">
                     <label className="font-semibold text-slate-700 dark:text-slate-300">Expected candidates</label>
@@ -1633,7 +1680,7 @@ export const PrintingContractsView: React.FC = () => {
 
               {/* Pricing Rules */}
               <section className="space-y-3">
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Pricing Rules</h3>
+                <h3 className="text-2xs font-bold uppercase tracking-wider text-slate-500">Pricing Rules</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1">
                     <label className="font-semibold text-slate-700 dark:text-slate-300">Pricing model</label>
@@ -1669,9 +1716,9 @@ export const PrintingContractsView: React.FC = () => {
 
               {/* Commercials & Period */}
               <section className="space-y-3">
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Commercials &amp; Period</h3>
+                <h3 className="text-2xs font-bold uppercase tracking-wider text-slate-500">Commercials &amp; Period</h3>
                 <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
-                  <table className="w-full text-left text-[11px]">
+                  <table className="w-full text-left text-2xs">
                     <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase font-bold">
                       <tr>
                         <th className="px-2 py-2">Assessment item</th>
@@ -1710,14 +1757,14 @@ export const PrintingContractsView: React.FC = () => {
                     Entitlement {lineItems.length} · Contract total{' '}
                     <span className="font-bold text-emerald-600 dark:text-emerald-400">{formatCurrency(effectiveContractTotal, currency)}</span>
                     {candidateTotal > 0 && (
-                      <span className="ml-1 text-[10px] font-normal text-slate-500">
+                      <span className="ml-1 text-2xs font-normal text-slate-500">
                         ({expectedCandidates} × {formatCurrency(chargePerCandidate, currency)})
                       </span>
                     )}
                   </div>
                 </div>
                 {!lineItemsValid && (
-                  <p className="text-[11px] font-semibold text-rose-600">A contract needs between 2 and 5 line items.</p>
+                  <p className="text-2xs font-semibold text-rose-600">A contract needs between 2 and 5 line items.</p>
                 )}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="space-y-1">
@@ -1741,7 +1788,7 @@ export const PrintingContractsView: React.FC = () => {
 
               {/* Printing Specification */}
               <section className="space-y-3">
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Printing Specification</h3>
+                <h3 className="text-2xs font-bold uppercase tracking-wider text-slate-500">Printing Specification</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="space-y-1">
                     <label className="font-semibold text-slate-700 dark:text-slate-300">Paper size</label>
@@ -1804,7 +1851,7 @@ export const PrintingContractsView: React.FC = () => {
 
               {/* Delivery Terms */}
               <section className="space-y-3">
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Delivery Terms</h3>
+                <h3 className="text-2xs font-bold uppercase tracking-wider text-slate-500">Delivery Terms</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1">
                     <label className="font-semibold text-slate-700 dark:text-slate-300">Delivery method</label>
@@ -1834,7 +1881,7 @@ export const PrintingContractsView: React.FC = () => {
 
               {/* Terms & Notes */}
               <section className="space-y-3">
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Terms &amp; Notes</h3>
+                <h3 className="text-2xs font-bold uppercase tracking-wider text-slate-500">Terms &amp; Notes</h3>
                 <div className="space-y-1">
                   <label className="font-semibold text-slate-700 dark:text-slate-300">General terms</label>
                   <textarea value={generalTerms} onChange={e => setGeneralTerms(e.target.value)} rows={2} placeholder="General contract terms — specifics live in the sections above" className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-3 py-2 text-xs resize-none outline-none" />
@@ -1845,13 +1892,18 @@ export const PrintingContractsView: React.FC = () => {
                 </div>
               </section>
 
-              <div className="sticky bottom-0 -mx-5 -mb-5 px-5 py-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-3">
-                <button type="button" onClick={() => setIsNewContractOpen(false)} className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300">
-                  Cancel
-                </button>
-                <button type="submit" disabled={!lineItemsValid || effectiveContractTotal <= 0} className="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-bold shadow-sm">
-                  Save Contract
-                </button>
+              <div className="modal-foot sticky bottom-0 -mx-5 -mb-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] bg-white px-5 py-3 dark:border-white/10 dark:bg-[#0e2425]">
+                <span className="modal-status">
+                  {lineItemsValid ? 'Ready to save' : 'Add at least one valid line'}
+                </span>
+                <div className="flex items-center gap-2.5">
+                  <button type="button" onClick={() => setIsNewContractOpen(false)} className="btn btn-secondary modal-btn-secondary">
+                    Cancel
+                  </button>
+                  <button type="submit" disabled={!lineItemsValid || effectiveContractTotal <= 0} className="btn modal-btn-primary">
+                    Save Contract
+                  </button>
+                </div>
               </div>
             </form>
           </div>
@@ -1860,21 +1912,31 @@ export const PrintingContractsView: React.FC = () => {
 
       {/* Edit Assessment Specific Date & Paper/Toner Calculation Modal */}
       {editTarget && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-300 dark:border-slate-800 overflow-hidden flex flex-col">
-            <div className="px-5 py-3 bg-[#0f3d63] text-white flex items-center justify-between">
-              <span className="font-bold text-sm">
-                Edit Assessment #{editTarget.assessmentNumber} Date & Costing
-              </span>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+          <div role="dialog" aria-modal="true" aria-label="Contract dialog" className="modal-themed flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]">
+            <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
+                  <Calendar className="h-5 w-5" strokeWidth={1.8} />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="text-[22px] leading-tight tracking-[0.2px]">Edit Assessment #{editTarget.assessmentNumber}</h2>
+                  <p className="mt-0.5 text-caption leading-relaxed opacity-80">
+                    Update the scheduled date and paper / toner costing
+                  </p>
+                </div>
+              </div>
               <button
+                type="button"
                 onClick={() => setEditTarget(null)}
-                className="p-1 text-white/80 hover:text-white"
+                aria-label="Close"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white transition-colors"
               >
-                <X className="w-5 h-5" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveAssessmentEdit} className="p-5 space-y-4 text-xs">
+            <form onSubmit={handleSaveAssessmentEdit} className="space-y-4 p-5 text-body">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="font-semibold text-slate-700 dark:text-slate-300">Assessment Label</label>
@@ -1987,20 +2049,23 @@ export const PrintingContractsView: React.FC = () => {
                 );
               })()}
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setEditTarget(null)}
-                  className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold"
-                >
-                  Save Assessment Calculation
-                </button>
+              <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] pt-3 dark:border-white/10">
+                <span className="modal-status">Reschedules the assessment and recomputes costing</span>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setEditTarget(null)}
+                    className="btn btn-secondary modal-btn-secondary"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn modal-btn-primary"
+                  >
+                    Save Assessment Calculation
+                  </button>
+                </div>
               </div>
             </form>
           </div>
@@ -2009,33 +2074,45 @@ export const PrintingContractsView: React.FC = () => {
 
       {/* Complete Assessment & Deduct Agreed Sum Modal */}
       {deductionTarget && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-300 dark:border-slate-800 overflow-hidden flex flex-col">
-            <div className="px-5 py-3 bg-[#0f3d63] text-white flex items-center justify-between">
-              <span className="font-bold text-sm">Complete Assessment & Deduct Sum</span>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+          <div role="dialog" aria-modal="true" aria-label="Contract action" className="modal-themed flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]">
+            <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
+                  <CheckCircle2 className="h-5 w-5" strokeWidth={1.8} />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="text-[22px] leading-tight tracking-[0.2px]">Complete Assessment</h2>
+                  <p className="mt-0.5 text-caption leading-relaxed opacity-80">
+                    Deduct the agreed sum from the prepaid retainer
+                  </p>
+                </div>
+              </div>
               <button
+                type="button"
                 onClick={() => setDeductionTarget(null)}
-                className="p-1 text-white/80 hover:text-white"
+                aria-label="Close"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white transition-colors"
               >
-                <X className="w-5 h-5" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
-            <form onSubmit={handleConfirmAssessmentDeduction} className="p-5 space-y-4 text-xs">
-              <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 space-y-1">
-                <div className="font-bold text-slate-900 dark:text-white text-sm">
+            <form onSubmit={handleConfirmAssessmentDeduction} className="space-y-4 p-5 text-body">
+              <div className="modal-paper space-y-1 p-3.5">
+                <div className="text-body font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">
                   {deductionTarget.milestone.label}
                 </div>
-                <div className="text-[11px] font-mono text-slate-500">
-                  Scheduled Date: {deductionTarget.milestone.scheduledDate}
+                <div className="font-mono text-2xs text-[#5d7573] dark:text-[#8faba8]">
+                  Scheduled {deductionTarget.milestone.scheduledDate}
                 </div>
-                <div className="text-slate-500 pt-1">
-                  Agreed deduction from school prepaid lump sum:
+                <div className="pt-1 text-[#5d7573] dark:text-[#8faba8]">
+                  Agreed deduction from the school prepaid lump sum
                 </div>
-                <div className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 tabular-nums">
+                <div className="font-mono text-xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
                   -{formatCurrency(deductionTarget.milestone.agreedAmount, currency)}
                 </div>
-                <div className="text-[11px] font-mono text-slate-600 dark:text-slate-300 pt-1">
+                <div className="text-2xs font-mono text-slate-600 dark:text-slate-300 pt-1">
                   Material Cost: {formatCurrency(deductionTarget.milestone.totalCost || 0, currency)} · Est. Profit:{' '}
                   <strong className="text-emerald-600 dark:text-emerald-400">
                     {formatCurrency(
@@ -2061,24 +2138,27 @@ export const PrintingContractsView: React.FC = () => {
                 />
               </div>
 
-              <div className="text-[11px] text-slate-500">
+              <div className="text-2xs text-slate-500">
                 Accounting automatically debits #2250 Unearned Contract Revenue and credits #4010 Printing Sales Revenue.
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setDeductionTarget(null)}
-                  className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
-                >
-                  Confirm & Deduct Amount
-                </button>
+              <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] pt-3 dark:border-white/10">
+                <span className="modal-status">Posts unearned revenue to sales revenue</span>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setDeductionTarget(null)}
+                    className="btn btn-secondary modal-btn-secondary"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn modal-btn-primary"
+                  >
+                    Confirm &amp; Deduct Amount
+                  </button>
+                </div>
               </div>
             </form>
           </div>
@@ -2086,24 +2166,31 @@ export const PrintingContractsView: React.FC = () => {
       )}
       {/* Attach Contract Document Modal */}
       {isAttachModalOpen && selectedContract && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-300 dark:border-slate-800 overflow-hidden flex flex-col">
-            <div className="px-5 py-3 bg-[#0f3d63] text-white flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Upload className="w-4 h-4 text-amber-400" />
-                <span className="font-bold text-sm">
-                  Attach File to {selectedContract.contractNumber}
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+          <div role="dialog" aria-modal="true" aria-label="Contract action" className="modal-themed flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]">
+            <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
+                  <Upload className="h-5 w-5" strokeWidth={1.8} />
                 </span>
+                <div className="min-w-0">
+                  <h2 className="text-[22px] leading-tight tracking-[0.2px]">Attach a File</h2>
+                  <p className="mt-0.5 text-caption leading-relaxed opacity-80">
+                    {selectedContract.contractNumber} · stored in the document vault
+                  </p>
+                </div>
               </div>
               <button
+                type="button"
                 onClick={() => setIsAttachModalOpen(false)}
-                className="p-1 text-white/80 hover:text-white"
+                aria-label="Close"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white transition-colors"
               >
-                <X className="w-5 h-5" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
-            <form onSubmit={handleAttachContractFile} className="p-5 space-y-4 text-xs">
+            <form onSubmit={handleAttachContractFile} className="space-y-4 p-5 text-body">
               <div className="space-y-1">
                 <label className="font-semibold text-slate-700 dark:text-slate-300">
                   Signed Agreement / Supporting File
@@ -2127,21 +2214,24 @@ export const PrintingContractsView: React.FC = () => {
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setIsAttachModalOpen(false)}
-                  className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={!attachFile || attachUploading}
-                  className="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-bold"
-                >
-                  {attachUploading ? 'Uploading...' : 'Upload to All Documents'}
-                </button>
+              <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] pt-3 dark:border-white/10">
+                <span className="modal-status">{selectedContract.contractNumber}</span>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setIsAttachModalOpen(false)}
+                    className="btn btn-secondary modal-btn-secondary"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={!attachFile || attachUploading}
+                    className="btn modal-btn-primary"
+                  >
+                    {attachUploading ? 'Uploading…' : 'Upload to Documents'}
+                  </button>
+                </div>
               </div>
             </form>
           </div>

@@ -163,7 +163,7 @@ export const BankFileExport: React.FC = () => {
                         href={payrollConfigApi.payslipPrintUrl(Number(runId), p.employeeId)}
                         target="_blank"
                         rel="noreferrer"
-                        className="btn btn-secondary px-2 py-1 text-[11px]"
+                        className="btn btn-secondary px-2 py-1 text-2xs"
                       >
                         <Printer className="h-3 w-3" />
                         Print

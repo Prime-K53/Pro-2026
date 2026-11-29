@@ -6,7 +6,7 @@ import { ApiBankTransaction, commercialApi } from '../../services/commercialApi'
 import { financeControlsApi } from '../../services/financeControlsApi';
 import type { DashboardAlerts } from '../../services/financeControlsApi';
 import { MonthlyCashflowChart, ExpenseBreakdownDonut } from '../charts/FinancialCharts';
-import { Button, EmptyState, InlineAlert, PageHeader, StatCard } from '../common/ui';
+import { Button, EmptyState, InlineAlert, PageHeader, PageShell, StatCard } from '../common/ui';
 import { formatCurrency, getCurrencySymbol } from '../../utils/currency';
 import {
   TrendingUp,
@@ -128,7 +128,7 @@ export const DashboardView: React.FC = () => {
   const topCreditors: Array<{ vendorId: number; name: string; balance: number }> = overview?.topCreditors || [];
 
   return (
-    <div className="p-4 sm:p-6 space-y-6 max-w-7xl mx-auto">
+    <PageShell>
       {/* View Header */}
       <PageHeader
         title="Executive Financial Dashboard"
@@ -137,7 +137,7 @@ export const DashboardView: React.FC = () => {
         actions={
           <>
             {lastUpdated && (
-              <span className="hidden sm:inline text-[11px] font-medium text-slate-600 dark:text-slate-400 font-mono tabular-nums">
+              <span className="hidden sm:inline text-2xs font-medium text-slate-600 dark:text-slate-400 font-mono tabular-nums">
                 Updated {lastUpdated}
               </span>
             )}
@@ -262,7 +262,7 @@ export const DashboardView: React.FC = () => {
             <h2 className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
               <Bell className="w-4 h-4 text-amber-600" strokeWidth={1.75} aria-hidden="true" />
               <span>Operational Alerts</span>
-              <span className="text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-400">
+              <span className="text-2xs font-mono tabular-nums text-slate-600 dark:text-slate-400">
                 {alerts.alerts.length} active
               </span>
             </h2>
@@ -308,9 +308,9 @@ export const DashboardView: React.FC = () => {
                     <div className="min-w-0">
                       <div className="text-xs font-bold text-slate-900 dark:text-white truncate">{a.title}</div>
                       {a.detail && (
-                        <div className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">{a.detail}</div>
+                        <div className="text-2xs text-slate-500 mt-0.5 line-clamp-2">{a.detail}</div>
                       )}
-                      <div className="mt-1.5 flex items-center gap-2 text-[11px] font-mono text-slate-500">
+                      <div className="mt-1.5 flex items-center gap-2 text-2xs font-mono text-slate-500">
                         {typeof a.count === 'number' && <span>{a.count} item(s)</span>}
                         {a.amount && <span className="font-bold">{formatCurrency(Number(a.amount), currency)}</span>}
                       </div>
@@ -363,7 +363,7 @@ export const DashboardView: React.FC = () => {
                 Cost &amp; Operating Expense Mix
               </h2>
             </div>
-            <span className="text-[11px] font-mono text-slate-600 dark:text-slate-400">YTD GL</span>
+            <span className="text-2xs font-mono text-slate-600 dark:text-slate-400">YTD GL</span>
           </div>
 
           <ExpenseBreakdownDonut slices={expenseSlices} currency={currency} />
@@ -510,7 +510,7 @@ export const DashboardView: React.FC = () => {
                       </div>
                       <div className="min-w-0">
                         <div className="font-semibold text-slate-800 dark:text-slate-200 truncate">{tx.payee}</div>
-                        <div className="text-[11px] text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
+                        <div className="text-2xs text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
                           <span className="font-mono tabular-nums">{tx.date}</span>
                           <span aria-hidden="true">·</span>
                           <span className="font-mono truncate">{tx.refNumber || tx.type}</span>
@@ -528,7 +528,7 @@ export const DashboardView: React.FC = () => {
                       >
                         {formatCurrency(tx.amount, currency, { showSign: true })}
                       </div>
-                      <div className="text-[11px] text-slate-600 dark:text-slate-400 font-mono">
+                      <div className="text-2xs text-slate-600 dark:text-slate-400 font-mono">
                         {tx.cleared ? 'Cleared ✓' : 'Uncleared'}
                       </div>
                     </div>
@@ -541,7 +541,7 @@ export const DashboardView: React.FC = () => {
           <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="text-xs font-bold text-slate-800 dark:text-slate-200">Cash Accounts Summary</div>
-              <div className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
+              <div className="text-2xs text-slate-600 dark:text-slate-400 truncate">
                 {(overview?.cashAccounts || []).length} active cash/card GL accounts tracked
               </div>
             </div>
@@ -555,7 +555,7 @@ export const DashboardView: React.FC = () => {
           </div>
         </div>
       </div>
-    </div>
+    </PageShell>
   );
 };
 

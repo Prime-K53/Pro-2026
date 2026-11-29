@@ -77,6 +77,18 @@ export interface ListDocumentsOptions {
   offset?: number;
 }
 
+/** Malawi Kwacha is the application default when a company has no currency. */
+const DEFAULT_BASE_CURRENCY = 'MWK';
+
+async function getCompanyBaseCurrency(tx: Transaction, companyId: number): Promise<string> {
+  const res = await tx.query<{ base_currency: string | null }>(
+    `SELECT base_currency FROM companies WHERE id = $1 LIMIT 1`,
+    [companyId]
+  );
+  const code = String(res.rows[0]?.base_currency || '').trim().toUpperCase();
+  return code || DEFAULT_BASE_CURRENCY;
+}
+
 export async function listAttachments(
   tx: Transaction,
   companyId: number,
@@ -232,6 +244,7 @@ export async function listCompanyDocuments(
   options: ListDocumentsOptions = {}
 ) {
   const documents: UnifiedDocumentRecord[] = [];
+  const baseCurrency = await getCompanyBaseCurrency(tx, companyId);
 
   // 1. Invoices & Sales Receipts
   const invRes = await tx.query<{
@@ -275,7 +288,7 @@ export async function listCompanyDocuments(
       status: r.status,
       amount: toMoneyNumber(parseDecimal4(r.total)),
       balanceDue: toMoneyNumber(parseDecimal4(r.balance_due)),
-      currencyCode: r.currency_code || 'ZMW',
+      currencyCode: r.currency_code || baseCurrency,
       journalTxnId: r.journal_txn_id !== null ? Number(r.journal_txn_id) : null,
       linkedInvoiceId: Number(r.id),
       linkedInvoiceNumber: r.invoice_number,
@@ -321,7 +334,7 @@ export async function listCompanyDocuments(
       status: r.status,
       amount: toMoneyNumber(parseDecimal4(r.total)),
       balanceDue: null,
-      currencyCode: 'ZMW',
+      currencyCode: baseCurrency,
       journalTxnId: null,
       linkedInvoiceId: null,
       linkedInvoiceNumber: null,
@@ -369,7 +382,7 @@ export async function listCompanyDocuments(
       status: r.status,
       amount: toMoneyNumber(parseDecimal4(r.total)),
       balanceDue: toMoneyNumber(parseDecimal4(r.remaining_credit)),
-      currencyCode: 'ZMW',
+      currencyCode: baseCurrency,
       journalTxnId: r.journal_txn_id !== null ? Number(r.journal_txn_id) : null,
       linkedInvoiceId: null,
       linkedInvoiceNumber: null,
@@ -417,7 +430,7 @@ export async function listCompanyDocuments(
       status: r.is_voided ? 'voided' : 'posted',
       amount: toMoneyNumber(parseDecimal4(r.amount)),
       balanceDue: null,
-      currencyCode: 'ZMW',
+      currencyCode: baseCurrency,
       journalTxnId: r.journal_txn_id !== null ? Number(r.journal_txn_id) : null,
       linkedInvoiceId: null,
       linkedInvoiceNumber: null,
@@ -467,7 +480,7 @@ export async function listCompanyDocuments(
         status: r.status,
         amount: toMoneyNumber(parseDecimal4(r.total)),
         balanceDue: toMoneyNumber(parseDecimal4(r.balance_due)),
-        currencyCode: r.currency_code || 'ZMW',
+        currencyCode: r.currency_code || baseCurrency,
         journalTxnId: r.journal_txn_id !== null ? Number(r.journal_txn_id) : null,
         linkedInvoiceId: null,
         linkedInvoiceNumber: null,
@@ -511,7 +524,7 @@ export async function listCompanyDocuments(
         status: r.status,
         amount: toMoneyNumber(parseDecimal4(r.total)),
         balanceDue: null,
-        currencyCode: 'ZMW',
+        currencyCode: baseCurrency,
         journalTxnId: null,
         linkedInvoiceId: null,
         linkedInvoiceNumber: null,
@@ -562,7 +575,7 @@ export async function listCompanyDocuments(
       status: r.status,
       amount: toMoneyNumber(parseDecimal4(r.total_prepaid_amount)),
       balanceDue: toMoneyNumber(parseDecimal4(r.remaining_balance)),
-      currencyCode: 'ZMW',
+      currencyCode: baseCurrency,
       journalTxnId: r.deposit_journal_txn_id !== null ? Number(r.deposit_journal_txn_id) : null,
       linkedInvoiceId: null,
       linkedInvoiceNumber: null,
@@ -628,7 +641,7 @@ export async function listCompanyDocuments(
         : 'pending_production',
       amount: toMoneyNumber(parseDecimal4(r.class_revenue)),
       balanceDue: null,
-      currencyCode: 'ZMW',
+      currencyCode: baseCurrency,
       journalTxnId: null,
       linkedInvoiceId: r.invoice_id !== null ? Number(r.invoice_id) : null,
       linkedInvoiceNumber: r.invoice_number || null,
@@ -678,7 +691,7 @@ export async function listCompanyDocuments(
       status: r.status,
       amount: toMoneyNumber(parseDecimal4(r.manual_selling_price)),
       balanceDue: null,
-      currencyCode: 'ZMW',
+      currencyCode: baseCurrency,
       journalTxnId: r.journal_txn_id !== null ? Number(r.journal_txn_id) : null,
       linkedInvoiceId: r.invoice_id !== null ? Number(r.invoice_id) : null,
       linkedInvoiceNumber: r.invoice_number || null,
@@ -705,7 +718,7 @@ export async function listCompanyDocuments(
       status: 'stored',
       amount: 0,
       balanceDue: null,
-      currencyCode: 'ZMW',
+      currencyCode: baseCurrency,
       journalTxnId: null,
       linkedInvoiceId: att.entityType === 'invoice' ? att.entityId : null,
       linkedInvoiceNumber: null,
@@ -792,16 +805,19 @@ export async function getDocumentPreviewPayload(
     legal_name: string | null;
     tax_id_ein: string | null;
     currency_symbol: string | null;
+    base_currency: string | null;
     address: string | null;
     city_state_zip: string | null;
     phone: string | null;
     email: string | null;
   }>(
-    `SELECT name, legal_name, tax_id_ein, currency_symbol, address, city_state_zip, phone, email
+    `SELECT name, legal_name, tax_id_ein, currency_symbol, base_currency,
+            address, city_state_zip, phone, email
        FROM companies WHERE id = $1 LIMIT 1`,
     [companyId]
   );
   const comp = compRes.rows[0];
+  const baseCurrency = String(comp?.base_currency || '').trim().toUpperCase() || DEFAULT_BASE_CURRENCY;
   const companyMeta = {
     name: comp?.name || 'Company',
     legalName: comp?.legal_name || comp?.name || 'Company',
@@ -926,7 +942,7 @@ export async function getDocumentPreviewPayload(
       status: e.status,
       documentDate: String(e.estimate_date).slice(0, 10),
       dueDate: String(e.expiry_date).slice(0, 10),
-      currencyCode: 'ZMW',
+      currencyCode: baseCurrency,
       company: companyMeta,
       counterparty: {
         roleLabel: 'Prepared For',
@@ -979,7 +995,7 @@ export async function getDocumentPreviewPayload(
       title: 'CREDIT MEMO',
       status: cm.status,
       documentDate: String(cm.credit_date).slice(0, 10),
-      currencyCode: 'ZMW',
+      currencyCode: baseCurrency,
       company: companyMeta,
       counterparty: {
         roleLabel: 'Credit To',
@@ -1036,7 +1052,7 @@ export async function getDocumentPreviewPayload(
       status: p.is_voided ? 'voided' : 'posted',
       documentDate: String(p.payment_date).slice(0, 10),
       terms: `${p.payment_method}${p.reference_number ? ` · Ref: ${p.reference_number}` : ''}`,
-      currencyCode: 'ZMW',
+      currencyCode: baseCurrency,
       company: companyMeta,
       counterparty: {
         roleLabel: 'Received From',
@@ -1046,22 +1062,35 @@ export async function getDocumentPreviewPayload(
         phone: p.phone || '',
         address: p.billing_address || '',
       },
-      lines:
-        allocRes.rows.length > 0
-          ? allocRes.rows.map(a => ({
-              description: `Payment applied to Invoice ${a.invoice_number} (dated ${a.invoice_date})`,
+      lines: (() => {
+        const allocLines = allocRes.rows.map(a => ({
+          description: `Payment applied to Invoice ${a.invoice_number} (dated ${a.invoice_date})`,
+          quantity: 1,
+          rate: toMoneyNumber(parseDecimal4(a.amount)),
+          amount: toMoneyNumber(parseDecimal4(a.amount)),
+        }));
+        if (allocLines.length === 0) {
+          return [
+            {
+              description: `Customer Payment (${p.payment_method}) deposited to ${p.deposit_account_name || 'Bank'}`,
               quantity: 1,
-              rate: toMoneyNumber(parseDecimal4(a.amount)),
-              amount: toMoneyNumber(parseDecimal4(a.amount)),
-            }))
-          : [
-              {
-                description: `Customer Payment (${p.payment_method}) deposited to ${p.deposit_account_name || 'Bank'}`,
-                quantity: 1,
-                rate: totalAmt,
-                amount: totalAmt,
-              },
-            ],
+              rate: totalAmt,
+              amount: totalAmt,
+            },
+          ];
+        }
+        const allocated = allocRes.rows.reduce((s, a) => s + toMoneyNumber(parseDecimal4(a.amount)), 0);
+        const unapplied = Math.round((totalAmt - allocated) * 100) / 100;
+        if (unapplied > 0.005) {
+          allocLines.push({
+            description: 'Unapplied credit held on customer account',
+            quantity: 1,
+            rate: unapplied,
+            amount: unapplied,
+          });
+        }
+        return allocLines;
+      })(),
       totals: {
         subtotal: totalAmt,
         taxAmount: 0,
@@ -1103,7 +1132,7 @@ export async function getDocumentPreviewPayload(
       documentDate: String(b.bill_date).slice(0, 10),
       dueDate: String(b.due_date).slice(0, 10),
       terms: b.terms_label,
-      currencyCode: b.currency_code || 'ZMW',
+      currencyCode: b.currency_code || baseCurrency,
       company: companyMeta,
       counterparty: {
         roleLabel: 'Vendor / Supplier',
@@ -1159,7 +1188,7 @@ export async function getDocumentPreviewPayload(
       status: po.status,
       documentDate: String(po.po_date).slice(0, 10),
       dueDate: po.expected_date ? String(po.expected_date).slice(0, 10) : undefined,
-      currencyCode: 'ZMW',
+      currencyCode: baseCurrency,
       company: companyMeta,
       counterparty: {
         roleLabel: 'Supplier',
@@ -1214,7 +1243,7 @@ export async function getDocumentPreviewPayload(
       status: ctr.status,
       documentDate: String(ctr.start_date).slice(0, 10),
       dueDate: String(ctr.end_date).slice(0, 10),
-      currencyCode: 'ZMW',
+      currencyCode: baseCurrency,
       company: companyMeta,
       counterparty: {
         roleLabel: 'School Institution',
@@ -1293,7 +1322,7 @@ export async function getDocumentPreviewPayload(
       title: 'EXAMINATION PRODUCTION & BILLING SHEET',
       status: batch.invoice_id ? 'invoiced' : 'pending_invoice',
       documentDate: String(batch.created_at).slice(0, 10),
-      currencyCode: companyMeta.currency,
+      currencyCode: baseCurrency,
       company: companyMeta,
       counterparty: {
         roleLabel: 'School Institution',
@@ -1365,7 +1394,7 @@ export async function getDocumentPreviewPayload(
       title: 'PRINTING JOB TICKET',
       status: pj.status,
       documentDate: String(pj.job_date).slice(0, 10),
-      currencyCode: 'ZMW',
+      currencyCode: baseCurrency,
       company: companyMeta,
       counterparty: {
         roleLabel: 'Customer',
@@ -1436,7 +1465,7 @@ export async function getDocumentPreviewPayload(
       title: att.original_name,
       status: 'stored',
       documentDate: String(att.created_at).slice(0, 10),
-      currencyCode: 'ZMW',
+      currencyCode: baseCurrency,
       company: companyMeta,
       counterparty: {
         roleLabel: 'Linked Entity',

@@ -156,7 +156,7 @@ export const VehicleManagement: React.FC = () => {
                     <div className="text-sm font-semibold text-slate-900 dark:text-white">
                       {v.registration}
                     </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-2xs text-slate-500 dark:text-slate-400">
                       <span>
                         {[v.make, v.model].filter(Boolean).join(' ') || 'Make / model not set'}
                       </span>
@@ -319,7 +319,7 @@ export const DriverManagement: React.FC = () => {
                       <div className="text-sm font-semibold text-slate-900 dark:text-white">
                         {d.name}
                       </div>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-2xs text-slate-500 dark:text-slate-400">
                         <span className="inline-flex items-center gap-1 font-mono">
                           <IdCard className="h-3 w-3" />
                           {d.licenseNumber}

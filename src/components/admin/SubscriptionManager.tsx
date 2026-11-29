@@ -73,17 +73,17 @@ export const SubscriptionManager: React.FC = () => {
           <div className="grid gap-4 lg:grid-cols-2">
             <div className="surface p-5">
               <h3 className="section-title">Backup status</h3>
-              <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-50 p-3 font-mono text-[11px] text-slate-600 dark:bg-slate-900 dark:text-slate-400">
+              <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-50 p-3 font-mono text-2xs text-slate-600 dark:bg-slate-900 dark:text-slate-400">
                 {JSON.stringify(backup, null, 2)}
               </pre>
             </div>
             <div className="surface p-5">
               <h3 className="section-title">Restore readiness</h3>
-              <p className="mt-1 text-[11px] text-slate-500">
+              <p className="mt-1 text-2xs text-slate-500">
                 Restore is an operator procedure, never an HTTP call. See
                 <code className="mx-1">docs/runbooks/restore.md</code>.
               </p>
-              <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-50 p-3 font-mono text-[11px] text-slate-600 dark:bg-slate-900 dark:text-slate-400">
+              <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-50 p-3 font-mono text-2xs text-slate-600 dark:bg-slate-900 dark:text-slate-400">
                 {JSON.stringify(readiness, null, 2)}
               </pre>
             </div>

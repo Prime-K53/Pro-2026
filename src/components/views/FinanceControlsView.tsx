@@ -19,6 +19,7 @@ import {
   Trash2,
   XCircle,
 } from 'lucide-react';
+import { PageHeader } from '../common/ui';
 import {
   ApprovalPolicy,
   ApprovalRequest,
@@ -64,7 +65,7 @@ function StatusBadge({ status }: { status: string }) {
       ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
       : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300';
   return (
-    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${tone}`}>
+    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-semibold ${tone}`}>
       {status}
     </span>
   );
@@ -403,13 +404,13 @@ export const FinanceControlsView: React.FC = () => {
                         {canDecideApprovals && (
                           <>
                             <button
-                              className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2 py-1 text-[11px] font-semibold text-white"
+                              className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2 py-1 text-2xs font-semibold text-white"
                               onClick={() => void decide(r, 'approve')}
                             >
                               <CheckCircle2 size={12} /> Approve
                             </button>
                             <button
-                              className="inline-flex items-center gap-1 rounded bg-rose-600 px-2 py-1 text-[11px] font-semibold text-white"
+                              className="inline-flex items-center gap-1 rounded bg-rose-600 px-2 py-1 text-2xs font-semibold text-white"
                               onClick={() => void decide(r, 'reject')}
                             >
                               <XCircle size={12} /> Reject
@@ -418,7 +419,7 @@ export const FinanceControlsView: React.FC = () => {
                         )}
                         {canReadApprovals && (
                           <button
-                            className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"
+                            className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-1 text-2xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"
                             onClick={() => void cancelApproval(r)}
                             title="Cancel this approval request"
                           >
@@ -509,15 +510,15 @@ export const FinanceControlsView: React.FC = () => {
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">{task.label}</span>
                       <StatusBadge status={task.status} />
-                      {task.is_required && <span className="text-[10px] font-bold uppercase text-rose-500">Required</span>}
-                      {task.is_manual && <span className="text-[10px] font-bold uppercase text-slate-400">Manual</span>}
+                      {task.is_required && <span className="text-2xs font-bold uppercase text-rose-500">Required</span>}
+                      {task.is_manual && <span className="text-2xs font-bold uppercase text-slate-400">Manual</span>}
                     </div>
                     {Object.keys(task.evidence_json || {}).length > 0 && (
-                      <pre className="mt-1 max-w-full overflow-x-auto text-[10px] text-slate-500 dark:text-slate-400">
+                      <pre className="mt-1 max-w-full overflow-x-auto text-2xs text-slate-500 dark:text-slate-400">
                         {JSON.stringify(task.evidence_json)}
                       </pre>
                     )}
-                    {task.notes && <p className="mt-1 text-[11px] text-slate-500">{task.notes}</p>}
+                    {task.notes && <p className="mt-1 text-2xs text-slate-500">{task.notes}</p>}
                   </div>
                   {task.is_manual && task.status === 'pending' && selectedPeriodId && canClosePeriods && (
                     <button
@@ -593,13 +594,13 @@ export const FinanceControlsView: React.FC = () => {
               </button>
             </div>
             {report.totals && (
-              <pre className="mb-3 overflow-x-auto rounded bg-slate-50 p-2 text-[11px] text-slate-600 dark:bg-slate-950 dark:text-slate-300">
+              <pre className="mb-3 overflow-x-auto rounded bg-slate-50 p-2 text-2xs text-slate-600 dark:bg-slate-950 dark:text-slate-300">
                 {JSON.stringify(report.totals, null, 2)}
               </pre>
             )}
             {rows.length > 0 ? (
               <div className="overflow-x-auto">
-                <table className="min-w-full text-left text-[11px]">
+                <table className="min-w-full text-left text-2xs">
                   <thead className="text-slate-500 dark:text-slate-400">
                     <tr>
                       {columns.map(c => <th key={c} className="px-2 py-1">{c}</th>)}
@@ -700,14 +701,14 @@ export const FinanceControlsView: React.FC = () => {
             <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <div>
                 <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">{s.name}</p>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-2xs text-slate-500">
                   {s.report_key} · {s.frequency} · next {new Date(s.next_run_at).toLocaleString()} · {s.recipients.length} recipient(s)
                 </p>
               </div>
               {canScheduleReports && (
                 <div className="flex items-center gap-1">
                   <button
-                    className="inline-flex items-center gap-1 rounded bg-slate-900 px-2 py-1 text-[11px] font-semibold text-white dark:bg-slate-100 dark:text-slate-900"
+                    className="inline-flex items-center gap-1 rounded bg-slate-900 px-2 py-1 text-2xs font-semibold text-white dark:bg-slate-100 dark:text-slate-900"
                     onClick={() =>
                       void run(async () => {
                         const res = await financeControlsApi.runSchedule(s.id);
@@ -720,7 +721,7 @@ export const FinanceControlsView: React.FC = () => {
                     <Play size={11} /> Run now
                   </button>
                   <button
-                    className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"
+                    className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-1 text-2xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"
                     onClick={() => void toggleScheduleActive(s)}
                     title={s.is_active ? 'Pause this schedule' : 'Resume this schedule'}
                   >
@@ -728,7 +729,7 @@ export const FinanceControlsView: React.FC = () => {
                     {s.is_active ? 'Pause' : 'Resume'}
                   </button>
                   <button
-                    className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"
+                    className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-1 text-2xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"
                     onClick={() => {
                       setEditingSchedule(s);
                       setEditScheduleName(s.name);
@@ -741,7 +742,7 @@ export const FinanceControlsView: React.FC = () => {
                     <Pencil size={11} /> Edit
                   </button>
                   <button
-                    className="inline-flex items-center gap-1 rounded border border-rose-300 px-2 py-1 text-[11px] font-semibold text-rose-700 dark:border-rose-900 dark:text-rose-300"
+                    className="inline-flex items-center gap-1 rounded border border-rose-300 px-2 py-1 text-2xs font-semibold text-rose-700 dark:border-rose-900 dark:text-rose-300"
                     onClick={() => void deleteSchedule(s)}
                     title="Delete this schedule"
                   >
@@ -761,7 +762,7 @@ export const FinanceControlsView: React.FC = () => {
     <div className={panelClass()}>
       <div className="mb-3 flex items-center justify-between">
         <h3 className="text-sm font-semibold">Expense Claims</h3>
-        <button className="btn-secondary px-2 py-1 text-[11px]" onClick={() => void run(async () => setExpenseClaims(await commercialApi.listExpenseClaims()))}><RefreshCw size={12} className="inline mr-1" />Refresh</button>
+        <button className="btn-secondary px-2 py-1 text-2xs" onClick={() => void run(async () => setExpenseClaims(await commercialApi.listExpenseClaims()))}><RefreshCw size={12} className="inline mr-1" />Refresh</button>
       </div>
       <div className="overflow-auto">
         <table className="w-full text-xs">
@@ -774,10 +775,10 @@ export const FinanceControlsView: React.FC = () => {
                 <td><StatusBadge status={c.status || 'draft'} /></td>
                 <td className="text-right font-mono">{c.total_amount ?? c.totalAmount ?? '-'}</td>
                 <td className="text-right space-x-1">
-                  {c.status === 'draft' && <button className="text-[11px] text-brand underline" onClick={() => void run(async () => { await commercialApi.submitExpenseClaim(Number(c.id)); setExpenseClaims(await commercialApi.listExpenseClaims()); setNotice('Claim submitted'); })}>Submit</button>}
-                  {c.status === 'submitted' && <button className="text-[11px] text-emerald-600 underline" onClick={() => void run(async () => { await commercialApi.approveExpenseClaim(Number(c.id)); setExpenseClaims(await commercialApi.listExpenseClaims()); setNotice('Claim approved'); })}>Approve</button>}
-                  {c.status === 'submitted' && <button type="button" className="text-[11px] font-semibold text-rose-600 underline" onClick={() => void run(async () => { const reason = await appDialog.prompt({ title: `Reject Claim ${c.claim_number || c.id}`, message: 'Provide a reason for rejecting this expense claim.', label: 'Rejection reason', defaultValue: 'Rejected', required: true, destructive: true }); if (!reason) return; await commercialApi.rejectExpenseClaim(Number(c.id), reason); setExpenseClaims(await commercialApi.listExpenseClaims()); setNotice('Claim rejected'); })}>Reject</button>}
-                  {c.status === 'approved' && <button type="button" className="text-[11px] font-semibold text-brand-600 underline" onClick={() => void run(async () => { const bank = await appDialog.prompt({ title: `Reimburse Claim ${c.claim_number || c.id}`, message: 'Enter the bank account ID used for reimbursement.', label: 'Bank account ID', inputType: 'number', required: true }); if (!bank) return; await commercialApi.reimburseExpenseClaim(Number(c.id), { bankAccountId: Number(bank) }); setExpenseClaims(await commercialApi.listExpenseClaims()); setNotice('Claim reimbursed'); })}>Reimburse</button>}
+                  {c.status === 'draft' && <button className="text-2xs text-brand underline" onClick={() => void run(async () => { await commercialApi.submitExpenseClaim(Number(c.id)); setExpenseClaims(await commercialApi.listExpenseClaims()); setNotice('Claim submitted'); })}>Submit</button>}
+                  {c.status === 'submitted' && <button className="text-2xs text-emerald-600 underline" onClick={() => void run(async () => { await commercialApi.approveExpenseClaim(Number(c.id)); setExpenseClaims(await commercialApi.listExpenseClaims()); setNotice('Claim approved'); })}>Approve</button>}
+                  {c.status === 'submitted' && <button type="button" className="text-2xs font-semibold text-rose-600 underline" onClick={() => void run(async () => { const reason = await appDialog.prompt({ title: `Reject Claim ${c.claim_number || c.id}`, message: 'Provide a reason for rejecting this expense claim.', label: 'Rejection reason', defaultValue: 'Rejected', required: true, destructive: true }); if (!reason) return; await commercialApi.rejectExpenseClaim(Number(c.id), reason); setExpenseClaims(await commercialApi.listExpenseClaims()); setNotice('Claim rejected'); })}>Reject</button>}
+                  {c.status === 'approved' && <button type="button" className="text-2xs font-semibold text-brand-600 underline" onClick={() => void run(async () => { const bank = await appDialog.prompt({ title: `Reimburse Claim ${c.claim_number || c.id}`, message: 'Enter the bank account ID used for reimbursement.', label: 'Bank account ID', inputType: 'number', required: true }); if (!bank) return; await commercialApi.reimburseExpenseClaim(Number(c.id), { bankAccountId: Number(bank) }); setExpenseClaims(await commercialApi.listExpenseClaims()); setNotice('Claim reimbursed'); })}>Reimburse</button>}
                 </td>
               </tr>
             ))}
@@ -791,7 +792,7 @@ export const FinanceControlsView: React.FC = () => {
     <div className={panelClass()}>
       <div className="mb-3 flex items-center justify-between">
         <h3 className="text-sm font-semibold">Accounting Control Events</h3>
-        <button className="btn-secondary px-2 py-1 text-[11px]" onClick={() => void run(async () => setControlEvents(await commercialApi.listAccountingControlEvents(100)))}><RefreshCw size={12} className="inline mr-1" />Refresh</button>
+        <button className="btn-secondary px-2 py-1 text-2xs" onClick={() => void run(async () => setControlEvents(await commercialApi.listAccountingControlEvents(100)))}><RefreshCw size={12} className="inline mr-1" />Refresh</button>
       </div>
       <div className="overflow-auto max-h-[420px]">
         <table className="w-full text-xs">
@@ -799,7 +800,7 @@ export const FinanceControlsView: React.FC = () => {
           <tbody>
             {controlEvents.length === 0 ? <tr><td colSpan={5} className="py-4 text-center text-slate-400">No control events.</td></tr> : controlEvents.map((e: any) => (
               <tr key={e.id} className="border-t border-slate-100 dark:border-slate-800">
-                <td className="py-1 font-mono text-[11px]">{String(e.created_at || e.createdAt || '').slice(0, 19).replace('T', ' ')}</td>
+                <td className="py-1 font-mono text-2xs">{String(e.created_at || e.createdAt || '').slice(0, 19).replace('T', ' ')}</td>
                 <td>{e.event_type || e.eventType}</td>
                 <td>{e.entity_type || e.entityType} #{e.entity_id || e.entityId || '-'}</td>
                 <td>{e.actor_username || e.actorUsername || '-'}</td>
@@ -838,7 +839,7 @@ export const FinanceControlsView: React.FC = () => {
                 {a.detail ? ` · ${a.detail}` : ''}
               </p>
               {Array.isArray(a.items) && a.items.length > 0 && (
-                <pre className="mt-2 max-h-40 overflow-auto rounded bg-slate-50 p-2 text-[10px] text-slate-600 dark:bg-slate-950 dark:text-slate-300">
+                <pre className="mt-2 max-h-40 overflow-auto rounded bg-slate-50 p-2 text-2xs text-slate-600 dark:bg-slate-950 dark:text-slate-300">
                   {JSON.stringify(a.items, null, 2)}
                 </pre>
               )}
@@ -852,15 +853,14 @@ export const FinanceControlsView: React.FC = () => {
   return (
     <div className="h-full overflow-y-auto p-4">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-bold text-slate-900 dark:text-white">Finance Controls & Reporting</h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Maker-checker approvals, period close evidence, operational reports, scheduled delivery, and alerts.
-          </p>
-        </div>
+        <PageHeader
+          title="Finance Controls & Reporting"
+          subtitle="Maker-checker approvals, period close evidence, operational reports, scheduled delivery, and alerts."
+          icon={<FileText className="h-5 w-5" />}
+        />
         <div className="flex items-center gap-2">
           {loading && <RefreshCw className="animate-spin text-slate-400" size={16} />}
-          <span className="text-[11px] text-slate-500">Company-scoped · server-enforced</span>
+          <span className="text-2xs text-slate-500">Company-scoped · server-enforced</span>
         </div>
       </div>
 
@@ -902,71 +902,103 @@ export const FinanceControlsView: React.FC = () => {
       {activeTab === 'expenses' && renderExpenses()}
       {activeTab === 'accountingControls' && renderAccountingControls()}
   {editingSchedule && (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-300 dark:border-slate-800 overflow-hidden">
-        <div className="px-5 py-3 bg-[#0f3d63] text-white flex items-center justify-between">
-          <span className="font-bold text-sm">Edit Schedule {editingSchedule.name}</span>
-          <button type="button" onClick={() => setEditingSchedule(null)} className="text-white/80 hover:text-white">
-            ✕
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+      <div role="dialog" aria-modal="true" aria-label="Finance control" className="modal-themed flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]">
+        <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
+              <CalendarClock className="h-5 w-5" strokeWidth={1.8} />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-[22px] leading-tight tracking-[0.2px]">Edit Report Schedule</h2>
+              <p className="mt-0.5 text-caption leading-relaxed opacity-80">{editingSchedule.name}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setEditingSchedule(null)}
+            aria-label="Close"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white transition-colors"
+          >
+            <span aria-hidden="true">✕</span>
           </button>
         </div>
-        <div className="p-5 space-y-3 text-xs">
-          <input
-            className="w-full rounded border border-slate-300 px-2 py-1.5 dark:border-slate-700 dark:bg-slate-950"
-            value={editScheduleName}
-            onChange={e => setEditScheduleName(e.target.value)}
-            placeholder="Name"
-          />
-          <select
-            className="w-full rounded border border-slate-300 px-2 py-1.5 dark:border-slate-700 dark:bg-slate-950"
-            value={editScheduleFreq}
-            onChange={e => setEditScheduleFreq(e.target.value)}
-          >
-            <option value="daily">Daily</option>
-            <option value="weekly">Weekly</option>
-            <option value="monthly">Monthly</option>
-            <option value="quarterly">Quarterly</option>
-          </select>
-          <input
-            className="w-full rounded border border-slate-300 px-2 py-1.5 dark:border-slate-700 dark:bg-slate-950"
-            value={editScheduleDay}
-            onChange={e => setEditScheduleDay(e.target.value)}
-            placeholder="Day of month (1-28)"
-          />
-          <input
-            className="w-full rounded border border-slate-300 px-2 py-1.5 dark:border-slate-700 dark:bg-slate-950"
-            value={editScheduleRecipients}
-            onChange={e => setEditScheduleRecipients(e.target.value)}
-            placeholder="Recipients (comma separated)"
-          />
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setEditingSchedule(null)}
-              className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700"
+        <div className="space-y-3 p-5 text-body">
+          <div>
+            <label htmlFor="schedule-name" className="app-label">Schedule name</label>
+            <input
+              id="schedule-name"
+              className="app-input"
+              value={editScheduleName}
+              onChange={e => setEditScheduleName(e.target.value)}
+              placeholder="Name"
+            />
+          </div>
+          <div>
+            <label htmlFor="schedule-frequency" className="app-label">Frequency</label>
+            <select
+              id="schedule-frequency"
+              className="app-input"
+              value={editScheduleFreq}
+              onChange={e => setEditScheduleFreq(e.target.value)}
             >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                void run(async () => {
-                  await financeControlsApi.updateSchedule(editingSchedule.id, {
-                    name: editScheduleName.trim(),
-                    frequency: editScheduleFreq as any,
-                    dayOfMonth: Number(editScheduleDay) || 1,
-                    recipients: editScheduleRecipients.split(',').map(s => s.trim()).filter(Boolean),
-                  });
-                  setEditingSchedule(null);
-                  const data = await financeControlsApi.listSchedules();
-                  setSchedules(data.schedules);
-                  setNotice('Schedule updated.');
-                })
-              }
-              className="px-4 py-2 rounded-lg bg-slate-900 text-white font-bold dark:bg-slate-100 dark:text-slate-900"
-            >
-              Save
-            </button>
+              <option value="daily">Daily</option>
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+              <option value="quarterly">Quarterly</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="schedule-day" className="app-label">Day of month</label>
+            <input
+              id="schedule-day"
+              className="app-input font-mono"
+              value={editScheduleDay}
+              onChange={e => setEditScheduleDay(e.target.value)}
+              placeholder="1–28"
+            />
+          </div>
+          <div>
+            <label htmlFor="schedule-recipients" className="app-label">Recipients</label>
+            <input
+              id="schedule-recipients"
+              className="app-input"
+              value={editScheduleRecipients}
+              onChange={e => setEditScheduleRecipients(e.target.value)}
+              placeholder="Comma-separated email addresses"
+            />
+          </div>
+          <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] pt-3 dark:border-white/10">
+            <span className="modal-status">Recipients receive the report automatically</span>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setEditingSchedule(null)}
+                className="btn btn-secondary modal-btn-secondary"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void run(async () => {
+                    await financeControlsApi.updateSchedule(editingSchedule.id, {
+                      name: editScheduleName.trim(),
+                      frequency: editScheduleFreq as any,
+                      dayOfMonth: Number(editScheduleDay) || 1,
+                      recipients: editScheduleRecipients.split(',').map(s => s.trim()).filter(Boolean),
+                    });
+                    setEditingSchedule(null);
+                    const data = await financeControlsApi.listSchedules();
+                    setSchedules(data.schedules);
+                    setNotice('Schedule updated.');
+                  })
+                }
+                className="btn modal-btn-primary"
+              >
+                Save Schedule
+              </button>
+            </div>
           </div>
         </div>
       </div>

@@ -695,6 +695,8 @@ interface AccountingContextType {
   setIsNewInvoiceOpen: (open: boolean) => void;
   isReceivePaymentOpen: boolean;
   setIsReceivePaymentOpen: (open: boolean) => void;
+  newInvoiceMode: 'invoice' | 'sales_receipt' | 'estimate';
+  setNewInvoiceMode: (mode: 'invoice' | 'sales_receipt' | 'estimate') => void;
   isEnterBillOpen: boolean;
   setIsEnterBillOpen: (open: boolean) => void;
   isPayBillsOpen: boolean;
@@ -826,7 +828,7 @@ export const AccountingProvider: React.FC<{ children: ReactNode }> = ({ children
     const rawMat = itemsList.find(i => i.id === rawMaterialId);
     if (!rawMat) return 0;
     const factor = rawMat.conversionFactor && rawMat.conversionFactor > 0 ? rawMat.conversionFactor : 1;
-    return round2(rawMat.cost / factor);
+    return round4(rawMat.cost / factor);
   };
 
   const calcBomUnitCost = (bomLines: BomComponent[] | undefined, itemsList: InventoryItem[]): number => {
@@ -835,7 +837,7 @@ export const AccountingProvider: React.FC<{ children: ReactNode }> = ({ children
       const unitCost = calcRawUsageUnitCost(comp.rawMaterialId, itemsList);
       return sum + unitCost * comp.quantityPerUnit;
     }, 0);
-    return round2(total);
+    return round4(total);
   };
 
   const recalculateDependentItemCosts = (itemsList: InventoryItem[]): InventoryItem[] => {
@@ -1036,13 +1038,20 @@ export const AccountingProvider: React.FC<{ children: ReactNode }> = ({ children
         const isRaw = migratedType === 'raw_material';
         const stocked =
           migratedType === 'printed_product' || migratedType === 'printing_service';
+        const bomComponentCount = Number(row.bom_component_count ?? 0);
+        // Prefer the server's rolled-up BOM unit cost (usage-unit converted) for
+        // BOM-backed items; fall back to the stored standard cost otherwise.
+        const bomUnitCost =
+          stocked && bomComponentCount > 0 && row.bom_unit_cost != null
+            ? Number(row.bom_unit_cost)
+            : null;
         return {
           id: String(row.id),
           sku: row.sku || '',
           name: row.name || '',
           type: migratedType,
           description: row.description || '',
-          cost: Number(row.unit_cost ?? 0),
+          cost: bomUnitCost != null ? bomUnitCost : Number(row.unit_cost ?? 0),
           salesPrice: Number(row.sales_price ?? 0),
           onHand: stocked ? 0 : Number(row.on_hand ?? 0),
           reorderPoint: stocked ? 0 : Number(row.reorder_point ?? 0),
@@ -1052,6 +1061,8 @@ export const AccountingProvider: React.FC<{ children: ReactNode }> = ({ children
           assetAccountId: row.asset_account_id != null ? String(row.asset_account_id) : '',
           cogsAccountId: row.cogs_account_id != null ? String(row.cogs_account_id) : '',
           incomeAccountId: row.income_account_id != null ? String(row.income_account_id) : '',
+          bomComponentCount,
+          variants: Array.isArray(row.variants) ? row.variants : [],
         } as InventoryItem;
       });
       setInventoryItems(recalculateDependentItemCosts(mapped));
@@ -1413,6 +1424,7 @@ export const AccountingProvider: React.FC<{ children: ReactNode }> = ({ children
   }, []);
   const [isNewInvoiceOpen, setIsNewInvoiceOpen] = useState(false);
   const [isReceivePaymentOpen, setIsReceivePaymentOpen] = useState(false);
+  const [newInvoiceMode, setNewInvoiceMode] = useState<'invoice' | 'sales_receipt' | 'estimate'>('invoice');
   const [isEnterBillOpen, setIsEnterBillOpen] = useState(false);
   const [isPayBillsOpen, setIsPayBillsOpen] = useState(false);
   const [isWriteCheckOpen, setIsWriteCheckOpen] = useState(false);
@@ -1506,6 +1518,7 @@ export const AccountingProvider: React.FC<{ children: ReactNode }> = ({ children
     const closeAllModals = () => {
       setIsNewInvoiceOpen(false);
       setIsReceivePaymentOpen(false);
+      setNewInvoiceMode('invoice');
       setIsEnterBillOpen(false);
       setIsPayBillsOpen(false);
       setIsWriteCheckOpen(false);
@@ -2675,6 +2688,8 @@ export const AccountingProvider: React.FC<{ children: ReactNode }> = ({ children
           .sort((a, b) => Number(a) - Number(b))
           .join('-')}`,
         postgresExamPaperIds: selectedPapers.map(p => Number(p.backendId)),
+        postgresContractId: contract?.backendId,
+        postgresMilestoneNumber: contract ? options?.assessmentNumber : undefined,
         lines: lines.map(l => ({
           description: l.description,
           quantity: l.quantity,
@@ -2715,49 +2730,80 @@ export const AccountingProvider: React.FC<{ children: ReactNode }> = ({ children
         a => a.assessmentNumber === options.assessmentNumber && a.status === 'pending'
       );
       if (milestone) {
-        await completeContractAssessment(
-          contract.id,
-          milestone.assessmentNumber,
-          `Consolidated Invoice ${createdInvoice.invoiceNumber} (${selectedPapers.length} exam papers)`,
-          createdInvoice.id
-        );
-        updateContractAssessment(contract.id, milestone.assessmentNumber, {
-          backendInvoiceId,
-          linkedInvoiceNumber: createdInvoice.invoiceNumber,
-        });
+        if (useBackend && contract.backendId) {
+          // The backend invoice already recognized Sales (Cr 4010). Do NOT post
+          // completeContractAssessment again (that would double-count revenue);
+          // just link the milestone and settle the retainer against A/R locally.
+          updateContractAssessment(contract.id, milestone.assessmentNumber, {
+            backendInvoiceId,
+            linkedInvoiceNumber: createdInvoice.invoiceNumber,
+            status: 'completed',
+            completedDate: today,
+          });
+          const settlementApplied = Math.min(createdInvoice.total, milestone.agreedAmount);
+          setInvoices(prev =>
+            prev.map(inv => {
+              if (inv.id !== createdInvoice.id) return inv;
+              const newPaid = round2(settlementApplied);
+              const newBal = Math.max(0, round2(inv.total - newPaid));
+              return { ...inv, amountPaid: newPaid, balanceDue: newBal, status: newBal <= 0 ? 'paid' : 'partial' };
+            })
+          );
+          setCustomers(prev =>
+            prev.map(c => (c.id === schoolId ? { ...c, balance: Math.max(0, round2(c.balance - settlementApplied)) } : c))
+          );
+          setAccounts(prev =>
+            prev.map(acc => {
+              if (acc.code === '1200') return { ...acc, balance: round2(acc.balance - settlementApplied) };
+              if (acc.code === '2250') return { ...acc, balance: round2(acc.balance - settlementApplied) };
+              return acc;
+            })
+          );
+        } else {
+          await completeContractAssessment(
+            contract.id,
+            milestone.assessmentNumber,
+            `Consolidated Invoice ${createdInvoice.invoiceNumber} (${selectedPapers.length} exam papers)`,
+            createdInvoice.id
+          );
+          updateContractAssessment(contract.id, milestone.assessmentNumber, {
+            backendInvoiceId,
+            linkedInvoiceNumber: createdInvoice.invoiceNumber,
+          });
 
-        const settlementApplied = Math.min(createdInvoice.total, milestone.agreedAmount);
-        setInvoices(prev =>
-          prev.map(inv => {
-            if (inv.id !== createdInvoice.id) return inv;
-            const newPaid = round2(settlementApplied);
-            const newBal = Math.max(0, round2(inv.total - newPaid));
-            return {
-              ...inv,
-              amountPaid: newPaid,
-              balanceDue: newBal,
-              status: newBal <= 0 ? 'paid' : 'partial',
-            };
-          })
-        );
-        setCustomers(prev =>
-          prev.map(c =>
-            c.id === schoolId
-              ? { ...c, balance: Math.max(0, round2(c.balance - settlementApplied)) }
-              : c
-          )
-        );
-        setAccounts(prev =>
-          prev.map(acc => {
-            if (acc.code === '1200') {
-              return { ...acc, balance: round2(acc.balance - settlementApplied) };
-            }
-            if (acc.code === '4010') {
-              return { ...acc, balance: round2(acc.balance - settlementApplied) };
-            }
-            return acc;
-          })
-        );
+          const settlementApplied = Math.min(createdInvoice.total, milestone.agreedAmount);
+          setInvoices(prev =>
+            prev.map(inv => {
+              if (inv.id !== createdInvoice.id) return inv;
+              const newPaid = round2(settlementApplied);
+              const newBal = Math.max(0, round2(inv.total - newPaid));
+              return {
+                ...inv,
+                amountPaid: newPaid,
+                balanceDue: newBal,
+                status: newBal <= 0 ? 'paid' : 'partial',
+              };
+            })
+          );
+          setCustomers(prev =>
+            prev.map(c =>
+              c.id === schoolId
+                ? { ...c, balance: Math.max(0, round2(c.balance - settlementApplied)) }
+                : c
+            )
+          );
+          setAccounts(prev =>
+            prev.map(acc => {
+              if (acc.code === '1200') {
+                return { ...acc, balance: round2(acc.balance - settlementApplied) };
+              }
+              if (acc.code === '4010') {
+                return { ...acc, balance: round2(acc.balance - settlementApplied) };
+              }
+              return acc;
+            })
+          );
+        }
       }
     }
 
@@ -3076,14 +3122,15 @@ export const AccountingProvider: React.FC<{ children: ReactNode }> = ({ children
     if (targetContract.backendId) {
       // The backend owns the double-entry posting for server-backed contracts.
       // Posting again locally would double-count the revenue.
-      printingApi
-        .completeContractAssessment(targetContract.backendId, assessmentNumber, {
+      try {
+        await printingApi.completeContractAssessment(targetContract.backendId, assessmentNumber, {
           examBatchNote: examBatchNote || null,
           linkedInvoiceId: toBackendId(linkedInvoiceId),
-        })
-        .catch(() => {
-          /* keep local fallback */
         });
+      } catch {
+        /* server rejected — refresh below reverts */
+      }
+      await refreshPrintingContractsFromBackend();
     } else {
       const unearnedAcc = accounts.find(a => a.code === '2250');
       const incomeAcc = accounts.find(a => a.code === '4010');
@@ -3594,18 +3641,11 @@ export const AccountingProvider: React.FC<{ children: ReactNode }> = ({ children
     );
   };
 
-  const addContractAssessment = (contractId: string, milestone: ContractAssessmentMilestone) => {
-    setPrintingContracts(prev =>
-      prev.map(c =>
-        c.id === contractId
-          ? { ...c, assessments: [...c.assessments, milestone], totalAssessments: (c.totalAssessments + 1) as 2 | 3 | 4 | 5 }
-          : c
-      )
-    );
+  const addContractAssessment = async (contractId: string, milestone: ContractAssessmentMilestone) => {
     const ctr = printingContracts.find(c => c.id === contractId);
     if (ctr?.backendId) {
-      printingApi
-        .addContractAssessment(ctr.backendId, {
+      try {
+        await printingApi.addContractAssessment(ctr.backendId, {
           assessmentNumber: milestone.assessmentNumber,
           label: milestone.label,
           scheduledDate: milestone.scheduledDate,
@@ -3617,31 +3657,49 @@ export const AccountingProvider: React.FC<{ children: ReactNode }> = ({ children
           paperCost: milestone.paperCost,
           tonerCost: milestone.tonerCost,
           examBatchNote: milestone.examBatchNote ?? null,
-        })
-        .catch(() => {
-          /* keep local fallback */
         });
+        await refreshPrintingContractsFromBackend();
+        logAuditAction('ADD_CONTRACT_ASSESSMENT', 'PrintingContract', contractId, `Added assessment #${milestone.assessmentNumber}`);
+        return;
+      } catch {
+        // Server rejected (e.g. approval required / over-allocation) — revert.
+        await refreshPrintingContractsFromBackend();
+        return;
+      }
     }
+    setPrintingContracts(prev =>
+      prev.map(c =>
+        c.id === contractId
+          ? { ...c, assessments: [...c.assessments, milestone], totalAssessments: (c.totalAssessments + 1) as 2 | 3 | 4 | 5 }
+          : c
+      )
+    );
     logAuditAction('ADD_CONTRACT_ASSESSMENT', 'PrintingContract', contractId, `Added assessment #${milestone.assessmentNumber}`);
   };
 
-  const removeContractAssessment = (contractId: string, assessmentNumber: number) => {
+  const removeContractAssessment = async (contractId: string, assessmentNumber: number) => {
+    const ctr = printingContracts.find(c => c.id === contractId);
+    if (ctr?.backendId) {
+      try {
+        await printingApi.removeContractAssessment(ctr.backendId, assessmentNumber);
+      } catch {
+        /* revert below */
+      }
+      await refreshPrintingContractsFromBackend();
+      logAuditAction('REMOVE_CONTRACT_ASSESSMENT', 'PrintingContract', contractId, `Removed assessment #${assessmentNumber}`);
+      return;
+    }
     setPrintingContracts(prev =>
       prev.map(c =>
         c.id === contractId
           ? {
               ...c,
               assessments: c.assessments.filter(a => a.assessmentNumber !== assessmentNumber),
+              totalAssessments: Math.max(0, (c.totalAssessments - 1)) as 2 | 3 | 4 | 5,
             }
           : c
       )
     );
-    const ctr = printingContracts.find(c => c.id === contractId);
-    if (ctr?.backendId) {
-      printingApi.removeContractAssessment(ctr.backendId, assessmentNumber).catch(() => {
-        /* keep local fallback */
-      });
-    }
     logAuditAction('REMOVE_CONTRACT_ASSESSMENT', 'PrintingContract', contractId, `Removed assessment #${assessmentNumber}`);
   };
 
@@ -4422,6 +4480,8 @@ export const AccountingProvider: React.FC<{ children: ReactNode }> = ({ children
         setIsNewInvoiceOpen,
         isReceivePaymentOpen,
         setIsReceivePaymentOpen,
+        newInvoiceMode,
+        setNewInvoiceMode,
         isEnterBillOpen,
         setIsEnterBillOpen,
         isPayBillsOpen,

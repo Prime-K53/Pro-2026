@@ -220,14 +220,14 @@ function moneyFromNumberValue(value: number, currency: string): Money {
  *
  * This function is pure: it does not mutate the input and does not perform I/O.
  * The `company` argument is used to fill currency and company name in the
- * header. If omitted, defaults to ZMW and empty company name.
+ * header. If omitted, defaults to MWK and empty company name.
  */
 export function mapContractToDocumentContract(
   contract: PrintingContract,
   assessments: ContractAssessmentMilestone[],
   company?: Pick<CompanyProfile, 'name' | 'legalName' | 'currency'> | null
 ): ERPDocument<ContractDocumentHeader, ContractAssessmentLine> {
-  const currency = company?.currency ?? 'ZMW';
+  const currency = company?.currency ?? 'MWK';
   const nowIso = new Date().toISOString();
 
   const header: ContractDocumentHeader = {

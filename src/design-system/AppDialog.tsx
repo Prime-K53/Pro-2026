@@ -305,12 +305,12 @@ export const AppDialogHost: React.FC = () => {
         aria-labelledby={titleId}
         aria-describedby={descId}
         tabIndex={-1}
-        className="animate-modal-enter w-full max-w-md overflow-hidden rounded-2xl border border-slate-200/80 bg-[#fcfcfd] shadow-2xl outline-none dark:border-white/[0.08] dark:bg-slate-900"
+        className="modal-themed animate-modal-enter w-full max-w-md overflow-hidden rounded-2xl border border-slate-200/80 bg-[#fcfcfd] shadow-2xl outline-none dark:border-white/[0.08] dark:bg-slate-900"
       >
-        <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 bg-white px-5 py-4 dark:border-white/[0.06] dark:bg-slate-900">
+        <div className="modal-head flex items-start justify-between gap-3 border-b border-slate-200/80 bg-white px-5 py-4 dark:border-white/[0.06] dark:bg-slate-900">
           <div className="flex min-w-0 items-start gap-3">
             <span
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset ${iconToneMap[tone]}`}
+              className={`head-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset ${iconToneMap[tone]}`}
               aria-hidden="true"
             >
               <HeaderIcon className="h-[18px] w-[18px]" strokeWidth={1.75} />
@@ -318,7 +318,7 @@ export const AppDialogHost: React.FC = () => {
             <div className="min-w-0">
               <h2
                 id={titleId}
-                className="text-[17px] font-semibold leading-snug tracking-tight text-slate-900 dark:text-white"
+                className="text-base font-semibold leading-snug tracking-tight text-slate-900 dark:text-white"
               >
                 {current.options.title}
               </h2>
@@ -337,13 +337,13 @@ export const AppDialogHost: React.FC = () => {
         <div className="space-y-4 px-5 py-4">
           <p
             id={descId}
-            className="whitespace-pre-wrap text-[13px] leading-relaxed text-slate-700 dark:text-slate-300"
+            className="whitespace-pre-wrap text-body leading-relaxed text-slate-700 dark:text-slate-300"
           >
             {current.options.message}
           </p>
 
           {current.kind !== 'alert' && current.options.impactSummary && (
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[12px] leading-relaxed text-slate-600 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-slate-300">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-caption leading-relaxed text-slate-600 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-slate-300">
               {current.options.impactSummary}
             </div>
           )}
@@ -396,7 +396,7 @@ export const AppDialogHost: React.FC = () => {
                 />
               )}
               {validationError && (
-                <p role="alert" className="mt-1.5 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                <p role="alert" className="mt-1.5 text-2xs font-medium text-rose-600 dark:text-rose-400">
                   {validationError}
                 </p>
               )}
@@ -404,9 +404,9 @@ export const AppDialogHost: React.FC = () => {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200/80 bg-slate-50/70 px-5 py-3.5 dark:border-white/[0.06] dark:bg-white/[0.02]">
+        <div className="modal-foot flex flex-wrap items-center justify-end gap-2 border-t border-slate-200/80 bg-slate-50/70 px-5 py-3.5 dark:border-white/[0.06] dark:bg-white/[0.02]">
           {current.kind !== 'alert' && (
-            <button type="button" onClick={dismiss} className="btn btn-secondary">
+            <button type="button" onClick={dismiss} className="btn btn-secondary modal-btn-secondary">
               {current.options.cancelLabel || 'Cancel'}
             </button>
           )}
@@ -416,8 +416,8 @@ export const AppDialogHost: React.FC = () => {
             onClick={submit}
             className={
               isDestructive
-                ? 'btn bg-rose-600 text-white shadow-sm hover:bg-rose-700'
-                : 'btn btn-primary'
+                ? 'btn modal-btn-danger'
+                : 'btn btn-primary modal-btn-primary'
             }
           >
             {current.kind === 'alert'

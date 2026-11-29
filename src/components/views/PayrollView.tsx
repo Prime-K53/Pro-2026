@@ -304,7 +304,7 @@ export const PayrollView: React.FC = () => {
               </p>
             </div>
             <div className="text-right">
-              <span className="text-[11px] uppercase font-semibold tracking-wider text-slate-500 dark:text-slate-400">Payroll Checking:</span>
+              <span className="text-2xs uppercase font-semibold tracking-wider text-slate-500 dark:text-slate-400">Payroll Checking:</span>
               <div className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">
                 {formatCurrency(accounts.find(a => a.id === bankAccountId)?.balance || 0, currency)} Available
               </div>
@@ -362,7 +362,7 @@ export const PayrollView: React.FC = () => {
           {/* Employee Hours Entry Table */}
           <div className="surface overflow-hidden">
             <table className="data-table w-full text-left text-xs">
-              <thead className="bg-slate-50 dark:bg-white/[0.04] text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-white/[0.08] uppercase tracking-wider font-semibold text-[11px]">
+              <thead className="bg-slate-50 dark:bg-white/[0.04] text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-white/[0.08] uppercase tracking-wider font-semibold text-2xs">
                 <tr>
                   <th className="px-4 py-3">Employee</th>
                   <th className="px-4 py-3">Pay Type</th>
@@ -388,9 +388,9 @@ export const PayrollView: React.FC = () => {
                         <div className="font-bold text-slate-900 dark:text-white">
                           {emp.firstName} {emp.lastName}
                         </div>
-                        <div className="text-[11px] text-slate-500 font-sans">{emp.title}</div>
+                        <div className="text-2xs text-slate-500 font-sans">{emp.title}</div>
                       </td>
-                      <td className="px-4 py-3 font-sans capitalize text-slate-500 text-[11px]">
+                      <td className="px-4 py-3 font-sans capitalize text-slate-500 text-2xs">
                         {emp.payType === 'hourly' ? `${formatCurrency(emp.payRate, currency)}/hr` : 'Salary'}
                       </td>
                       <td className="px-4 py-3 text-center">
@@ -483,7 +483,7 @@ export const PayrollView: React.FC = () => {
             </div>
 
             <div className="border-l border-slate-300 dark:border-slate-700 pl-6">
-              <span className="text-slate-500 uppercase font-bold text-[10px]">
+              <span className="text-slate-500 uppercase font-bold text-2xs">
                 Net Direct Deposit (Cr. Bank):
               </span>
               <div className="text-xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums">
@@ -593,7 +593,7 @@ export const PayrollView: React.FC = () => {
                       <div className="font-semibold text-slate-800 dark:text-slate-200">
                         {emp.title}
                       </div>
-                      <div className="text-[11px] text-slate-400">{emp.department}</div>
+                      <div className="text-2xs text-slate-400">{emp.department}</div>
                     </td>
                     <td className="px-4 py-3 text-slate-500">{emp.ssnMasked}</td>
                     <td className="px-4 py-3 font-bold text-slate-900 dark:text-white tabular-nums">
@@ -660,7 +660,7 @@ export const PayrollView: React.FC = () => {
                       <h2 className="text-base font-black text-slate-900 uppercase">
                         {companyProfile.name}
                       </h2>
-                      <div className="text-slate-600 text-[11px]">
+                      <div className="text-slate-600 text-2xs">
                         {companyProfile.address} · {companyProfile.cityStateZip}
                         <br />
                         EIN: {companyProfile.ein}
@@ -669,34 +669,34 @@ export const PayrollView: React.FC = () => {
                     <div className="text-right font-mono">
                       <div className="text-base font-black text-emerald-700">PAY STUB</div>
                       <div className="text-xs font-bold text-slate-700">{run.runNumber}</div>
-                      <div className="text-[11px] text-slate-500">Pay Date: {run.payDate}</div>
+                      <div className="text-2xs text-slate-500">Pay Date: {run.payDate}</div>
                     </div>
                   </div>
 
                   {/* Employee Details Box */}
                   <div className="p-4 rounded-lg bg-slate-50 border grid grid-cols-2 gap-4 text-xs">
                     <div>
-                      <div className="text-[10px] uppercase font-bold text-slate-500">Employee</div>
+                      <div className="text-2xs uppercase font-bold text-slate-500">Employee</div>
                       <div className="font-bold text-sm text-slate-900">
                         {emp?.firstName} {emp?.lastName}
                       </div>
                       <div className="text-slate-600">{emp?.title}</div>
-                      <div className="text-slate-500 font-mono text-[11px] mt-1">
+                      <div className="text-slate-500 font-mono text-2xs mt-1">
                         SSN: {emp?.ssnMasked} · Dep: {emp?.department}
                       </div>
                     </div>
 
                     <div className="font-mono text-right space-y-1">
                       <div>
-                        <span className="text-slate-500 text-[11px]">Pay Period: </span>
+                        <span className="text-slate-500 text-2xs">Pay Period: </span>
                         <span className="font-semibold">{run.payPeriodStart} - {run.payPeriodEnd}</span>
                       </div>
                       <div>
-                        <span className="text-slate-500 text-[11px]">Filing Status: </span>
+                        <span className="text-slate-500 text-2xs">Filing Status: </span>
                         <span className="font-semibold capitalize">{emp?.filingStatus}</span>
                       </div>
                       <div>
-                        <span className="text-slate-500 text-[11px]">Disbursement: </span>
+                        <span className="text-slate-500 text-2xs">Disbursement: </span>
                         <span className="font-semibold">Direct Deposit ACH ({emp?.directDepositAccountMasked})</span>
                       </div>
                     </div>
@@ -708,7 +708,7 @@ export const PayrollView: React.FC = () => {
                       Gross Earnings
                     </h3>
                     <table className="w-full text-left border border-slate-200">
-                      <thead className="bg-slate-100 font-bold text-[10px] uppercase">
+                      <thead className="bg-slate-100 font-bold text-2xs uppercase">
                         <tr>
                           <th className="p-2 border-r">EARNINGS TYPE</th>
                           <th className="p-2 w-20 text-center border-r">HOURS</th>
@@ -747,7 +747,7 @@ export const PayrollView: React.FC = () => {
                     <div className="grid grid-cols-2 gap-4">
                       {/* Employee Deductions */}
                       <table className="w-full text-left border border-slate-200 font-mono text-xs">
-                        <thead className="bg-slate-100 font-bold text-[10px] font-sans uppercase">
+                        <thead className="bg-slate-100 font-bold text-2xs font-sans uppercase">
                           <tr>
                             <th className="p-2 border-r">STATUTORY DEDUCTIONS</th>
                             <th className="p-2 text-right">AMOUNT</th>
@@ -771,7 +771,7 @@ export const PayrollView: React.FC = () => {
 
                       {/* Employer Contributions */}
                       <table className="w-full text-left border border-slate-200 font-mono text-xs">
-                        <thead className="bg-slate-100 font-bold text-[10px] font-sans uppercase">
+                        <thead className="bg-slate-100 font-bold text-2xs font-sans uppercase">
                           <tr>
                             <th className="p-2 border-r">EMPLOYER CONTRIBUTIONS (INFORMATIONAL)</th>
                             <th className="p-2 text-right">AMOUNT</th>

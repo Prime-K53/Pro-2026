@@ -208,7 +208,7 @@ export function createCompanyRouter(db: ServerDatabase): Router {
       const legalName = String(req.body?.legalName || name).trim();
       const ein = String(req.body?.ein || 'TPIN-000000').trim();
       const currencySymbol = String(req.body?.currencySymbol || 'K').trim();
-      const baseCurrency = String(req.body?.baseCurrency || 'ZMW').trim().toUpperCase().slice(0, 3);
+      const baseCurrency = String(req.body?.baseCurrency || 'MWK').trim().toUpperCase().slice(0, 3);
       const switchImmediately = req.body?.switchImmediately !== false;
 
       if (!name || name.length < 2) {

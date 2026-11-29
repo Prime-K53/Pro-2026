@@ -131,7 +131,7 @@ export const PreviewModal = ({
       date: (r.date || r.invoiceDate || r.issueDate || '') as string,
       dueDate: (r.dueDate || r.due_date || '') as string,
       total: (r.total || r.totalAmount || r.grandTotal || '') as string | number,
-      currency: (r.currency || 'USD') as string,
+      currency: (r.currency || 'MWK') as string,
     };
   }, [data, type]);
 
@@ -551,7 +551,7 @@ export const PreviewModal = ({
               </h2>
               {palette && docMeta.status && (
                 <span
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-2xs font-bold uppercase tracking-wide"
                   style={{
                     background: palette.bg,
                     color: palette.color,
@@ -567,7 +567,7 @@ export const PreviewModal = ({
               )}
             </div>
             {!isContentMode && (docMeta.number || docMeta.customer) && (
-              <p className="text-[10px] truncate mt-0.5" style={{ color: '#64748b' }}>
+              <p className="text-2xs truncate mt-0.5" style={{ color: '#64748b' }}>
                 {docMeta.number && <span>{docMeta.number}</span>}
                 {docMeta.number && docMeta.customer && <span className="mx-1.5 opacity-40">·</span>}
                 {docMeta.customer && <span>{docMeta.customer}</span>}
@@ -583,7 +583,7 @@ export const PreviewModal = ({
               {/* Download */}
               <button
                 onClick={handleDownload}
-                className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold transition-all active:scale-95 shadow-lg"
+                className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-2xs font-bold transition-all active:scale-95 shadow-lg"
                 style={{ background: 'linear-gradient(135deg,#6366f1,#8b5cf6)', color: '#fff' }}
                 title="Download PDF  (Ctrl+S)"
               >
@@ -595,7 +595,7 @@ export const PreviewModal = ({
               <button
                 onClick={handlePrint}
                 disabled={printing}
-                className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-all active:scale-95 disabled:opacity-50"
+                className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-2xs font-semibold transition-all active:scale-95 disabled:opacity-50"
                 style={{ background: 'rgba(255,255,255,0.07)', color: '#cbd5e1', border: '1px solid rgba(255,255,255,0.1)' }}
                 title="Print black & white  (Ctrl+P)"
               >
@@ -607,7 +607,7 @@ export const PreviewModal = ({
               {(isTouch || !!navigator.share) && (
                 <button
                   onClick={handleShare}
-                  className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-all active:scale-95"
+                  className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-2xs font-semibold transition-all active:scale-95"
                   style={{ background: 'rgba(255,255,255,0.07)', color: '#cbd5e1', border: '1px solid rgba(255,255,255,0.1)' }}
                   title="Share"
                 >
@@ -780,7 +780,7 @@ export const PreviewModal = ({
                     borderColor: 'rgba(255,255,255,0.07)',
                   }}
                 >
-                  <span className="text-[10px]" style={{ color: '#475569' }}>{genInfo}</span>
+                  <span className="text-2xs" style={{ color: '#475569' }}>{genInfo}</span>
                 </div>
               )}
             </div>
@@ -867,10 +867,10 @@ export const PreviewModal = ({
                     className="flex items-start justify-between gap-2 rounded-lg px-3 py-2.5"
                     style={{ background: 'rgba(255,255,255,0.03)' }}
                   >
-                    <span className="text-[10px] font-semibold uppercase tracking-wide shrink-0" style={{ color: '#475569' }}>
+                    <span className="text-2xs font-semibold uppercase tracking-wide shrink-0" style={{ color: '#475569' }}>
                       {row.label}
                     </span>
-                    <span className="text-[11px] font-semibold text-right break-all" style={{ color: '#cbd5e1' }}>
+                    <span className="text-2xs font-semibold text-right break-all" style={{ color: '#cbd5e1' }}>
                       {row.value}
                     </span>
                     {row.action}
@@ -880,7 +880,7 @@ export const PreviewModal = ({
               {/* Keyboard hints (desktop only) */}
               {!isTouch && (
                 <div className="mt-4 rounded-xl p-3" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
-                  <p className="text-[9px] font-bold uppercase tracking-widest mb-2.5" style={{ color: '#334155' }}>Shortcuts</p>
+                  <p className="text-2xs font-bold uppercase tracking-widest mb-2.5" style={{ color: '#334155' }}>Shortcuts</p>
                   {[
                     ['Esc', 'Close'],
                     ['Ctrl+S', 'Download'],
@@ -891,9 +891,9 @@ export const PreviewModal = ({
                     ['F', 'Fullscreen'],
                   ].map(([key, label]) => (
                     <div key={key} className="flex items-center justify-between mb-1.5">
-                      <span className="text-[10px]" style={{ color: '#475569' }}>{label}</span>
+                      <span className="text-2xs" style={{ color: '#475569' }}>{label}</span>
                       <kbd
-                        className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded"
+                        className="text-2xs font-mono font-bold px-1.5 py-0.5 rounded"
                         style={{ background: 'rgba(255,255,255,0.08)', color: '#64748b' }}
                       >
                         {key}

@@ -116,7 +116,7 @@ await test('0086 rollback permitted; 0087/0088 refused; state unchanged; 0089 pe
   await db.exec(`SET app.bypass_rls = 'on';`);
   const comp = await db.query<{ id: number }>(
     `INSERT INTO companies (slug, name, legal_name, base_currency, currency_symbol)
-     VALUES ('guard-co', 'Guard Co', 'Guard Co Ltd', 'ZMW', 'K') RETURNING id`
+     VALUES ('guard-co', 'Guard Co', 'Guard Co Ltd', 'MWK', 'K') RETURNING id`
   );
   const companyId = Number(comp.rows[0].id);
   await db.query(`SELECT set_config('app.current_company_id', $1, false)`, [String(companyId)]);
@@ -162,11 +162,11 @@ await test('0086 rollback permitted; 0087/0088 refused; state unchanged; 0089 pe
   // 4) 0087 rollback is also refused (it is below 0088, so target it directly).
   await assert.rejects(() => migrateDown(db, { targetVersion: '0086' }), /Protected migration 0088/i);
 
-  // 5) latest migration rollback remains permitted (non-destructive no-op).
+  // 5) latest migration rollback remains permitted (0094 restores defaults only).
   const up89 = await migrateUp(db);
-  assert.deepEqual(up89.applied, ['0089', '0090', '0091', '0092', '0093']);
+  assert.deepEqual(up89.applied, ['0089', '0090', '0091', '0092', '0093', '0094']);
   const down89 = await migrateDown(db, { steps: 1 });
-  assert.deepEqual(down89.rolledBack, ['0093'], 'latest (0093) down must execute (permitted no-op)');
+  assert.deepEqual(down89.rolledBack, ['0094'], 'latest (0094) down must execute (permitted)');
 
   await db.close();
 });

@@ -148,7 +148,7 @@ export async function createCompanyInTx(
       params.name.trim(),
       (params.legalName || params.name).trim(),
       params.ein || 'TPIN-000000',
-      params.baseCurrency || 'ZMW',
+      params.baseCurrency || 'MWK',
       params.currencySymbol || 'K',
       params.fiscalYearStartMonth ?? 1,
       params.accountingMethod || 'accrual',

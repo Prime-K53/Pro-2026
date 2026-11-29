@@ -627,9 +627,9 @@ export const TopMenuToolbar: React.FC = () => {
               <div className="menu-pop w-64">
                 <div className="px-3 py-2 border-b border-slate-200 dark:border-slate-800">
                   <div className="font-bold text-slate-900 dark:text-white">Printing Management System</div>
-                  <div className="text-[11px] text-slate-500">Server-backed, multi-company accounting suite</div>
+                  <div className="text-2xs text-slate-500">Server-backed, multi-company accounting suite</div>
                 </div>
-                <div className="px-3 py-2 text-[11px] space-y-1 text-slate-600 dark:text-slate-300">
+                <div className="px-3 py-2 text-2xs space-y-1 text-slate-600 dark:text-slate-300">
                   <div className="flex justify-between">
                     <span>New Invoice</span>
                     <kbd className="menu-kbd">Alt+N</kbd>
@@ -683,15 +683,15 @@ export const TopMenuToolbar: React.FC = () => {
               title={`${userDisplayName} — ${activeCompany?.role || companyProfile.currentUserRole}`}
               className="group flex shrink-0 items-center gap-2 rounded-full p-0.5 pr-1 transition-colors hover:bg-slate-900/[0.04] dark:hover:bg-white/[0.06]"
             >
-              <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-[11px] font-bold text-white shadow-glow ring-2 ring-white/80 dark:ring-slate-900/80">
+              <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-2xs font-bold text-white shadow-glow ring-2 ring-white/80 dark:ring-slate-900/80">
                 {userInitials}
                 <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500 dark:border-slate-900" />
               </span>
               <span className="hidden min-[1280px]:flex min-w-0 flex-col items-start leading-tight">
-                <span className="max-w-[9rem] truncate text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                <span className="max-w-[9rem] truncate text-2xs font-semibold text-slate-700 dark:text-slate-200">
                   {userDisplayName}
                 </span>
-                <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500">
+                <span className="text-2xs font-medium text-slate-400 dark:text-slate-500">
                   {activeCompany?.role || companyProfile.currentUserRole}
                 </span>
               </span>
@@ -713,7 +713,7 @@ export const TopMenuToolbar: React.FC = () => {
                     <div className="truncate text-sm font-bold text-slate-900 dark:text-white">
                       {userDisplayName}
                     </div>
-                    <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="truncate text-2xs text-slate-500 dark:text-slate-400">
                       {user?.email || 'No email on file'}
                     </div>
                   </div>
@@ -725,12 +725,12 @@ export const TopMenuToolbar: React.FC = () => {
                 {/* Active company + role */}
                 {activeCompany && (
                   <div className="border-b border-slate-200/70 px-3 py-2.5 dark:border-white/[0.06]">
-                    <div className="flex items-center gap-2 text-[11px]">
+                    <div className="flex items-center gap-2 text-2xs">
                       <Building2 className="h-3.5 w-3.5 shrink-0 text-brand-600 dark:text-brand-300" />
                       <span className="truncate font-semibold text-slate-700 dark:text-slate-200">
                         {activeCompany.name}
                       </span>
-                      <span className="ml-auto shrink-0 rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
+                      <span className="ml-auto shrink-0 rounded-full bg-brand-50 px-2 py-0.5 text-2xs font-bold uppercase tracking-wide text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
                         {activeCompany.role || companyProfile.currentUserRole}
                       </span>
                     </div>
@@ -740,7 +740,7 @@ export const TopMenuToolbar: React.FC = () => {
                 {/* Company switcher */}
                 {companies.length > 1 && (
                   <div className="border-b border-slate-200/70 px-3 py-2.5 dark:border-white/[0.06]">
-                    <div className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.09em] text-slate-400">
+                    <div className="mb-1.5 text-2xs font-bold uppercase tracking-[0.09em] text-slate-400">
                       Switch company
                     </div>
                     <div className="max-h-40 space-y-0.5 overflow-y-auto">
@@ -751,7 +751,7 @@ export const TopMenuToolbar: React.FC = () => {
                             switchCompany(Number(c.id));
                             setUserMenuOpen(false);
                           }}
-                          className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] transition-colors ${
+                          className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-caption transition-colors ${
                             activeCompany?.id === c.id
                               ? 'bg-brand-50 font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'
                               : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.06]'
@@ -759,7 +759,7 @@ export const TopMenuToolbar: React.FC = () => {
                         >
                           <Building2 className="h-3.5 w-3.5 shrink-0 opacity-70" />
                           <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                          <span className="shrink-0 text-[10px] font-medium text-slate-400">
+                          <span className="shrink-0 text-2xs font-medium text-slate-400">
                             {c.role}
                           </span>
                         </button>
@@ -770,7 +770,7 @@ export const TopMenuToolbar: React.FC = () => {
 
                 {/* Theme switcher */}
                 <div className="border-b border-slate-200/70 px-3 py-2.5 dark:border-white/[0.06]">
-                  <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.09em] text-slate-400">
+                  <div className="mb-1.5 flex items-center gap-1.5 text-2xs font-bold uppercase tracking-[0.09em] text-slate-400">
                     <Palette className="h-3 w-3" />
                     Appearance
                   </div>
@@ -781,7 +781,7 @@ export const TopMenuToolbar: React.FC = () => {
                         onClick={() => updateCompanyProfile({ theme: t })}
                         aria-label={themeLabel[t]}
                         title={themeLabel[t]}
-                        className={`flex flex-col items-center gap-1 rounded-lg px-1.5 py-1.5 text-[10px] font-medium transition-colors ${
+                        className={`flex flex-col items-center gap-1 rounded-lg px-1.5 py-1.5 text-2xs font-medium transition-colors ${
                           companyProfile.theme === t
                             ? 'bg-brand-50 text-brand-700 ring-1 ring-brand-200 dark:bg-brand-500/15 dark:text-brand-300 dark:ring-brand-500/30'
                             : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/[0.06] dark:hover:text-white'
@@ -840,11 +840,11 @@ export const TopMenuToolbar: React.FC = () => {
                   </button>
                   <div className="menu-separator"></div>
                   <div className="px-2.5 pb-1.5 pt-1">
-                    <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.09em] text-slate-400">
+                    <div className="flex items-center gap-1.5 text-2xs font-bold uppercase tracking-[0.09em] text-slate-400">
                       <CircleHelp className="h-3 w-3" />
                       Help &amp; Shortcuts
                     </div>
-                    <div className="mt-1 space-y-0.5 text-[11px] text-slate-600 dark:text-slate-300">
+                    <div className="mt-1 space-y-0.5 text-2xs text-slate-600 dark:text-slate-300">
                       <div className="flex justify-between">
                         <span>New Invoice</span>
                         <kbd className="menu-kbd">Alt+N</kbd>
@@ -881,7 +881,7 @@ export const TopMenuToolbar: React.FC = () => {
                 </div>
 
                 {/* Server-backed indicator */}
-                <div className="flex items-center gap-1.5 border-t border-slate-200/70 px-3 py-2 text-[10px] text-slate-400 dark:border-white/[0.06]">
+                <div className="flex items-center gap-1.5 border-t border-slate-200/70 px-3 py-2 text-2xs text-slate-400 dark:border-white/[0.06]">
                   <Server className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
                   <span>Server-backed · {activeCompany?.role || companyProfile.currentUserRole}</span>
                 </div>

@@ -49,7 +49,7 @@ import {
   Download,
 } from 'lucide-react';
 import { InventoryItemDrawer } from '../inventory/InventoryItemDrawer';
-import { EditItemModal } from '../inventory/EditItemModal';
+import { NewItemModal } from '../modals/NewItemModal';
 
 type DrawerTabId =
   | 'overview'
@@ -139,7 +139,7 @@ function InventoryTableInner<TRow extends { id: string | number }>({
           <button
             type="button"
             onClick={exportSelected}
-            className="inline-flex items-center gap-1 rounded-md border border-slate-300 dark:border-slate-700 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="inline-flex items-center gap-1 rounded-md border border-slate-300 dark:border-slate-700 px-2.5 py-1 text-2xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <Download className="w-3.5 h-3.5" /> Export selected ({selectedRows.length})
           </button>
@@ -147,7 +147,7 @@ function InventoryTableInner<TRow extends { id: string | number }>({
       )}
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase tracking-wider font-bold text-[10px] border-b border-slate-200 dark:border-slate-800">
+          <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase tracking-wider font-bold text-2xs border-b border-slate-200 dark:border-slate-800">
             <tr>
               <th className="px-3 py-3 w-8">
                 <input
@@ -249,7 +249,7 @@ export const InventoryView: React.FC = () => {
   const [filterType, setFilterType] = useState<string>('all');
   const [itemToAdjust, setItemToAdjust] = useState<InventoryItem | null>(null);
   const [adjustmentQty, setAdjustmentQty] = useState<number>(0);
-  const [adjustmentReason, setAdjustmentReason] = useState('Cycle count audit');
+  const [adjustmentReason, setAdjustmentReason] = useState('Physical count audit adjustment');
   const [adjusting, setAdjusting] = useState(false);
   const [adjustError, setAdjustError] = useState<string | null>(null);
   const [savingItem, setSavingItem] = useState(false);
@@ -391,6 +391,21 @@ export const InventoryView: React.FC = () => {
     setBomEditItem(item);
     setDraftBomLines(item.bomLines ? [...item.bomLines] : []);
     setDraftSalesPrice(item.salesPrice);
+    // Pull the authoritative BOM so the editor doesn't open empty and overwrite.
+    const bid = Number(item.id);
+    if (Number.isInteger(bid) && bid > 0) {
+      commercialApi
+        .getInventoryBom(bid)
+        .then(res =>
+          setDraftBomLines(
+            (res.components || []).map((c: any) => ({
+              rawMaterialId: String(c.raw_material_item_id),
+              quantityPerUnit: Number(c.quantity_per_unit ?? 0),
+            }))
+          )
+        )
+        .catch(() => {});
+    }
   };
 
   const handleSaveBom = async (e: React.FormEvent) => {
@@ -409,7 +424,14 @@ export const InventoryView: React.FC = () => {
       await commercialApi.updateInventoryItem(backendId, {
         salesPrice: draftSalesPrice,
       });
-      triggerShortcutNotice(`Updated selling price for ${bomEditItem.sku} on the server`);
+      // Persist the BOM structure too (previously discarded — only price was saved).
+      if (draftBomLines.length > 0) {
+        await commercialApi.setInventoryItemBom(
+          backendId,
+          draftBomLines.map(l => ({ rawMaterialItemId: Number(l.rawMaterialId), quantityPerUnit: l.quantityPerUnit }))
+        );
+      }
+      triggerShortcutNotice(`Updated BOM & selling price for ${bomEditItem.sku} on the server`);
       setBomEditItem(null);
     } catch (err: any) {
       triggerShortcutNotice(err?.message || 'Failed to update the item', 'error');
@@ -472,12 +494,11 @@ export const InventoryView: React.FC = () => {
       if (!Number.isInteger(backendId) || backendId <= 0) {
         throw new Error('This item is not linked to a server record yet.');
       }
-      await commercialApi.updateInventoryItem(backendId, {
-        description: `${variantEditItem.description || ''}\n\nVariants: ${draftVariants
-          .map(v => `${v.name} (${v.sku}) @ ${v.cost}`)
-          .join(', ')}`.trim(),
-      });
-      triggerShortcutNotice(`Saved ${draftVariants.length} variant(s) note for ${variantEditItem.sku}`);
+      await commercialApi.setInventoryItemVariants(
+        backendId,
+        draftVariants.map(v => ({ sku: v.sku, name: v.name, unitCost: Number(v.cost) || 0 }))
+      );
+      triggerShortcutNotice(`Saved ${draftVariants.length} variant(s) for ${variantEditItem.sku}`);
       setVariantEditItem(null);
     } catch (err: any) {
       triggerShortcutNotice(err?.message || 'Failed to save the variants', 'error');
@@ -640,13 +661,13 @@ export const InventoryView: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+            <div className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">
               Stock Asset Valuation
             </div>
             <div className="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 tabular-nums">
               {formatCurrency(totalValuation, currency)}
             </div>
-            <div className="text-[11px] text-slate-500 mt-1 font-medium">
+            <div className="text-2xs text-slate-500 mt-1 font-medium">
               Raw Materials & Stationary on hand
             </div>
           </div>
@@ -657,13 +678,13 @@ export const InventoryView: React.FC = () => {
 
         <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+            <div className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">
               Printed Products (BOM)
             </div>
             <div className="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 tabular-nums">
               {printedProductCount}
             </div>
-            <div className="text-[11px] text-slate-500 mt-1 font-medium">
+            <div className="text-2xs text-slate-500 mt-1 font-medium">
               Zero shelf stock · Raw-cost driven
             </div>
           </div>
@@ -674,13 +695,13 @@ export const InventoryView: React.FC = () => {
 
         <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+            <div className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">
               Invoiceable Items
             </div>
             <div className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
               {invoiceableCount} / {inventoryItems.length}
             </div>
-            <div className="text-[11px] text-slate-500 mt-1 font-medium">
+            <div className="text-2xs text-slate-500 mt-1 font-medium">
               Printed, Stationery & Print Services
             </div>
           </div>
@@ -696,13 +717,13 @@ export const InventoryView: React.FC = () => {
           }`}
         >
           <div>
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+            <div className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">
               Low Stock Warnings
             </div>
             <div className="text-xl font-bold font-mono text-rose-600 dark:text-rose-400 mt-1 tabular-nums">
               {lowStockItems.length} SKUs
             </div>
-            <div className="text-[11px] text-slate-500 mt-1 font-medium">
+            <div className="text-2xs text-slate-500 mt-1 font-medium">
               Below reorder threshold · Click to filter
             </div>
           </div>
@@ -797,36 +818,36 @@ export const InventoryView: React.FC = () => {
                 <td className="px-4 py-3 font-bold text-slate-900 dark:text-white whitespace-nowrap">{item.sku}</td>
                 <td className="px-4 py-3 font-sans">
                   <div className="font-semibold text-slate-900 dark:text-white">{item.name}</div>
-                  <div className="text-[11px] text-slate-500">{item.description}</div>
+                  <div className="text-2xs text-slate-500">{item.description}</div>
                   {item.type === 'raw_material' && (
-                    <div className="mt-1 text-[11px] font-mono text-blue-700 dark:text-blue-400 font-semibold">
+                    <div className="mt-1 text-2xs font-mono text-blue-700 dark:text-blue-400 font-semibold">
                       1 {item.purchaseUnit || 'Unit'} = {conv.toLocaleString()} {item.usageUnit || 'Unit'}s ({currencySymbol}{usageCost.toFixed(4)}/{item.usageUnit || 'Unit'})
                     </div>
                   )}
                   {(item.type === 'printed_product' || item.type === 'printing_service') && item.bomLines && item.bomLines.length > 0 && (
-                    <div className="mt-1 text-[11px] text-indigo-600 dark:text-indigo-400 font-medium">
+                    <div className="mt-1 text-2xs text-indigo-600 dark:text-indigo-400 font-medium">
                       BOM:{' '}
                       {item.bomLines.map(b => { const rm = inventoryItems.find(r => r.id === b.rawMaterialId); return `${b.quantityPerUnit} ${rm?.usageUnit || 'Unit'} ${rm?.sku || b.rawMaterialId}`; }).join(' + ')}
                     </div>
                   )}
                   {item.variants && item.variants.length > 0 && (
-                    <div className="mt-1 text-[11px] text-slate-600 dark:text-slate-300">
+                    <div className="mt-1 text-2xs text-slate-600 dark:text-slate-300">
                       <span className="font-semibold">{item.variants.length} Variants:</span>{' '}
                       {item.variants.map(v => item.type === 'stationery' ? `${v.name} (${v.onHand} @ ${formatCurrency(v.salesPrice, currency)})` : `${v.name} (${formatCurrency(v.salesPrice, currency)})`).join(' · ')}
                     </div>
                   )}
                 </td>
-                <td className="px-4 py-3 font-sans text-slate-700 dark:text-slate-300 text-[11px] font-medium whitespace-nowrap">{ITEM_TYPE_LABELS[item.type]}</td>
+                <td className="px-4 py-3 font-sans text-slate-700 dark:text-slate-300 text-2xs font-medium whitespace-nowrap">{ITEM_TYPE_LABELS[item.type]}</td>
                 <td className="px-4 py-3 text-right tabular-nums text-slate-600 dark:text-slate-400">
                   <div>{formatCurrency(liveUnitCost, currency)}</div>
-                  {item.type === 'raw_material' && <div className="text-[10px] text-slate-400">per {item.purchaseUnit || 'Unit'}</div>}
+                  {item.type === 'raw_material' && <div className="text-2xs text-slate-400">per {item.purchaseUnit || 'Unit'}</div>}
                 </td>
                 <td className="px-4 py-3 text-right font-bold tabular-nums text-slate-900 dark:text-white">{isInvoiceable ? formatCurrency(item.salesPrice, currency) : '—'}</td>
                 <td className="px-4 py-3 text-right tabular-nums">
                   {isInvoiceable ? (
                     <div>
                       <div className={`font-bold ${unitProfit >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>{formatCurrency(unitProfit, currency)}</div>
-                      <div className="text-[10px] text-slate-500">{unitMarginPct.toFixed(1)}%</div>
+                      <div className="text-2xs text-slate-500">{unitMarginPct.toFixed(1)}%</div>
                     </div>
                   ) : (<span className="text-slate-400">—</span>)}
                 </td>
@@ -834,30 +855,30 @@ export const InventoryView: React.FC = () => {
                   {item.type === 'raw_material' ? (
                     <div>
                       <div>{item.onHand} {item.purchaseUnit || 'Units'}</div>
-                      <div className="text-[10px] font-normal text-slate-500">{Math.round(item.onHand * conv).toLocaleString()} {item.usageUnit || 'Units'}</div>
+                      <div className="text-2xs font-normal text-slate-500">{Math.round(item.onHand * conv).toLocaleString()} {item.usageUnit || 'Units'}</div>
                     </div>
                   ) : item.type === 'stationery' ? item.onHand : 'No Stock'}
                 </td>
-                <td className="px-4 py-3 text-center font-sans text-[11px]">
+                <td className="px-4 py-3 text-center font-sans text-2xs">
                   {item.type === 'raw_material' ? (
                     <div className="space-y-0.5">
                       <div className={isLow ? 'font-bold text-rose-600 dark:text-rose-400' : 'font-semibold text-emerald-700 dark:text-emerald-400'}>{isLow ? `Reorder (${item.reorderPoint} min)` : 'Stock OK'}</div>
-                      <div className="text-[10px] text-slate-400">Internal Only</div>
+                      <div className="text-2xs text-slate-400">Internal Only</div>
                     </div>
                   ) : item.type === 'stationery' ? (
                     <div className="space-y-0.5">
                       <div className={isLow ? 'font-bold text-rose-600 dark:text-rose-400' : 'font-semibold text-emerald-700 dark:text-emerald-400'}>{isLow ? `Reorder (${item.reorderPoint} min)` : 'In Stock'}</div>
-                      <div className="text-[10px] text-slate-400">{item.variants?.length ? `${item.variants.length} variants` : 'Invoiceable'}</div>
+                      <div className="text-2xs text-slate-400">{item.variants?.length ? `${item.variants.length} variants` : 'Invoiceable'}</div>
                     </div>
                   ) : item.type === 'printed_product' ? (
                     <div className="space-y-0.5">
-                      <div className="font-semibold text-indigo-600 dark:text-indigo-400">BOM ({item.bomLines?.length || 0} inputs)</div>
-                      <div className="text-[10px] text-slate-400">{item.variants?.length ? `${item.variants.length} variants` : 'Invoiceable'}</div>
+                      <div className="font-semibold text-indigo-600 dark:text-indigo-400">BOM ({(item.bomComponentCount ?? item.bomLines?.length) || 0} inputs)</div>
+                      <div className="text-2xs text-slate-400">{item.variants?.length ? `${item.variants.length} variants` : 'Invoiceable'}</div>
                     </div>
                   ) : (
                     <div className="space-y-0.5">
-                      <div className="font-medium text-blue-700 dark:text-blue-400">{item.bomLines?.length ? `BOM (${item.bomLines.length} raw)` : 'Service'}</div>
-                      <div className="text-[10px] text-slate-400">Invoiceable</div>
+                      <div className="font-medium text-blue-700 dark:text-blue-400">{(item.bomComponentCount ?? item.bomLines?.length) ? `BOM (${item.bomComponentCount ?? item.bomLines?.length} raw)` : 'Service'}</div>
+                      <div className="text-2xs text-slate-400">Invoiceable</div>
                     </div>
                   )}
                 </td>
@@ -870,101 +891,117 @@ export const InventoryView: React.FC = () => {
 
       {/* Adjust Inventory Stock Modal (Raw Materials & Stationary Items only) */}
       {itemToAdjust && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-300 dark:border-slate-800 overflow-hidden flex flex-col">
-            <div className="px-5 py-3 bg-slate-900 text-white flex items-center justify-between">
-              <span className="font-bold text-sm">Adjust Stock Quantity</span>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+          <div role="dialog" aria-modal="true" aria-label="Item action" className="modal-themed flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]">
+            <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
+                  <Boxes className="h-5 w-5" strokeWidth={1.8} />
+                </span>
+                <div className="min-w-0">
+                  <h2 id="stock-adjust-title" className="text-[22px] leading-tight tracking-[0.2px]">Adjust Stock Quantity</h2>
+                  <p className="mt-0.5 text-caption leading-relaxed opacity-80">Post a counted correction to the stock ledger</p>
+                </div>
+              </div>
               <button
+                type="button"
                 onClick={() => setItemToAdjust(null)}
-                className="p-1 text-white/80 hover:text-white"
+                aria-label="Close"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white transition-colors"
               >
-                <X className="w-5 h-5" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
-            <form onSubmit={handleApplyAdjustment} className="p-5 space-y-4 text-xs">
-              <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-1">
-                <div className="font-bold text-sm text-slate-900 dark:text-white">
+            <form onSubmit={handleApplyAdjustment} className="space-y-4 p-5 text-body">
+              <div className="modal-paper space-y-1 p-3">
+                <div className="font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">
                   {itemToAdjust.name}
                 </div>
-                <div className="font-mono text-xs text-slate-500">
-                  SKU: {itemToAdjust.sku} · {ITEM_TYPE_LABELS[itemToAdjust.type]}
+                <div className="font-mono text-2xs text-[#5d7573] dark:text-[#8faba8]">
+                  SKU {itemToAdjust.sku} · {ITEM_TYPE_LABELS[itemToAdjust.type]}
                 </div>
-                <div className="text-xs font-semibold text-slate-700 dark:text-slate-300 pt-1">
-                  Current On Hand:{' '}
-                  <span className="font-mono font-bold">
+                <div className="pt-1 text-2xs font-semibold text-[#5d7573] dark:text-[#8faba8]">
+                  Current on hand{' '}
+                  <span className="font-mono font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">
                     {itemToAdjust.onHand} {itemToAdjust.purchaseUnit || 'units'}
                   </span>
                 </div>
               </div>
 
               <div className="space-y-1">
-                <label className="font-semibold text-slate-700 dark:text-slate-300">
-                  Adjustment Quantity (+ to add, - to subtract)
+                <label htmlFor="stock-adjust-qty" className="app-label">
+                  Adjustment quantity <span className="text-rose-600">*</span>
                 </label>
                 <input
+                  id="stock-adjust-qty"
                   type="number"
                   step="0.01"
                   value={adjustmentQty}
                   onChange={e => setAdjustmentQty(parseFloat(e.target.value) || 0)}
-                  placeholder="e.g. +10 or -3"
-                  className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-3 py-2 text-sm font-mono font-bold text-slate-900 dark:text-slate-100 outline-none"
+                  placeholder="Use a negative value to subtract"
+                  className="app-input text-right font-mono font-semibold tabular-nums"
                   required
                 />
-                <div className="text-[11px] text-slate-500 font-mono">
-                  New Quantity: {Math.max(0, Math.round((itemToAdjust.onHand + adjustmentQty) * 100) / 100)}{' '}
-                  {itemToAdjust.purchaseUnit || 'units'}
+                <div className="text-2xs text-[#5d7573] dark:text-[#8faba8]">
+                  New quantity will be{' '}
+                  <span className="font-mono font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">
+                    {Math.max(0, Math.round((itemToAdjust.onHand + adjustmentQty) * 100) / 100)} {itemToAdjust.purchaseUnit || 'units'}
+                  </span>
                 </div>
               </div>
 
               <div className="space-y-1">
-                <label className="font-semibold text-slate-700 dark:text-slate-300">
-                  Adjustment Reason
-                </label>
+                <label htmlFor="stock-adjust-reason" className="app-label">Adjustment reason</label>
                 <select
+                  id="stock-adjust-reason"
                   value={adjustmentReason}
                   onChange={e => setAdjustmentReason(e.target.value)}
-                  className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-3 py-2 text-xs text-slate-900 dark:text-slate-100 outline-none"
+                  className="app-input"
                 >
                   <option value="Physical count audit adjustment">Physical count audit adjustment</option>
                   <option value="Supplier purchase delivery">Supplier purchase delivery</option>
-                  <option value="Damaged / spoiled paper or toner write-off">Damaged / spoiled paper or toner write-off</option>
+                  <option value="Damaged / spoiled paper or toner write-off">Damaged or spoiled paper / toner write-off</option>
                   <option value="Press room internal production usage">Press room internal production usage</option>
                 </select>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-                {adjustError && (
-                  <div
-                    role="alert"
-                    className="mr-auto p-2.5 rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 flex items-start gap-2"
+              {adjustError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-caption text-rose-700 dark:border-rose-500/25 dark:bg-rose-500/10 dark:text-rose-300"
+                >
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>{adjustError}</span>
+                </div>
+              )}
+
+              <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] pt-3 dark:border-white/10">
+                <span className="modal-status">Stock ledger and GL post together</span>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setItemToAdjust(null)}
+                    className="btn btn-secondary modal-btn-secondary"
                   >
-                    <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                    <span>{adjustError}</span>
-                  </div>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setItemToAdjust(null)}
-                  className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={adjusting || !canWriteInventory}
-                  className="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold shadow-md transition-all active:scale-95 disabled:opacity-60 inline-flex items-center gap-1.5"
-                  title={
-                    canWriteInventory
-                      ? 'Post the adjustment to the server stock ledger and general ledger'
-                      : 'Requires inventory:write permission'
-                  }
-                >
-                  {adjusting ? (
-                    <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-                  ) : null}
-                  Apply Stock Adjustment
-                </button>
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={adjusting || !canWriteInventory}
+                    className="btn modal-btn-primary"
+                    title={
+                      canWriteInventory
+                        ? 'Post the adjustment to the server stock ledger and general ledger'
+                        : 'Requires inventory:write permission'
+                    }
+                  >
+                    {adjusting ? (
+                      <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                    ) : null}
+                    Apply Adjustment
+                  </button>
+                </div>
               </div>
             </form>
           </div>
@@ -973,44 +1010,53 @@ export const InventoryView: React.FC = () => {
 
       {/* Raw Material Cost & Unit Conversion Editor Modal */}
       {rawEditItem && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-300 dark:border-slate-800 overflow-hidden flex flex-col">
-            <div className="px-5 py-3 bg-[#0f3d63] text-white flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Calculator className="w-4 h-4 text-amber-400" />
-                <span className="font-bold text-sm">Raw Material Conversion — {rawEditItem.sku}</span>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+          <div role="dialog" aria-modal="true" aria-label="Item action" className="modal-themed flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]">
+            <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
+                  <Calculator className="h-5 w-5" strokeWidth={1.8} />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="text-[22px] leading-tight tracking-[0.2px]">Raw Material Units</h2>
+                  <p className="mt-0.5 text-caption leading-relaxed opacity-80">
+                    Update unit conversion and cost for {rawEditItem.sku}
+                  </p>
+                </div>
               </div>
               <button
+                type="button"
                 onClick={() => setRawEditItem(null)}
-                className="p-1 text-white/80 hover:text-white"
+                aria-label="Close"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white transition-colors"
               >
-                <X className="w-5 h-5" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveRawEdit} className="p-5 space-y-4 text-xs">
-              <div className="font-bold text-sm text-slate-900 dark:text-white">
+            <form onSubmit={handleSaveRawEdit} className="space-y-4 p-5 text-body">
+              <div className="font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">
                 {rawEditItem.name}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="font-semibold text-slate-700 dark:text-slate-300">Purchase Unit</label>
+                  <label className="app-label">Purchase unit</label>
                   <input
                     type="text"
                     value={draftPurchaseUnit}
                     onChange={e => setDraftPurchaseUnit(e.target.value)}
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-2 outline-none"
+                    className="app-input"
                     required
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="font-semibold text-slate-700 dark:text-slate-300">Usage Unit</label>
+                  <label className="app-label">Usage unit</label>
                   <input
                     type="text"
                     value={draftUsageUnit}
                     onChange={e => setDraftUsageUnit(e.target.value)}
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-2 outline-none"
+                    className="app-input"
                     required
                   />
                 </div>
@@ -1018,8 +1064,8 @@ export const InventoryView: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="font-semibold text-slate-700 dark:text-slate-300">
-                    Purchase Cost ({currencySymbol} / {draftPurchaseUnit})
+                  <label className="app-label">
+                    Purchase cost ({currencySymbol} / {draftPurchaseUnit})
                   </label>
                   <input
                     type="number"
@@ -1027,12 +1073,12 @@ export const InventoryView: React.FC = () => {
                     min="0"
                     value={draftRawCost}
                     onChange={e => setDraftRawCost(parseFloat(e.target.value) || 0)}
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-2 font-mono font-bold text-right outline-none"
+                    className="app-input text-right font-mono font-semibold tabular-nums"
                     required
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="font-semibold text-slate-700 dark:text-slate-300">
+                  <label className="app-label">
                     {draftUsageUnit}s per {draftPurchaseUnit}
                   </label>
                   <input
@@ -1041,40 +1087,43 @@ export const InventoryView: React.FC = () => {
                     min="1"
                     value={draftConversionFactor}
                     onChange={e => setDraftConversionFactor(parseInt(e.target.value) || 1)}
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-2 font-mono font-bold text-right outline-none"
+                    className="app-input text-right font-mono font-semibold tabular-nums"
                     required
                   />
                 </div>
               </div>
 
-              <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 text-xs font-mono text-blue-800 dark:text-blue-300">
+              <div className="modal-paper space-y-1 p-3 font-mono text-2xs">
                 <div>
                   1 {draftPurchaseUnit} = {draftConversionFactor.toLocaleString()} {draftUsageUnit}s
                 </div>
-                <div className="font-bold mt-1">
-                  Usage Cost: {currencySymbol}
+                <div className="font-semibold">
+                  Usage cost {currencySymbol}
                   {(draftRawCost / Math.max(1, draftConversionFactor)).toFixed(4)} per {draftUsageUnit}
                 </div>
-                <div className="font-sans text-[11px] text-slate-600 dark:text-slate-400 mt-1">
-                  Saving automatically recalculates all Printed Products & Printing Services using this raw material.
+                <div className="mt-1 font-sans text-2xs text-[#5d7573] dark:text-[#8faba8]">
+                  Saving recalculates every printed product and printing service that uses this material.
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setRawEditItem(null)}
-                  className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="flex items-center gap-1.5 px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold"
-                >
-                  <Save className="w-4 h-4" />
-                  <span>Save & Sync Costs</span>
-                </button>
+              <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] pt-3 dark:border-white/10">
+                <span className="modal-status">Costs stay tied to this material</span>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setRawEditItem(null)}
+                    className="btn btn-secondary modal-btn-secondary"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn modal-btn-primary"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    <span>Save &amp; Sync Costs</span>
+                  </button>
+                </div>
               </div>
             </form>
           </div>
@@ -1083,28 +1132,37 @@ export const InventoryView: React.FC = () => {
 
       {/* Bill of Materials & Selling Price Editor Modal (Printed Products & Printing Services) */}
       {bomEditItem && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-xl bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-300 dark:border-slate-800 overflow-hidden flex flex-col max-h-[92vh]">
-            <div className="px-5 py-3 bg-[#0f3d63] text-white flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Layers className="w-4 h-4 text-amber-400" />
-                <span className="font-bold text-sm">BOM & Pricing — {bomEditItem.sku}</span>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+          <div role="dialog" aria-modal="true" aria-label="Item details" className="modal-themed flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]">
+            <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
+                  <Layers className="h-5 w-5" strokeWidth={1.8} />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="text-[22px] leading-tight tracking-[0.2px]">BOM &amp; Selling Price</h2>
+                  <p className="mt-0.5 text-caption leading-relaxed opacity-80">
+                    Set the material build-up and price for {bomEditItem.sku}
+                  </p>
+                </div>
               </div>
               <button
+                type="button"
                 onClick={() => setBomEditItem(null)}
-                className="p-1 text-white/80 hover:text-white"
+                aria-label="Close"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white transition-colors"
               >
-                <X className="w-5 h-5" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveBom} className="p-5 space-y-4 text-xs overflow-y-auto">
-              <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800">
-                <div className="font-bold text-sm text-slate-900 dark:text-white">
+            <form onSubmit={handleSaveBom} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 text-body">
+              <div className="modal-paper p-3">
+                <div className="font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">
                   {bomEditItem.name}
                 </div>
-                <div className="text-[11px] text-slate-500 mt-0.5">
-                  Cost price is calculated automatically from raw material usage units. Enter your manual selling price below.
+                <div className="mt-0.5 text-2xs text-[#5d7573] dark:text-[#8faba8]">
+                  Cost is calculated automatically from raw material usage units. Enter the manual selling price below.
                 </div>
               </div>
 
@@ -1170,7 +1228,7 @@ export const InventoryView: React.FC = () => {
                           }
                           className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1.5 text-xs text-right font-mono text-slate-900 dark:text-slate-100 outline-none"
                         />
-                        <span className="text-[10px] text-slate-500">{rm?.usageUnit || 'Unit'}s</span>
+                        <span className="text-2xs text-slate-500">{rm?.usageUnit || 'Unit'}s</span>
                       </div>
                       <div className="col-span-2 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
                         {formatCurrency(usageCost * row.quantityPerUnit, currency)}
@@ -1193,13 +1251,13 @@ export const InventoryView: React.FC = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-lg bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800">
                 <div>
-                  <div className="text-[10px] font-bold uppercase text-slate-500">Driven BOM Cost</div>
+                  <div className="text-2xs font-bold uppercase text-slate-500">Driven BOM Cost</div>
                   <div className="text-base font-mono font-bold text-slate-900 dark:text-white mt-0.5 tabular-nums">
                     {formatCurrency(computeBomUnitCost(draftBomLines), currency)}
                   </div>
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold uppercase text-slate-500 block">
+                  <label className="text-2xs font-bold uppercase text-slate-500 block">
                     Manual Selling Price ({currencySymbol})
                   </label>
                   <input
@@ -1212,7 +1270,7 @@ export const InventoryView: React.FC = () => {
                   />
                 </div>
                 <div className="text-right">
-                  <div className="text-[10px] font-bold uppercase text-slate-500">Real Unit Profit</div>
+                  <div className="text-2xs font-bold uppercase text-slate-500">Real Unit Profit</div>
                   <div
                     className={`text-base font-mono font-bold mt-0.5 tabular-nums ${
                       draftSalesPrice - computeBomUnitCost(draftBomLines) >= 0
@@ -1225,22 +1283,25 @@ export const InventoryView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setBomEditItem(null)}
-                  className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={bomEditItem.type === 'printed_product' && draftBomLines.length === 0}
-                  className="flex items-center gap-1.5 px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-bold"
-                >
-                  <Save className="w-4 h-4" />
-                  <span>Save BOM & Price</span>
-                </button>
+              <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] pt-3 dark:border-white/10">
+                <span className="modal-status">BOM drives the unit cost</span>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setBomEditItem(null)}
+                    className="btn btn-secondary modal-btn-secondary"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={bomEditItem.type === 'printed_product' && draftBomLines.length === 0}
+                    className="btn modal-btn-primary"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    <span>Save BOM &amp; Price</span>
+                  </button>
+                </div>
               </div>
             </form>
           </div>
@@ -1249,26 +1310,33 @@ export const InventoryView: React.FC = () => {
 
       {/* Manage Variants Modal (for Stationery & Printed Products) */}
       {variantEditItem && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-3xl bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-300 dark:border-slate-800 overflow-hidden flex flex-col max-h-[92vh]">
-            <div className="px-5 py-3 bg-[#0f3d63] text-white flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Tags className="w-4 h-4 text-amber-400" />
-                <span className="font-bold text-sm">
-                  Variants Manager — {variantEditItem.name} ({variantEditItem.sku})
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+          <div role="dialog" aria-modal="true" aria-label="Item dialog" className="modal-themed flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]">
+            <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
+                  <Tags className="h-5 w-5" strokeWidth={1.8} />
                 </span>
+                <div className="min-w-0">
+                  <h2 className="text-[22px] leading-tight tracking-[0.2px]">Manage Variants</h2>
+                  <p className="mt-0.5 text-caption leading-relaxed opacity-80">
+                    {variantEditItem.name} · {variantEditItem.sku}
+                  </p>
+                </div>
               </div>
               <button
+                type="button"
                 onClick={() => setVariantEditItem(null)}
-                className="p-1 text-white/80 hover:text-white"
+                aria-label="Close"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white transition-colors"
               >
-                <X className="w-5 h-5" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveVariants} className="p-5 space-y-4 text-xs overflow-y-auto">
+            <form onSubmit={handleSaveVariants} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 text-body">
               <div className="flex items-center justify-between">
-                <div className="text-[11px] text-slate-500">
+                <div className="text-2xs text-slate-500">
                   {variantEditItem.type === 'stationery'
                     ? 'Stationery variants track separate SKUs, purchase costs, manual selling prices, and shelf stock.'
                     : 'Printed Product variants carry zero stock and derive cost from BOM raw materials while selling prices are manually entered.'}
@@ -1304,7 +1372,7 @@ export const InventoryView: React.FC = () => {
 
               <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200 dark:border-slate-800">
+                  <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-2xs font-bold border-b border-slate-200 dark:border-slate-800">
                     <tr>
                       <th className="px-3 py-2">VARIANT NAME</th>
                       <th className="px-3 py-2">SKU</th>
@@ -1430,21 +1498,24 @@ export const InventoryView: React.FC = () => {
                 </table>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setVariantEditItem(null)}
-                  className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="flex items-center gap-1.5 px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold"
-                >
-                  <Save className="w-4 h-4" />
-                  <span>Save Variants</span>
-                </button>
+              <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] pt-3 dark:border-white/10">
+                <span className="modal-status">{draftVariants.length} variant{draftVariants.length === 1 ? '' : 's'}</span>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setVariantEditItem(null)}
+                    className="btn btn-secondary modal-btn-secondary"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn modal-btn-primary"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    <span>Save Variants</span>
+                  </button>
+                </div>
               </div>
             </form>
           </div>
@@ -1460,25 +1531,9 @@ export const InventoryView: React.FC = () => {
         onClose={() => setDetailItemId(null)}
       />
 
-      <EditItemModal
-        open={editItem != null}
-        item={
-          editItem
-            ? {
-                id: editItem.id,
-                sku: editItem.sku,
-                name: editItem.name,
-                type: editItem.type,
-                description: editItem.description,
-                reorderPoint: editItem.reorderPoint,
-                cost: editItem.cost,
-                salesPrice: editItem.salesPrice,
-                purchaseUnit: editItem.purchaseUnit,
-                usageUnit: editItem.usageUnit,
-                conversionFactor: editItem.conversionFactor,
-              }
-            : null
-        }
+      <NewItemModal
+        key={editItem ? `edit-${editItem.id}` : 'edit-closed'}
+        editItem={editItem}
         onClose={() => setEditItem(null)}
         onSuccess={msg => {
           triggerShortcutNotice(msg);

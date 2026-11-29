@@ -18,7 +18,7 @@ function normalizeGeneratedInvoice(raw: any): ApiInvoice {
     terms: raw.terms || 'Net 30',
     status: raw.status || 'open',
     isSalesReceipt: Boolean(raw.isSalesReceipt),
-    currencyCode: raw.currencyCode || 'ZMW',
+    currencyCode: raw.currencyCode || 'MWK',
     exchangeRate: Number(raw.exchangeRate ?? 1),
     subtotal: Number(raw.subtotalNum ?? raw.subtotal ?? 0),
     taxRate: Number(raw.taxRate ?? 0),

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useAccounting } from '../../context/AccountingContext';
 import { formatCurrency } from '../../utils/currency';
+import { PageHeader, PageShell } from '../common/ui';
 import { taxApi, ApiTaxCode } from '../../services/taxApi';
 import { Loader2, Percent, AlertTriangle } from 'lucide-react';
 
@@ -63,13 +64,12 @@ export const TaxCodesView: React.FC = () => {
   };
 
   return (
-    <div className="p-6 space-y-6 max-w-6xl mx-auto">
-      <div>
-        <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">Tax Codes &amp; Rates</h1>
-        <p className="text-xs text-slate-500 mt-0.5">
-          Define tax codes (rate + jurisdiction) and review tax collected by jurisdiction.
-        </p>
-      </div>
+    <PageShell>
+      <PageHeader
+        title="Tax Codes & Rates"
+        subtitle="Define tax codes (rate + jurisdiction) and review tax collected by jurisdiction."
+        icon={<Percent className="h-5 w-5" />}
+      />
 
       {error && (
         <div className="flex items-center gap-2 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs">
@@ -109,7 +109,7 @@ export const TaxCodesView: React.FC = () => {
       ) : (
         <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 text-[10px] uppercase font-bold text-slate-500 border-b border-slate-200 dark:border-slate-800">
+            <thead className="bg-slate-50 dark:bg-slate-800/60 text-2xs uppercase font-bold text-slate-500 border-b border-slate-200 dark:border-slate-800">
               <tr>
                 <th className="px-4 py-2.5">Code</th>
                 <th className="px-4 py-2.5">Name</th>
@@ -147,7 +147,7 @@ export const TaxCodesView: React.FC = () => {
           </div>
         </div>
         <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50 dark:bg-slate-800/60 text-[10px] uppercase font-bold text-slate-500 border-b border-slate-200 dark:border-slate-800">
+          <thead className="bg-slate-50 dark:bg-slate-800/60 text-2xs uppercase font-bold text-slate-500 border-b border-slate-200 dark:border-slate-800">
             <tr>
               <th className="px-4 py-2.5">Jurisdiction</th>
               <th className="px-4 py-2.5 text-right">Invoices</th>
@@ -181,6 +181,6 @@ export const TaxCodesView: React.FC = () => {
           )}
         </table>
       </div>
-    </div>
+    </PageShell>
   );
 };

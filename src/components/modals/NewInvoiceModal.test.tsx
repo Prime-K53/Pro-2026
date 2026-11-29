@@ -21,8 +21,10 @@ vi.mock('../../hooks/useFxRates', () => ({
 vi.mock('../../services/commercialApi', () => ({
   commercialApi: {
     listCustomers: vi.fn(),
+    listPaymentTerms: vi.fn().mockResolvedValue([]),
     listInventory: vi.fn(),
     getCustomerCreditProfile: vi.fn(),
+    getNextNumber: vi.fn(),
     createInvoice: vi.fn(),
   },
 }));
@@ -84,6 +86,7 @@ beforeEach(() => {
     overLimit: false,
     creditHold: false,
   });
+  (commercialApi.getNextNumber as any).mockResolvedValue('INV-1001');
 });
 
 describe('NewInvoiceModal', () => {
@@ -206,30 +209,37 @@ describe('NewInvoiceModal', () => {
   it('renders added line items in the table (regression: empty table)', async () => {
     await openAndLoad();
     await addItem();
-    // Line 1 is the initial blank line; line 2 is the added A4 Paper item.
+    // The table starts empty; the added A4 Paper item is the first line.
     expect(screen.getByDisplayValue('A4 Paper')).toBeInTheDocument();
-    expect(screen.getByLabelText('Quantity for line 2')).toHaveValue(1);
-    expect(screen.getByLabelText('Price for line 2')).toHaveValue(50);
+    expect(screen.getByLabelText('Quantity for line 1')).toHaveValue('1');
+    expect(screen.getByLabelText('Price for line 1')).toHaveValue('50');
     expect(screen.getAllByRole('row').length).toBeGreaterThanOrEqual(2); // header + line
   });
 
-  it('uses configured company base currency, not hardcoded ZMW', async () => {
+  it('uses the configured company base currency symbol, not hardcoded ZMW', async () => {
     fx.baseCurrency = 'MWK';
     (commercialApi.listCustomers as any).mockResolvedValue([customer({ currencyCode: 'MWK' })]);
     await openAndLoad();
     await addItem();
-    expect(screen.getAllByText(/MWK/).length).toBeGreaterThan(0);
+    // MWK formats with the Kwacha symbol (K), never the legacy ZMW code.
+    expect(screen.getAllByText(/^K\d/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/ZMW/)).not.toBeInTheDocument();
   });
 
   it('shows unavailable cost/profit when line cost is unknown', async () => {
+    // A service with no known unit cost makes the invoice cost "unavailable".
+    (commercialApi.listInventory as any).mockResolvedValue([
+      item,
+      { id: 11, name: 'Manual Service', sales_price: 30, item_type: 'printing_service', unit_cost: null },
+    ]);
     await openAndLoad();
     await addItem();
-    // Catalog item has known unit cost in this fixture, so profit is shown.
+    // The catalog item has a known unit cost in this fixture, so profit is shown.
     expect(screen.queryByText('Unavailable')).not.toBeInTheDocument();
-    // Give the initial blank line a description but no known cost.
-    fireEvent.change(screen.getByLabelText('Description for line 1'), { target: { value: 'Manual service' } });
-    expect(screen.getAllByText('Unavailable').length).toBeGreaterThan(0);
+    // Add a service line that has a description but no known cost.
+    fireEvent.change(screen.getByLabelText('Services'), { target: { value: 'Manual' } });
+    fireEvent.mouseDown(await screen.findByText('Manual Service'));
+    expect((await screen.findAllByText('Unavailable')).length).toBeGreaterThan(0);
   });
 
   it('tax field is policy-driven and read-only', async () => {

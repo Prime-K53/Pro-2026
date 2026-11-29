@@ -203,7 +203,7 @@ export const ConsentManagement: React.FC = () => {
                         <StatusBadge tone="neutral">{c.channel}</StatusBadge>
                         <StatusBadge tone="info">{c.consentType}</StatusBadge>
                         {c.source && (
-                          <span className="text-[11px] text-slate-400">{c.source}</span>
+                          <span className="text-2xs text-slate-400">{c.source}</span>
                         )}
                       </div>
                     </div>

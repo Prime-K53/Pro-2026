@@ -106,7 +106,7 @@ export const HomeWorkflowView: React.FC = () => {
             <div className="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 tabular-nums">
               {formatCurrency(cashOnHand, currency)}
             </div>
-            <div className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 font-medium">
+            <div className="text-2xs text-emerald-600 dark:text-emerald-400 mt-1 font-medium">
               Checking #1010 · Click to open register
             </div>
           </div>
@@ -124,7 +124,7 @@ export const HomeWorkflowView: React.FC = () => {
             <div className="text-xl font-bold font-mono text-brand-600 dark:text-brand-400 mt-1 tabular-nums">
               {formatCurrency(totalAr, currency)}
             </div>
-            <div className="text-[11px] text-slate-500 mt-1 font-medium">
+            <div className="text-2xs text-slate-500 mt-1 font-medium">
               {unpaidInvoices.length} unpaid customer invoices
             </div>
           </div>
@@ -142,7 +142,7 @@ export const HomeWorkflowView: React.FC = () => {
             <div className="text-xl font-bold font-mono text-rose-600 dark:text-rose-400 mt-1 tabular-nums">
               {formatCurrency(totalAp, currency)}
             </div>
-            <div className="text-[11px] text-slate-500 mt-1 font-medium">
+            <div className="text-2xs text-slate-500 mt-1 font-medium">
               {unpaidBills.length} pending supplier bills
             </div>
           </div>
@@ -162,7 +162,7 @@ export const HomeWorkflowView: React.FC = () => {
             </div>
             <button
               onClick={() => setIsOcrScannerOpen(true)}
-              className="mt-1 text-[11px] font-semibold text-amber-300 hover:text-amber-200 underline text-left cursor-pointer"
+              className="mt-1 text-2xs font-semibold text-amber-300 hover:text-amber-200 underline text-left cursor-pointer"
             >
               Launch Receipt Scanner →
             </button>
@@ -216,7 +216,7 @@ export const HomeWorkflowView: React.FC = () => {
                 <Calculator className="w-5 h-5" />
               </div>
               <div className="font-bold text-xs text-slate-900 dark:text-slate-100">Quick Print Desk</div>
-              <div className="text-[11px] text-slate-500 font-mono">
+              <div className="text-2xs text-slate-500 font-mono">
                 {quickPrintJobs.length} jobs logged
               </div>
             </button>
@@ -232,7 +232,7 @@ export const HomeWorkflowView: React.FC = () => {
                 <Printer className="w-5 h-5" />
               </div>
               <div className="font-bold text-xs text-slate-900 dark:text-slate-100">Examination Print</div>
-              <div className="text-[11px] text-slate-500 font-mono">
+              <div className="text-2xs text-slate-500 font-mono">
                 {readyExamsCount} ready to bill
               </div>
             </button>
@@ -248,7 +248,7 @@ export const HomeWorkflowView: React.FC = () => {
                 <FileSpreadsheet className="w-5 h-5" />
               </div>
               <div className="font-bold text-xs text-slate-900 dark:text-slate-100">Printing Contracts</div>
-              <div className="text-[11px] text-slate-500 font-mono">
+              <div className="text-2xs text-slate-500 font-mono">
                 {activeContractsCount} active retainers
               </div>
             </button>
@@ -264,7 +264,7 @@ export const HomeWorkflowView: React.FC = () => {
                 <FileText className="w-5 h-5" />
               </div>
               <div className="font-bold text-xs text-brand-600 dark:text-brand-400">Create Invoices</div>
-              <div className="text-[11px] text-slate-500 font-mono">
+              <div className="text-2xs text-slate-500 font-mono">
                 {unpaidInvoices.length} open · Alt+N
               </div>
             </button>
@@ -280,7 +280,7 @@ export const HomeWorkflowView: React.FC = () => {
                 <DollarSign className="w-5 h-5" />
               </div>
               <div className="font-bold text-xs text-slate-900 dark:text-slate-100">Receive Payments</div>
-              <div className="text-[11px] text-slate-500">Apply to A/R</div>
+              <div className="text-2xs text-slate-500">Apply to A/R</div>
             </button>
           </div>
         </section>
@@ -310,7 +310,7 @@ export const HomeWorkflowView: React.FC = () => {
                 <Package className="w-5 h-5" />
               </div>
               <div className="font-bold text-xs text-slate-900 dark:text-slate-100">Receive Stock</div>
-              <div className={`text-[11px] font-mono ${lowStockCount > 0 ? 'text-rose-600 dark:text-rose-400 font-semibold' : 'text-slate-500'}`}>
+              <div className={`text-2xs font-mono ${lowStockCount > 0 ? 'text-rose-600 dark:text-rose-400 font-semibold' : 'text-slate-500'}`}>
                 {lowStockCount > 0 ? `${lowStockCount} low stock` : `${inventoryItems.length} SKUs`}
               </div>
             </button>
@@ -326,7 +326,7 @@ export const HomeWorkflowView: React.FC = () => {
                 <Receipt className="w-5 h-5" />
               </div>
               <div className="font-bold text-xs text-amber-600 dark:text-amber-400">Enter Bills</div>
-              <div className="text-[11px] text-slate-500 font-mono">
+              <div className="text-2xs text-slate-500 font-mono">
                 {unpaidBills.length} open · Alt+B
               </div>
             </button>
@@ -342,7 +342,7 @@ export const HomeWorkflowView: React.FC = () => {
                 <CreditCard className="w-5 h-5" />
               </div>
               <div className="font-bold text-xs text-slate-900 dark:text-slate-100">Pay Bills</div>
-              <div className="text-[11px] text-slate-500">Batch Disbursement</div>
+              <div className="text-2xs text-slate-500">Batch Disbursement</div>
             </button>
 
             <FlowConnector accent="amber" />
@@ -356,7 +356,7 @@ export const HomeWorkflowView: React.FC = () => {
                 <CreditCard className="w-5 h-5" />
               </div>
               <div className="font-bold text-xs text-slate-900 dark:text-slate-100">Write Checks</div>
-              <div className="text-[11px] text-slate-500 font-mono">Alt+W</div>
+              <div className="text-2xs text-slate-500 font-mono">Alt+W</div>
             </button>
           </div>
         </section>
@@ -386,7 +386,7 @@ export const HomeWorkflowView: React.FC = () => {
                 <Clock className="w-5 h-5" />
               </div>
               <div className="font-bold text-xs text-slate-900 dark:text-slate-100">Employee Hours</div>
-              <div className="text-[11px] text-slate-500 font-mono">
+              <div className="text-2xs text-slate-500 font-mono">
                 {employees.length} active staff
               </div>
             </button>
@@ -402,7 +402,7 @@ export const HomeWorkflowView: React.FC = () => {
                 <DollarSign className="w-5 h-5" />
               </div>
               <div className="font-bold text-xs text-emerald-600 dark:text-emerald-400">Pay Employees</div>
-              <div className="text-[11px] text-slate-500 font-mono">FIT · FICA · Alt+P</div>
+              <div className="text-2xs text-slate-500 font-mono">FIT · FICA · Alt+P</div>
             </button>
 
             <FlowConnector accent="emerald" />
@@ -416,7 +416,7 @@ export const HomeWorkflowView: React.FC = () => {
                 <FileCheck2 className="w-5 h-5" />
               </div>
               <div className="font-bold text-xs text-slate-900 dark:text-slate-100">Tax Forms & Filings</div>
-              <div className="text-[11px] text-slate-500">941 · 940 · W-2 · 1099</div>
+              <div className="text-2xs text-slate-500">941 · 940 · W-2 · 1099</div>
             </button>
           </div>
         </section>
@@ -443,7 +443,7 @@ export const HomeWorkflowView: React.FC = () => {
             >
               <BookOpen className="w-5 h-5 text-indigo-600 dark:text-indigo-400 mb-2.5 group-hover:scale-105 transition-transform" />
               <div className="font-bold text-xs text-slate-900 dark:text-white">Chart of Accounts</div>
-              <div className="text-[11px] text-slate-500 mt-1">
+              <div className="text-2xs text-slate-500 mt-1">
                 {accounts.length} GAAP accounts & journal lines
               </div>
             </button>
@@ -454,7 +454,7 @@ export const HomeWorkflowView: React.FC = () => {
             >
               <Landmark className="w-5 h-5 text-brand-600 dark:text-brand-400 mb-2.5 group-hover:scale-105 transition-transform" />
               <div className="font-bold text-xs text-slate-900 dark:text-white">Check Register</div>
-              <div className="text-[11px] text-slate-500 mt-1">
+              <div className="text-2xs text-slate-500 mt-1">
                 Real-time cleared transaction register
               </div>
             </button>
@@ -465,7 +465,7 @@ export const HomeWorkflowView: React.FC = () => {
             >
               <Scale className="w-5 h-5 text-emerald-600 dark:text-emerald-400 mb-2.5 group-hover:scale-105 transition-transform" />
               <div className="font-bold text-xs text-slate-900 dark:text-white">Reconcile Accounts</div>
-              <div className="text-[11px] text-slate-500 mt-1">
+              <div className="text-2xs text-slate-500 mt-1">
                 Balance statement delta to {formatCurrency(0, currency)}
               </div>
             </button>
@@ -476,7 +476,7 @@ export const HomeWorkflowView: React.FC = () => {
             >
               <BarChart3 className="w-5 h-5 text-amber-600 dark:text-amber-400 mb-2.5 group-hover:scale-105 transition-transform" />
               <div className="font-bold text-xs text-slate-900 dark:text-white">Financial Statements</div>
-              <div className="text-[11px] text-slate-500 mt-1">
+              <div className="text-2xs text-slate-500 mt-1">
                 Accrual & Cash P&L, Balance Sheet
               </div>
             </button>

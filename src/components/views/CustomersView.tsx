@@ -80,7 +80,7 @@ export const CustomersView: React.FC = () => {
 
   // Reseller Permit Modal
   const [showAddPermit, setShowAddPermit] = useState(false);
-  const [newPermit, setNewPermit] = useState({ permitNumber: '', state: 'ZM', expiresAt: '', notes: '' });
+  const [newPermit, setNewPermit] = useState({ permitNumber: '', jurisdiction: 'ZM', expiresAt: '', notes: '' });
 
   // Live Statement Modal
   const [statementData, setStatementData] = useState<any | null>(null);
@@ -220,11 +220,11 @@ export const CustomersView: React.FC = () => {
     const value = raw.trim();
     try {
       setBusy(true);
-      await commercialApi.updateCustomer(selectedCustomer.id, {
+      const updated = await commercialApi.updateCustomer(selectedCustomer.id, {
         creditLimit: value === '' ? null : Number(value),
         creditOverrideReason: 'Credit limit revised in Customer Center',
       } as any);
-      triggerShortcutNotice('Credit limit updated');
+      triggerShortcutNotice((updated as any)?.approvalRequired ? (updated as any).message || 'Credit limit change requires approval.' : 'Credit limit updated');
       await loadData();
       await loadCustomerDetail(selectedCustomer.id);
     } catch (err: any) {
@@ -404,12 +404,12 @@ export const CustomersView: React.FC = () => {
       await commercialApi.createResellerPermit({
         customerId: selectedCustomer.id,
         permitNumber: newPermit.permitNumber,
-        state: newPermit.state,
+        jurisdiction: newPermit.jurisdiction,
         expiresAt: newPermit.expiresAt || undefined,
         notes: newPermit.notes,
       });
       setShowAddPermit(false);
-      setNewPermit({ permitNumber: '', state: 'ZM', expiresAt: '', notes: '' });
+      setNewPermit({ permitNumber: '', jurisdiction: 'ZM', expiresAt: '', notes: '' });
       await loadData();
       triggerShortcutNotice('Reseller/Tax Exemption Permit saved');
     } catch (err: any) {
@@ -422,7 +422,7 @@ export const CustomersView: React.FC = () => {
       <PageHeader
         title="Customer Center"
         subtitle="Live AR sub-ledger, credit limits, tax-exemption reseller permits, and customer statements."
-        icon={loading ? <Loader2 className="h-4.5 w-4.5 animate-spin" /> : <Users className="h-4.5 w-4.5" />}
+        icon={loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Users className="h-4 w-4" />}
         actions={
           <>
             {selectedCustomer && (
@@ -442,7 +442,7 @@ export const CustomersView: React.FC = () => {
       />
 
       {errorMsg && (
-        <InlineAlert tone="rose" onDismiss={() => setErrorMsg(null)}>
+        <InlineAlert tone="error" onDismiss={() => setErrorMsg(null)}>
           {errorMsg}
         </InlineAlert>
       )}
@@ -460,7 +460,7 @@ export const CustomersView: React.FC = () => {
                 className="app-input pl-8"
               />
             </div>
-            <div className="flex justify-between text-[11px] font-mono text-slate-500 pt-1">
+            <div className="flex justify-between text-2xs font-mono text-slate-500 pt-1">
               <span>{customers.length} Customers</span>
               <span>
                 Total A/R:{' '}
@@ -488,7 +488,7 @@ export const CustomersView: React.FC = () => {
                     <div className="font-bold text-xs text-slate-900 dark:text-white truncate">
                       {cust.companyName}
                     </div>
-                    <div className="text-[11px] text-slate-500 truncate">
+                    <div className="text-2xs text-slate-500 truncate">
                       {cust.customerCode} · {cust.name}
                     </div>
                   </div>
@@ -500,7 +500,7 @@ export const CustomersView: React.FC = () => {
                     >
                       {formatCurrency(cust.balance, currency)}
                     </div>
-                    <div className="text-[10px] text-slate-400">{cust.terms}</div>
+                    <div className="text-2xs text-slate-400">{cust.terms}</div>
                   </div>
                 </button>
               );
@@ -517,7 +517,7 @@ export const CustomersView: React.FC = () => {
                     <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
                       <span>{selectedCustomer.companyName}</span>
                       {selectedCustomer.isTaxExempt && selectedCustomer.taxExemptionValid && (
-                        <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 text-[10px] font-bold">
+                        <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 text-2xs font-bold">
                           Tax Exempt
                           {selectedCustomer.taxExemptionExpiry
                             ? ` · exp ${selectedCustomer.taxExemptionExpiry}`
@@ -526,14 +526,14 @@ export const CustomersView: React.FC = () => {
                       )}
                       {selectedCustomer.isTaxExempt && !selectedCustomer.taxExemptionValid && (
                         <span
-                          className="px-2 py-0.5 rounded bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 text-[10px] font-bold"
+                          className="px-2 py-0.5 rounded bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 text-2xs font-bold"
                           title="No active, unexpired reseller permit — tax will be charged"
                         >
                           Exemption Invalid
                         </span>
                       )}
                       <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                        className={`px-2 py-0.5 rounded text-2xs font-bold uppercase ${
                           selectedCustomer.customerStatus === 'blocked'
                             ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
                             : selectedCustomer.customerStatus === 'inactive'
@@ -645,16 +645,16 @@ export const CustomersView: React.FC = () => {
                 {creditProfile && (
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                     <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-850/60 border border-slate-200 dark:border-slate-800">
-                      <div className="text-[10px] uppercase font-bold text-slate-400">Net Exposure</div>
+                      <div className="text-2xs uppercase font-bold text-slate-400">Net Exposure</div>
                       <div className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">
                         {formatCurrency(creditProfile.exposure, selectedCustomer.currencyCode || currency)}
                       </div>
-                      <div className="text-[10px] text-slate-500">
+                      <div className="text-2xs text-slate-500">
                         Invoices {formatCurrency(creditProfile.openInvoiceBalance, selectedCustomer.currencyCode || currency)}
                       </div>
                     </div>
                     <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-850/60 border border-slate-200 dark:border-slate-800">
-                      <div className="text-[10px] uppercase font-bold text-slate-400">Available Credit</div>
+                      <div className="text-2xs uppercase font-bold text-slate-400">Available Credit</div>
                       <div
                         className={`font-mono font-bold tabular-nums ${
                           creditProfile.availableCredit !== null && creditProfile.availableCredit < 0
@@ -666,7 +666,7 @@ export const CustomersView: React.FC = () => {
                           ? 'No limit'
                           : formatCurrency(creditProfile.availableCredit, selectedCustomer.currencyCode || currency)}
                       </div>
-                      <div className="text-[10px] text-slate-500">
+                      <div className="text-2xs text-slate-500">
                         Limit{' '}
                         {creditProfile.creditLimit === null
                           ? '—'
@@ -674,20 +674,20 @@ export const CustomersView: React.FC = () => {
                       </div>
                     </div>
                     <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-850/60 border border-slate-200 dark:border-slate-800">
-                      <div className="text-[10px] uppercase font-bold text-slate-400">Unapplied Cash</div>
+                      <div className="text-2xs uppercase font-bold text-slate-400">Unapplied Cash</div>
                       <div className="font-mono font-bold text-amber-600 dark:text-amber-400 tabular-nums">
                         {formatCurrency(creditProfile.unappliedReceipts, selectedCustomer.currencyCode || currency)}
                       </div>
-                      <div className="text-[10px] text-slate-500">
+                      <div className="text-2xs text-slate-500">
                         Credit memos {formatCurrency(creditProfile.unappliedCreditMemos, selectedCustomer.currencyCode || currency)}
                       </div>
                     </div>
                     <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-850/60 border border-slate-200 dark:border-slate-800">
-                      <div className="text-[10px] uppercase font-bold text-slate-400">Currency / Terms</div>
+                      <div className="text-2xs uppercase font-bold text-slate-400">Currency / Terms</div>
                       <div className="font-mono font-bold text-slate-900 dark:text-white">
                         {selectedCustomer.currencyCode || currency}
                       </div>
-                      <div className="text-[10px] text-slate-500">{selectedCustomer.terms}</div>
+                      <div className="text-2xs text-slate-500">{selectedCustomer.terms}</div>
                     </div>
                   </div>
                 )}
@@ -706,10 +706,10 @@ export const CustomersView: React.FC = () => {
                     <div className="font-bold text-emerald-800 dark:text-emerald-300 mb-1">
                       Reseller / Tax Exemption Permits ({customerPermits.length})
                     </div>
-                    <div className="flex flex-wrap gap-3 font-mono text-[11px]">
+                    <div className="flex flex-wrap gap-3 font-mono text-2xs">
                       {customerPermits.map(p => (
                         <span key={p.id}>
-                          #{p.permitNumber} ({p.state || 'N/A'}) {p.expiresAt ? `exp ${p.expiresAt}` : ''}
+                          #{p.permitNumber} ({p.jurisdiction || p.state || 'N/A'}) {p.expiresAt ? `exp ${p.expiresAt}` : ''}
                         </span>
                       ))}
                     </div>
@@ -737,7 +737,7 @@ export const CustomersView: React.FC = () => {
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase tracking-wider font-bold text-[10px] border-b border-slate-200 dark:border-slate-800">
+                    <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase tracking-wider font-bold text-2xs border-b border-slate-200 dark:border-slate-800">
                       <tr>
                         <th className="px-4 py-2.5">DOC #</th>
                         <th className="px-4 py-2.5">DATE</th>
@@ -775,7 +775,7 @@ export const CustomersView: React.FC = () => {
                             </td>
                             <td className="px-4 py-2.5 text-center font-sans">
                               <span
-                                className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                className={`px-2 py-0.5 rounded text-2xs font-bold uppercase ${
                                   inv.balanceDue === 0
                                     ? 'bg-emerald-100 text-emerald-800'
                                     : 'bg-blue-100 text-blue-800'
@@ -809,7 +809,7 @@ export const CustomersView: React.FC = () => {
                   ) : (
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-xs font-mono">
-                        <thead className="text-[10px] uppercase text-slate-500 border-b dark:border-slate-800">
+                        <thead className="text-2xs uppercase text-slate-500 border-b dark:border-slate-800">
                           <tr>
                             <th className="py-2">Payment #</th>
                             <th className="py-2">Date</th>
@@ -836,7 +836,7 @@ export const CustomersView: React.FC = () => {
                   {canAllocate && unappliedPayments.length > 0 && customerInvoices.some(i => i.balanceDue > 0) && (
                     <form onSubmit={handleAllocate} className="flex flex-wrap items-end gap-2 pt-2 border-t dark:border-slate-800">
                       <div>
-                        <label className="font-semibold block mb-1 text-[10px] uppercase text-slate-400">Receipt</label>
+                        <label className="font-semibold block mb-1 text-2xs uppercase text-slate-400">Receipt</label>
                         <select
                           value={allocation.paymentId}
                           onChange={e => setAllocation(p => ({ ...p, paymentId: e.target.value }))}
@@ -851,7 +851,7 @@ export const CustomersView: React.FC = () => {
                         </select>
                       </div>
                       <div>
-                        <label className="font-semibold block mb-1 text-[10px] uppercase text-slate-400">Invoice</label>
+                        <label className="font-semibold block mb-1 text-2xs uppercase text-slate-400">Invoice</label>
                         <select
                           value={allocation.invoiceId}
                           onChange={e => setAllocation(p => ({ ...p, invoiceId: e.target.value }))}
@@ -868,7 +868,7 @@ export const CustomersView: React.FC = () => {
                         </select>
                       </div>
                       <div>
-                        <label className="font-semibold block mb-1 text-[10px] uppercase text-slate-400">Amount (optional)</label>
+                        <label className="font-semibold block mb-1 text-2xs uppercase text-slate-400">Amount (optional)</label>
                         <input
                           type="number"
                           step="0.01"
@@ -916,7 +916,7 @@ export const CustomersView: React.FC = () => {
                             <span className="text-slate-500">
                               Close {formatCurrency(s.closingBalance, selectedCustomer.currencyCode || currency)}
                             </span>
-                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${s.emailedAt ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>
+                            <span className={`px-2 py-0.5 rounded text-2xs font-bold uppercase ${s.emailedAt ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>
                               {s.emailedAt ? 'Emailed' : 'Archived'}
                             </span>
                             <button
@@ -949,7 +949,7 @@ export const CustomersView: React.FC = () => {
                     <div className="p-4 border-t dark:border-slate-800 space-y-3 text-xs">
                       <div className="flex flex-wrap items-end gap-2">
                         <div>
-                          <label className="font-semibold block mb-1 text-[10px] uppercase text-slate-400">As of</label>
+                          <label className="font-semibold block mb-1 text-2xs uppercase text-slate-400">As of</label>
                           <input
                             type="date"
                             value={fx.asOfDate}
@@ -958,7 +958,7 @@ export const CustomersView: React.FC = () => {
                           />
                         </div>
                         <div>
-                          <label className="font-semibold block mb-1 text-[10px] uppercase text-slate-400">Currency (optional)</label>
+                          <label className="font-semibold block mb-1 text-2xs uppercase text-slate-400">Currency (optional)</label>
                           <input
                             value={fx.currencyCode}
                             maxLength={3}
@@ -985,13 +985,13 @@ export const CustomersView: React.FC = () => {
 
                       {fx.preview && (
                         <div className="space-y-2">
-                          <div className="font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                          <div className="font-mono text-2xs text-slate-600 dark:text-slate-300">
                             {fx.preview.invoiceCount} invoices · gain {formatCurrency(fx.preview.totalGain, currency)} · loss{' '}
                             {formatCurrency(fx.preview.totalLoss, currency)} · net {formatCurrency(fx.preview.netAdjustment, currency)}
                           </div>
                           <div className="overflow-x-auto">
-                            <table className="w-full text-left text-[11px] font-mono">
-                              <thead className="text-[10px] uppercase text-slate-500 border-b dark:border-slate-800">
+                            <table className="w-full text-left text-2xs font-mono">
+                              <thead className="text-2xs uppercase text-slate-500 border-b dark:border-slate-800">
                                 <tr>
                                   <th className="py-1.5">Invoice</th>
                                   <th className="py-1.5">Ccy</th>
@@ -1021,7 +1021,7 @@ export const CustomersView: React.FC = () => {
                       )}
 
                       {fx.runs.length > 0 && (
-                        <div className="text-[11px] font-mono text-slate-500">
+                        <div className="text-2xs font-mono text-slate-500">
                           Last posted: {fx.runs[0].asOfDate} · gain {formatCurrency(fx.runs[0].totalGain, currency)} · loss{' '}
                           {formatCurrency(fx.runs[0].totalLoss, currency)}
                         </div>
@@ -1043,7 +1043,7 @@ export const CustomersView: React.FC = () => {
       <ModalShell open={Boolean(showAddPermit && selectedCustomer)} onClose={() => setShowAddPermit(false)} size="md">
         <ModalHeader
           title="Add Reseller / Exemption Permit"
-          icon={<ShieldCheck className="h-4.5 w-4.5" />}
+          icon={<ShieldCheck className="h-4 w-4" />}
           onClose={() => setShowAddPermit(false)}
         />
         <form onSubmit={handleCreatePermit} className="flex min-h-0 flex-1 flex-col">
@@ -1059,8 +1059,8 @@ export const CustomersView: React.FC = () => {
             <div className="grid grid-cols-2 gap-3">
               <FormField label="Jurisdiction">
                 <input
-                  value={newPermit.state}
-                  onChange={e => setNewPermit(p => ({ ...p, state: e.target.value }))}
+                  value={newPermit.jurisdiction}
+                  onChange={e => setNewPermit(p => ({ ...p, jurisdiction: e.target.value }))}
                   className="app-input"
                 />
               </FormField>
@@ -1089,7 +1089,7 @@ export const CustomersView: React.FC = () => {
       <ModalShell open={Boolean(statementData)} onClose={() => setStatementData(null)} size="3xl">
         <ModalHeader
           title={`Customer Statement — ${statementData?.customerName ?? ''}`}
-          icon={<FileText className="h-4.5 w-4.5" />}
+          icon={<FileText className="h-4 w-4" />}
           onClose={() => setStatementData(null)}
         />
         {statementData && (
@@ -1097,7 +1097,7 @@ export const CustomersView: React.FC = () => {
             <ModalBody className="space-y-4">
               <div className="flex flex-wrap items-end gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-white/[0.08] dark:bg-white/[0.03]">
                 <div>
-                  <label className="mb-1 block text-[10px] font-semibold uppercase text-slate-500">From</label>
+                  <label className="mb-1 block text-2xs font-semibold uppercase text-slate-500">From</label>
                   <input
                     type="date"
                     value={statementPeriod.start}
@@ -1106,7 +1106,7 @@ export const CustomersView: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[10px] font-semibold uppercase text-slate-500">To</label>
+                  <label className="mb-1 block text-2xs font-semibold uppercase text-slate-500">To</label>
                   <input
                     type="date"
                     value={statementPeriod.end}
@@ -1150,7 +1150,7 @@ export const CustomersView: React.FC = () => {
                 </div>
               </div>
               {statementData.aging && (
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 font-mono text-[11px]">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 font-mono text-2xs">
                   {[
                     ['Current', statementData.aging.current],
                     ['1–30', statementData.aging.days1To30],
@@ -1159,7 +1159,7 @@ export const CustomersView: React.FC = () => {
                     ['90+', statementData.aging.daysOver90],
                   ].map(([label, value]) => (
                     <div key={String(label)} className="surface p-2">
-                      <div className="text-[9px] uppercase text-slate-500 font-bold">{label}</div>
+                      <div className="text-2xs uppercase text-slate-500 font-bold">{label}</div>
                       <div className="font-bold text-slate-900 dark:text-white">{formatCurrency(Number(value), statementData.currencyCode || currency)}</div>
                     </div>
                   ))}

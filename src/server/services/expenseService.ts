@@ -33,7 +33,7 @@ function mapClaim(r: any) {
     category: r.category,
     description: r.description || '',
     amount: toMoneyNumber(parseDecimal4(r.amount)),
-    currencyCode: r.currency_code || 'ZMW',
+    currencyCode: r.currency_code || 'MWK',
     status: r.status,
     submittedAt: r.submitted_at,
     approvedAt: r.approved_at,
@@ -89,7 +89,7 @@ export async function createExpenseClaim(
     [
       companyId, claimNumber, claimantUserId, input.claimantName || actor.username, claimDate,
       String(input.category || 'general').trim() || 'general', input.description || null, formatDecimal4(amount4),
-      String(input.currencyCode || 'ZMW').trim() || 'ZMW', input.expenseAccountId ? Number(input.expenseAccountId) : null,
+      String(input.currencyCode || 'MWK').trim() || 'MWK', input.expenseAccountId ? Number(input.expenseAccountId) : null,
       input.receiptAttachmentId ? Number(input.receiptAttachmentId) : null, input.notes || null, actor.userId,
     ]
   );

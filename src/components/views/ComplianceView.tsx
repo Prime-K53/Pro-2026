@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAccounting } from '../../context/AccountingContext';
 import { formatCurrency } from '../../utils/currency';
+import { PageHeader, PageShell } from '../common/ui';
 import { complianceApi, ComplianceCustomerStatement, ComplianceVendor1099Row } from '../../services/complianceApi';
 import { commercialApi, ApiCustomer } from '../../services/commercialApi';
 import { Loader2, FileText, Printer, AlertTriangle } from 'lucide-react';
@@ -113,12 +114,13 @@ export const ComplianceView: React.FC = () => {
   };
 
   return (
-    <div className="p-6 space-y-6 max-w-6xl mx-auto">
+    <PageShell>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">Compliance &amp; Self-Service</h1>
-          <p className="text-xs text-slate-500 mt-0.5">Customer statements (AR) and vendor 1099-style disbursement summaries.</p>
-        </div>
+      <PageHeader
+        title="Compliance & Self-Service"
+        subtitle="Customer statements (AR) and vendor 1099-style disbursement summaries."
+        icon={<FileText className="h-5 w-5" />}
+      />
         <div className="flex items-center gap-2">
           <button onClick={handlePrintStatement} className="btn btn-secondary text-xs">
             <Printer className="w-4 h-4" /> Print
@@ -167,24 +169,24 @@ export const ComplianceView: React.FC = () => {
               </div>
               <div className="grid grid-cols-4 gap-2 text-xs text-slate-500">
                 <div>
-                  <span className="block text-[10px] uppercase font-bold">Opening Balance</span>
+                  <span className="block text-2xs uppercase font-bold">Opening Balance</span>
                   <span className="font-mono">{formatCurrency(Number(detail.openingBalance), currency)}</span>
                 </div>
                 <div>
-                  <span className="block text-[10px] uppercase font-bold">Total Invoiced</span>
+                  <span className="block text-2xs uppercase font-bold">Total Invoiced</span>
                   <span className="font-mono">{formatCurrency(Number(detail.totalInvoiced), currency)}</span>
                 </div>
                 <div>
-                  <span className="block text-[10px] uppercase font-bold">Total Paid</span>
+                  <span className="block text-2xs uppercase font-bold">Total Paid</span>
                   <span className="font-mono">{formatCurrency(Number(detail.totalPaid), currency)}</span>
                 </div>
                 <div>
-                  <span className="block text-[10px] uppercase font-bold">Total Credits</span>
+                  <span className="block text-2xs uppercase font-bold">Total Credits</span>
                   <span className="font-mono">{formatCurrency(Number(detail.totalCredits), currency)}</span>
                 </div>
               </div>
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-800/60 text-[10px] uppercase font-bold text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                <thead className="bg-slate-50 dark:bg-slate-800/60 text-2xs uppercase font-bold text-slate-500 border-b border-slate-200 dark:border-slate-800">
                   <tr>
                     <th className="px-4 py-2.5">Date</th>
                     <th className="px-4 py-2.5">Type</th>
@@ -238,7 +240,7 @@ export const ComplianceView: React.FC = () => {
             </div>
           </div>
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 text-[10px] uppercase font-bold text-slate-500 border-b border-slate-200 dark:border-slate-800">
+            <thead className="bg-slate-50 dark:bg-slate-800/60 text-2xs uppercase font-bold text-slate-500 border-b border-slate-200 dark:border-slate-800">
               <tr>
                 <th className="px-4 py-2.5">Vendor</th>
                 <th className="px-4 py-2.5 text-right">Payments</th>
@@ -276,6 +278,6 @@ export const ComplianceView: React.FC = () => {
           </table>
         </div>
       </div>
-    </div>
+    </PageShell>
   );
 };

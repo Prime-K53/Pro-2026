@@ -88,7 +88,7 @@ export async function listVendors(tx: Transaction, companyId: number) {
     balance: toMoneyNumber(parseDecimal4(r.balance)),
     balanceStr: r.balance,
     status: r.status || (r.is_active ? 'active' : 'inactive'),
-    currencyCode: r.currency_code || 'ZMW',
+    currencyCode: r.currency_code || 'MWK',
     openingBalanceBillId:
       r.opening_balance_bill_id !== null ? Number(r.opening_balance_bill_id) : null,
     notes: r.notes || '',
@@ -168,7 +168,7 @@ export async function createVendor(
         [companyId]
       );
   const currencyCode = String(
-    input.currencyCode || companyCurrencyRes?.rows[0]?.base_currency || 'ZMW'
+    input.currencyCode || companyCurrencyRes?.rows[0]?.base_currency || 'MWK'
   )
     .trim()
     .toUpperCase();
@@ -322,7 +322,7 @@ async function postVendorOpeningBalance(
   let billNumber = baseNumber;
   for (let attempt = 0; attempt < 20; attempt++) {
     const exists = await tx.query<{ id: number }>(
-      `SELECT id FROM bills WHERE company_id = $1 AND vendor_id = $2 AND bill_number = $3 LIMIT 1`,
+    `SELECT id FROM bills WHERE company_id = $1 AND vendor_id = $2 AND LOWER(bill_number) = LOWER($3) LIMIT 1`,
       [companyId, input.vendorId, billNumber]
     );
     if (exists.rows.length === 0) break;
@@ -1030,7 +1030,7 @@ export async function listBills(tx: Transaction, companyId: number, vendorId?: n
     amountPaid: toMoneyNumber(parseDecimal4(r.amount_paid)),
     balanceDue: toMoneyNumber(parseDecimal4(r.balance_due)),
     purchaseOrderId: r.purchase_order_id !== null ? Number(r.purchase_order_id) : null,
-    currencyCode: r.currency_code || 'ZMW',
+    currencyCode: r.currency_code || 'MWK',
     exchangeRate: Number(r.exchange_rate || 1),
     foreignTotal: toMoneyNumber(parseDecimal4(r.foreign_total)),
     foreignBalanceDue: toMoneyNumber(parseDecimal4(r.foreign_balance_due)),
@@ -1546,7 +1546,7 @@ export async function listBillPayments(tx: Transaction, companyId: number, vendo
     bankAccountId: Number(r.bank_account_id),
     bankAccountName: r.bank_account_name,
     checkNumber: r.check_number || '',
-    currencyCode: r.currency_code || 'ZMW',
+    currencyCode: r.currency_code || 'MWK',
     exchangeRate: Number(r.exchange_rate || 1),
     foreignAmount: toMoneyNumber(parseDecimal4(r.foreign_amount)),
     isVoided: Boolean(r.is_voided),
@@ -2147,9 +2147,9 @@ export async function createVendorCredit(
   const all = await listVendorCredits(tx, companyId, vendorId);
   const result = all.find(v => v.id === vcId)!;
   await saveRouteIdempotency(
-    tx, companyId, 'vendor_credit_create', idemKey, idem.payloadHash, 201, result, actor.userId
+    tx, companyId, 'vendor_credit_create', idemKey, idem.payloadHash, 201, { vendorCredit: result }, actor.userId
   );
-  return result;
+  return { vendorCredit: result };
 }
 
 export async function applyVendorCreditToBill(
@@ -2485,7 +2485,7 @@ export async function getVendorApProfile(
     is1099Eligible: Boolean(vendor.is_1099_eligible),
     terms: vendor.terms_label || 'Net 30',
     status: vendor.status || (vendor.is_active ? 'active' : 'inactive'),
-    currencyCode: vendor.currency_code || 'ZMW',
+    currencyCode: vendor.currency_code || 'MWK',
     vendorCategory: vendor.vendor_category || 'goods',
     isPreferred: Boolean(vendor.is_preferred),
     notes: vendor.notes || '',
@@ -2684,7 +2684,7 @@ export async function generateSupplierStatement(
     vendorEmail: vendor.email || '',
     remitToAddress: vendor.address || '',
     taxId: vendor.ein_or_ssn || '',
-    currencyCode: vendor.currency_code || 'ZMW',
+    currencyCode: vendor.currency_code || 'MWK',
     periodStart,
     periodEnd,
     openingBalance: toMoneyNumber(openingBal4),
