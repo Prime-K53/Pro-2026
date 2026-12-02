@@ -224,7 +224,7 @@ export const PayBillsModal: React.FC = () => {
           </ModalBody>
         )}
 
-        <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] px-[22px] py-3.5 dark:border-white/10">
+        <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-[22px] py-3.5 dark:border-white/10">
           <span className="modal-status">{checkedCount} bill{checkedCount === 1 ? '' : 's'} selected</span>
           <div className="flex items-center gap-2.5">
             <button type="button" onClick={() => setIsPayBillsOpen(false)} className="btn btn-secondary modal-btn-secondary">Cancel</button>

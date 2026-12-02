@@ -184,7 +184,7 @@ export const CustomerStatementModal: React.FC<CustomerStatementModalProps> = (pr
             </div>
 
             <div className="text-right">
-              <div className="text-2xl font-black text-[#0f3d63] tracking-wider">STATEMENT</div>
+              <div className="text-2xl font-black text-brand-800 tracking-wider">STATEMENT</div>
               <div className="font-mono text-body font-bold text-slate-700 mt-1">
                 Statement Date: {statementDate}
               </div>

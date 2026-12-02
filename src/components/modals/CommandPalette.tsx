@@ -239,16 +239,21 @@ export const CommandPalette: React.FC = () => {
   ).slice(0, 4);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/60 p-4 pt-20 backdrop-blur-sm">
-      <div className="modal-themed flex max-h-[80vh] w-full max-w-2xl flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]">
-        <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/60 p-4 pt-16 backdrop-blur-md sm:pt-24"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Command palette"
+    >
+      <div className="modal-themed flex max-h-[80vh] w-full max-w-2xl flex-col overflow-hidden">
+        <div className="modal-head">
           <div className="flex min-w-0 items-start gap-3">
-            <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
+            <span className="head-icon grid place-items-center">
               <Search className="h-5 w-5" strokeWidth={1.8} />
             </span>
             <div className="min-w-0">
-              <h2 className="text-[22px] leading-tight tracking-[0.2px]">Command Palette</h2>
-              <p className="mt-0.5 text-caption leading-relaxed opacity-80">
+              <h2>Command Palette</h2>
+              <p className="mt-0.5 text-caption leading-relaxed">
                 Search actions, customers, vendors, accounts and transactions
               </p>
             </div>
@@ -257,22 +262,22 @@ export const CommandPalette: React.FC = () => {
             type="button"
             onClick={() => setIsCommandPaletteOpen(false)}
             aria-label="Close"
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white transition-colors"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] transition-colors"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
         {/* Search Input */}
-        <div className="flex items-center gap-3 border-b border-[#dfe7e5] bg-[#fbfaf6] px-4 py-2.5 dark:border-white/10 dark:bg-white/[0.03]">
-          <Search className="h-4 w-4 shrink-0 text-[#5d7573] dark:text-[#8faba8]" />
+        <div className="flex items-center gap-3 border-b border-slate-200/70 bg-slate-50/80 px-4 py-2.5 dark:border-white/[0.06] dark:bg-white/[0.03]">
+          <Search className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
           <input
             ref={inputRef}
             type="text"
             value={query}
             onChange={e => setQuery(e.target.value)}
             placeholder="Type a command, transaction number, customer, vendor or account…"
-            className="border-0 bg-transparent text-body text-[#0f2b2a] placeholder:text-[#8faba8] focus:shadow-none focus:outline-none dark:text-[#e6f1ef]"
+            className="w-full border-0 bg-transparent text-body text-slate-900 placeholder:text-slate-400 focus:shadow-none focus:outline-none dark:text-slate-100"
             onKeyDown={e => {
               if (e.key === 'Escape') setIsCommandPaletteOpen(false);
             }}
@@ -281,10 +286,25 @@ export const CommandPalette: React.FC = () => {
 
         {/* Results List */}
         <div className="overflow-y-auto p-2 space-y-4 text-body">
+          {actions.length === 0 &&
+            matchingInvoices.length === 0 &&
+            matchingCustomers.length === 0 &&
+            matchingVendors.length === 0 &&
+            matchingItems.length === 0 &&
+            matchingAccounts.length === 0 && (
+              <div className="px-4 py-10 text-center">
+                <div className="text-body font-semibold text-slate-700 dark:text-slate-200">
+                  No matches for “{query}”
+                </div>
+                <p className="mt-1 text-caption text-slate-500 dark:text-slate-400">
+                  Try an invoice number, customer, vendor, account code or action name.
+                </p>
+              </div>
+            )}
           {/* Quick Actions */}
           {actions.length > 0 && (
             <div>
-              <div className="px-3 py-1 text-2xs font-bold text-slate-400 uppercase tracking-wider">
+              <div className="section-eyebrow px-3 py-1">
                 Quick Actions
               </div>
               <div className="space-y-1">
@@ -294,10 +314,10 @@ export const CommandPalette: React.FC = () => {
                     <button
                       key={act.id}
                       onClick={act.handler}
-                      className="w-full flex items-center justify-between px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-left transition-colors group"
+                      className="group flex w-full items-center justify-between rounded-lg px-3 py-2 text-left transition-colors hover:bg-brand-50/70 dark:hover:bg-white/[0.06]"
                     >
                       <div className="flex items-center gap-3">
-                        <div className="w-7 h-7 rounded-md bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 group-hover:bg-amber-400 group-hover:text-slate-950 transition-colors">
+                        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-500 transition-colors group-hover:bg-brand-600 group-hover:text-white dark:bg-white/[0.06] dark:text-slate-300">
                           <Icon className="w-4 h-4" />
                         </div>
                         <div>
@@ -307,7 +327,7 @@ export const CommandPalette: React.FC = () => {
                           <div className="text-2xs text-slate-500">{act.subtitle}</div>
                         </div>
                       </div>
-                      <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-slate-600 dark:group-hover:text-slate-300 transition-colors" />
+                      <ArrowRight className="h-4 w-4 text-slate-300 transition-all group-hover:translate-x-0.5 group-hover:text-brand-600 dark:text-slate-600 dark:group-hover:text-brand-400" />
                     </button>
                   );
                 })}
@@ -318,7 +338,7 @@ export const CommandPalette: React.FC = () => {
           {/* Invoices */}
           {matchingInvoices.length > 0 && (
             <div>
-              <div className="px-3 py-1 text-2xs font-bold text-slate-400 uppercase tracking-wider">
+              <div className="section-eyebrow px-3 py-1">
                 Invoices
               </div>
               <div className="space-y-1">
@@ -331,7 +351,7 @@ export const CommandPalette: React.FC = () => {
                         setCurrentView('invoices');
                         setIsCommandPaletteOpen(false);
                       }}
-                      className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-left"
+                      className="flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-left transition-colors hover:bg-brand-50/70 dark:hover:bg-white/[0.06]"
                     >
                       <div className="flex items-center gap-2">
                         <FileText className="w-3.5 h-3.5 text-blue-500" />
@@ -351,7 +371,7 @@ export const CommandPalette: React.FC = () => {
           {/* Customers */}
           {matchingCustomers.length > 0 && (
             <div>
-              <div className="px-3 py-1 text-2xs font-bold text-slate-400 uppercase tracking-wider">
+              <div className="section-eyebrow px-3 py-1">
                 Customers
               </div>
               <div className="space-y-1">
@@ -381,7 +401,7 @@ export const CommandPalette: React.FC = () => {
           {/* Vendors */}
           {matchingVendors.length > 0 && (
             <div>
-              <div className="px-3 py-1 text-2xs font-bold text-slate-400 uppercase tracking-wider">
+              <div className="section-eyebrow px-3 py-1">
                 Vendors
               </div>
               <div className="space-y-1">
@@ -407,10 +427,40 @@ export const CommandPalette: React.FC = () => {
             </div>
           )}
 
+          {/* Inventory Items */}
+          {matchingItems.length > 0 && (
+            <div>
+              <div className="section-eyebrow px-3 py-1">
+                Inventory Items
+              </div>
+              <div className="space-y-1">
+                {matchingItems.map(item => (
+                  <button
+                    key={item.id}
+                    onClick={() => {
+                      setCurrentView('inventory');
+                      setIsCommandPaletteOpen(false);
+                    }}
+                    className="flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-left transition-colors hover:bg-brand-50/70 dark:hover:bg-white/[0.06]"
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Package className="h-3.5 w-3.5 shrink-0 text-brand-500" aria-hidden="true" />
+                      <span className="font-mono font-bold text-slate-500 dark:text-slate-400">{item.sku}</span>
+                      <span className="truncate font-medium">{item.name}</span>
+                    </div>
+                    <div className="shrink-0 font-mono font-semibold tabular-nums">
+                      {formatCurrency(item.salesPrice, currency)}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Chart of Accounts */}
           {matchingAccounts.length > 0 && (
             <div>
-              <div className="px-3 py-1 text-2xs font-bold text-slate-400 uppercase tracking-wider">
+              <div className="section-eyebrow px-3 py-1">
                 Chart of Accounts
               </div>
               <div className="space-y-1">
@@ -439,10 +489,10 @@ export const CommandPalette: React.FC = () => {
         </div>
 
         {/* Footer shortcuts helper */}
-        <div className="modal-foot flex items-center justify-between gap-3 border-t border-[#dfe7e5] bg-[#fbfaf6] px-4 py-2.5 text-2xs text-[#5d7573] dark:border-white/10 dark:bg-white/[0.03] dark:text-[#8faba8]">
+        <div className="modal-foot flex items-center justify-between gap-3 px-4 py-2.5 text-2xs text-slate-500 dark:text-slate-400">
           <div className="flex items-center gap-2">
             <span>Navigation</span>
-            <kbd className="rounded border border-[#dfe7e5] bg-white px-1 text-2xs dark:border-white/10 dark:bg-[#0e2425]">Esc to close</kbd>
+            <kbd className="menu-kbd">Esc to close</kbd>
           </div>
           <span>Global index</span>
         </div>

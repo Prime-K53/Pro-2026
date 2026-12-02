@@ -108,8 +108,8 @@ const SearchDropdown: React.FC<{
   };
 
   return (
-    <div className="relative flex h-[34px] items-center gap-2 rounded-[9px] border border-[#dfe7e5] bg-white px-2.5 focus-within:border-[#14706b] focus-within:ring-[3px] focus-within:ring-[#e3f1ef] dark:border-white/10 dark:bg-[#0e2425] dark:focus-within:ring-[#14706b]/30">
-      <span className="whitespace-nowrap text-2xs font-semibold uppercase tracking-[0.1em] text-[#14706b] dark:text-[#2aa39b]">
+    <div className="relative flex h-[34px] items-center gap-2 rounded-[9px] border border-slate-200 bg-white px-2.5 focus-within:border-brand-600 focus-within:ring-[3px] focus-within:ring-slate-100 dark:border-white/10 dark:bg-slate-900 dark:focus-within:ring-brand-600/30">
+      <span className="whitespace-nowrap text-2xs font-semibold uppercase tracking-[0.1em] text-brand-700 dark:text-brand-600">
         {label}
       </span>
       <input
@@ -135,7 +135,7 @@ const SearchDropdown: React.FC<{
           }
           if (e.key === 'Escape') setOpen(false);
         }}
-        className="w-full min-w-0 flex-1 border-0 bg-transparent px-0 py-1.5 text-body text-[#0f2b2a] outline-none placeholder:text-[#5d7573] focus:ring-0 dark:text-[#e6f1ef]"
+        className="w-full min-w-0 flex-1 border-0 bg-transparent px-0 py-1.5 text-body text-slate-900 outline-none placeholder:text-slate-600 focus:ring-0 dark:text-white"
       />
       {open && (
         <div className="absolute left-0 right-0 top-full z-30 mt-1 max-h-56 overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-pop dark:border-white/10 dark:bg-slate-900">
@@ -765,7 +765,7 @@ export const NewInvoiceModal: React.FC = () => {
       beforeClose={beforeClose}
       size="4xl"
       titleId="invoice-modal-title"
-      className="inv-modal !max-w-[1020px] !rounded-[18px] !border-[#dfe7e5] !bg-white !shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:!border-white/10 dark:!bg-[#0e2425]"
+      className="inv-modal !max-w-[1020px] !rounded-[18px] !border-slate-200 !bg-white !shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:!border-white/10 dark:!bg-slate-900"
     >
       <style>{`
         .inv-modal{--teal:#0f4c4a;--teal2:#14706b;--teal-soft:#e3f1ef;--amber:#d99a1c;--amber-soft:#fbf1d9;--paper:#fbfaf6;--surface:#fff;--ink:#0f2b2a;--mute:#5d7573;--line:#dfe7e5;--green:#0e8a5f;--red:#c0392b;}
@@ -991,21 +991,21 @@ export const NewInvoiceModal: React.FC = () => {
             <span className="h-px flex-1 bg-slate-200 dark:bg-white/[0.08]" />
           </div>
 
-          <div className="flex items-center gap-2.5 rounded-[12px] border border-[#d99a1c] bg-[linear-gradient(90deg,#fbf1d9_0%,#e3f1ef_100%)] p-2 pl-3.5 dark:bg-[linear-gradient(90deg,rgba(232,177,60,0.15)_0%,rgba(42,163,155,0.15)_100%)]">
-            <Sparkles className="h-4 w-4 shrink-0 text-[#d99a1c]" />
+          <div className="flex items-center gap-2.5 rounded-[12px] border border-amber-500 bg-[linear-gradient(90deg,#fbf1d9_0%,#e3f1ef_100%)] p-2 pl-3.5 dark:bg-[linear-gradient(90deg,rgba(232,177,60,0.15)_0%,rgba(42,163,155,0.15)_100%)]">
+            <Sparkles className="h-4 w-4 shrink-0 text-amber-700" />
             <input
               value={assistInput}
               aria-label="AI assist"
               onChange={e => setAssistInput(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); askAssist(); } }}
               placeholder={'AI assist — e.g. “50 A4 flyers, full colour”'}
-              className="min-w-0 flex-1 border-0 bg-transparent text-[13.5px] text-[#0f2b2a] placeholder:text-[#5d7573] focus:outline-none dark:text-[#e6f1ef]"
+              className="min-w-0 flex-1 border-0 bg-transparent text-[13.5px] text-slate-900 placeholder:text-slate-600 focus:outline-none dark:text-white"
             />
             <button
               type="button"
               onClick={askAssist}
               disabled={assistBusy}
-              className="inline-flex h-8 items-center rounded-[11px] border border-[#b9810f] bg-[linear-gradient(180deg,#f1c35a,#d99a1c)] px-3.5 text-body font-semibold text-[#2d1f00] shadow-[0_2px_0_#b9810f] transition-transform active:translate-y-px disabled:opacity-45 disabled:shadow-none"
+              className="inline-flex h-8 items-center rounded-[11px] border border-amber-500 bg-[linear-gradient(180deg,#f1c35a,#d99a1c)] px-3.5 text-body font-semibold text-amber-800 shadow-[0_2px_0_#b9810f] transition-transform active:translate-y-px disabled:opacity-45 disabled:shadow-none"
             >
               {assistBusy ? '…' : 'Ask'}
             </button>
@@ -1020,7 +1020,7 @@ export const NewInvoiceModal: React.FC = () => {
             <button
               type="button"
               onClick={() => setQuickPrintOpen(true)}
-              className="inline-flex h-[34px] items-center gap-[7px] rounded-full border border-[#dfe7e5] bg-white px-[13px] text-body font-medium text-[#0f2b2a] transition-colors hover:border-[#14706b] hover:bg-[#e3f1ef] dark:border-white/10 dark:bg-[#0e2425] dark:text-[#e6f1ef] dark:hover:bg-[#123433]"
+              className="inline-flex h-[34px] items-center gap-[7px] rounded-full border border-slate-200 bg-white px-[13px] text-body font-medium text-slate-900 transition-colors hover:border-brand-600 hover:bg-brand-50 dark:border-white/10 dark:bg-slate-900 dark:text-white dark:hover:bg-brand-800"
             >
               <Copy className="h-3.5 w-3.5" /> Quick Photocopy / Print
             </button>
@@ -1029,11 +1029,11 @@ export const NewInvoiceModal: React.FC = () => {
               onClick={() => { setMode(m => (m === 'ai' ? 'manual' : 'ai')); }}
               className={`inline-flex h-[34px] items-center gap-[7px] rounded-full border px-[13px] text-body font-medium transition-colors ${
                 mode === 'ai'
-                  ? 'border-[#d99a1c] bg-[linear-gradient(120deg,#fbf1d9_0%,#e3f1ef_100%)] text-[#0f2b2a] dark:bg-[linear-gradient(120deg,rgba(232,177,60,0.15)_0%,rgba(42,163,155,0.15)_100%)] dark:text-[#e6f1ef]'
-                  : 'border-[#dfe7e5] bg-white text-[#0f2b2a] hover:border-[#14706b] hover:bg-[#e3f1ef] dark:border-white/10 dark:bg-[#0e2425] dark:text-[#e6f1ef]'
+                  ? 'border-amber-500 bg-[linear-gradient(120deg,#fbf1d9_0%,#e3f1ef_100%)] text-slate-900 dark:bg-[linear-gradient(120deg,rgba(232,177,60,0.15)_0%,rgba(42,163,155,0.15)_100%)] dark:text-white'
+                  : 'border-slate-200 bg-white text-slate-900 hover:border-brand-600 hover:bg-brand-50 dark:border-white/10 dark:bg-slate-900 dark:text-white'
               }`}
             >
-              <Sparkles className="h-3.5 w-3.5 text-[#d99a1c]" /> AI Invoice
+              <Sparkles className="h-3.5 w-3.5 text-amber-700" /> AI Invoice
             </button>
           </div>
 
@@ -1289,42 +1289,42 @@ export const NewInvoiceModal: React.FC = () => {
               )}
             </div>
 
-            <div className="relative rounded-[14px] border border-[#dfe7e5] bg-[#fbfaf6] px-[18px] pb-[18px] pt-4 dark:border-white/10 dark:bg-[#0b1f20]">
-              <span className="absolute -left-2 h-3.5 w-3.5 rounded-full border border-[#dfe7e5] bg-white dark:border-white/10 dark:bg-[#0e2425]" style={{ top: 'calc(100% - 78px)', clipPath: 'inset(0 0 0 50%)' }} />
-              <span className="absolute -right-2 h-3.5 w-3.5 rounded-full border border-[#dfe7e5] bg-white dark:border-white/10 dark:bg-[#0e2425]" style={{ top: 'calc(100% - 78px)', clipPath: 'inset(0 50% 0 0)' }} />
+            <div className="relative rounded-[14px] border border-slate-200 bg-slate-50 px-[18px] pb-[18px] pt-4 dark:border-white/10 dark:bg-slate-900">
+              <span className="absolute -left-2 h-3.5 w-3.5 rounded-full border border-slate-200 bg-white dark:border-white/10 dark:bg-slate-900" style={{ top: 'calc(100% - 78px)', clipPath: 'inset(0 0 0 50%)' }} />
+              <span className="absolute -right-2 h-3.5 w-3.5 rounded-full border border-slate-200 bg-white dark:border-white/10 dark:bg-slate-900" style={{ top: 'calc(100% - 78px)', clipPath: 'inset(0 50% 0 0)' }} />
               {!isForeign && (
                 <>
-                  <div className="flex justify-between py-1 text-body text-[#5d7573] dark:text-[#8faba8]">
+                  <div className="flex justify-between py-1 text-body text-slate-600 dark:text-slate-500">
                     <span>Cost of Sales</span>
-                    <span className="font-mono font-medium tabular-nums text-[#0f2b2a] dark:text-[#e6f1ef]">
+                    <span className="font-mono font-medium tabular-nums text-slate-900 dark:text-white">
                       {costKnown ? fmt(cost) : 'Unavailable'}
                     </span>
                   </div>
-                  <div className="flex justify-between py-1 text-body text-[#5d7573] dark:text-[#8faba8]">
+                  <div className="flex justify-between py-1 text-body text-slate-600 dark:text-slate-500">
                     <span>Gross Profit</span>
-                    <span className={`font-mono font-medium tabular-nums ${costKnown ? 'text-[#0e8a5f] dark:text-[#3ccf97]' : 'text-[#5d7573]'}`}>
+                    <span className={`font-mono font-medium tabular-nums ${costKnown ? 'text-emerald-600 dark:text-emerald-500' : 'text-slate-600'}`}>
                       {costKnown && grossProfit != null ? fmt(grossProfit) : 'Unavailable'}
                     </span>
                   </div>
                   {!costKnown && (
-                    <div className="pb-2 pt-0.5 text-2xs text-[#5d7573] dark:text-[#8faba8]">
+                    <div className="pb-2 pt-0.5 text-2xs text-slate-600 dark:text-slate-500">
                       Cost unavailable for one or more lines; profit is not shown until authoritative costing is known.
                     </div>
                   )}
                 </>
               )}
               {isForeign && (
-                <div className="pb-2 pt-0.5 text-2xs text-[#5d7573] dark:text-[#8faba8]">
+                <div className="pb-2 pt-0.5 text-2xs text-slate-600 dark:text-slate-500">
                   Server computes cost and margin for {currency} invoices.
                 </div>
               )}
-              <div className="flex justify-between py-1 text-body text-[#5d7573] dark:text-[#8faba8]">
+              <div className="flex justify-between py-1 text-body text-slate-600 dark:text-slate-500">
                 <span>Sales Tax ({isExempt ? 0 : taxPercent}%)</span>
-                <span className="font-mono font-medium tabular-nums text-[#0f2b2a] dark:text-[#e6f1ef]">{fmt(taxAmount)}</span>
+                <span className="font-mono font-medium tabular-nums text-slate-900 dark:text-white">{fmt(taxAmount)}</span>
               </div>
-              <div className="mt-3.5 flex items-end justify-between border-t-2 border-dashed border-[#dfe7e5] pt-3.5 dark:border-white/10">
-                <span className="text-2xs font-semibold uppercase tracking-[0.14em] text-[#14706b] dark:text-[#2aa39b]">Total Due</span>
-                <span className="text-[34px] leading-none tabular-nums text-[#0f4c4a] dark:text-[#e6f1ef]" style={{ fontFamily: "'DM Serif Display', serif", fontVariantNumeric: 'tabular-nums' }}>{fmt(total)}</span>
+              <div className="mt-3.5 flex items-end justify-between border-t-2 border-dashed border-slate-200 pt-3.5 dark:border-white/10">
+                <span className="text-2xs font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-brand-600">Total Due</span>
+                <span className="text-[34px] leading-none tabular-nums text-brand-700 dark:text-white" style={{ fontFamily: "'DM Serif Display', serif", fontVariantNumeric: 'tabular-nums' }}>{fmt(total)}</span>
               </div>
             </div>
           </div>
@@ -1337,16 +1337,16 @@ export const NewInvoiceModal: React.FC = () => {
         </div>
       )}
 
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] bg-white px-[22px] py-3.5 dark:border-white/10 dark:bg-[#0e2425]">
-        <span className="mr-auto flex items-center gap-2 text-caption text-[#5d7573] dark:text-[#8faba8]">
-          <i className="h-2 w-2 rounded-full bg-[#d99a1c]" />
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-[22px] py-3.5 dark:border-white/10 dark:bg-slate-900">
+        <span className="mr-auto flex items-center gap-2 text-caption text-slate-600 dark:text-slate-500">
+          <i className="h-2 w-2 rounded-full bg-amber-500" />
           {loading ? 'Loading customers & items…' : companyProfile?.name || 'Company'}
         </span>
         <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={beforeClose}
-            className="inline-flex h-8 items-center gap-2 rounded-[11px] border border-[#dfe7e5] bg-white px-[18px] text-body font-semibold text-[#0f2b2a] transition-colors hover:border-[#14706b] active:translate-y-px dark:border-white/10 dark:bg-[#0e2425] dark:text-[#e6f1ef]"
+            className="inline-flex h-8 items-center gap-2 rounded-[11px] border border-slate-200 bg-white px-[18px] text-body font-semibold text-slate-900 transition-colors hover:border-brand-600 active:translate-y-px dark:border-white/10 dark:bg-slate-900 dark:text-white"
           >
             Cancel
           </button>
@@ -1355,7 +1355,7 @@ export const NewInvoiceModal: React.FC = () => {
               type="button"
               onClick={() => handleSave(true)}
               disabled={saveDisabled || !bankAccountId}
-              className="inline-flex h-8 items-center gap-2 rounded-[11px] border border-[#b9810f] bg-[linear-gradient(180deg,#f1c35a,#d99a1c)] px-[18px] text-body font-semibold text-[#2d1f00] shadow-[0_2px_0_#b9810f] transition-transform active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
+              className="inline-flex h-8 items-center gap-2 rounded-[11px] border border-amber-500 bg-[linear-gradient(180deg,#f1c35a,#d99a1c)] px-[18px] text-body font-semibold text-amber-800 shadow-[0_2px_0_#b9810f] transition-transform active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
             >
               Save &amp; Pay
             </button>
@@ -1364,7 +1364,7 @@ export const NewInvoiceModal: React.FC = () => {
             type="button"
             onClick={() => (isEstimate ? submitEstimate() : handleSave(false))}
             disabled={saveDisabled}
-            className="inline-flex h-8 items-center gap-2 rounded-[11px] border border-[#0f4c4a] bg-[linear-gradient(180deg,#14706b,#0f4c4a)] px-[18px] text-body font-semibold text-white shadow-[0_2px_0_rgba(0,0,0,0.25)] transition-transform active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
+            className="inline-flex h-8 items-center gap-2 rounded-[11px] border border-brand-600 bg-[linear-gradient(180deg,#14706b,#0f4c4a)] px-[18px] text-body font-semibold text-white shadow-[0_2px_0_rgba(0,0,0,0.25)] transition-transform active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
           >
             {isEstimate ? 'Save Estimate' : isReceiptDefault ? 'Save Receipt' : 'Save & Finalise'}
           </button>

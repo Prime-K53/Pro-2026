@@ -322,8 +322,8 @@ export const QuotesView: React.FC = () => {
       {/* Detail drawer */}
       {detail && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm" onClick={() => setDetail(null)}>
-          <div role="dialog" aria-modal="true" aria-label="Quote details" className="modal-themed w-full max-w-2xl overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]" onClick={e => e.stopPropagation()}>
-            <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+          <div role="dialog" aria-modal="true" aria-label="Quote details" className="modal-themed w-full max-w-2xl overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-slate-900" onClick={e => e.stopPropagation()}>
+            <div className="modal-head flex items-start justify-between gap-3 border-b border-slate-200 px-[22px] py-4 dark:border-white/10">
               <div className="flex min-w-0 items-start gap-3">
                 <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
                   <FileText className="h-5 w-5" strokeWidth={1.8} />
@@ -350,7 +350,7 @@ export const QuotesView: React.FC = () => {
               <div className="space-y-3">
                 <div className="modal-section-title"><span>Version history</span></div>
                 {detail.versions.map(v => (
-                  <div key={v.id} className={`rounded-xl border p-3 ${v.version_no === detail.quote.current_version ? 'border-[#14706b] dark:border-[#2aa39b]' : 'border-[#dfe7e5] dark:border-white/10'}`}>
+                  <div key={v.id} className={`rounded-xl border p-3 ${v.version_no === detail.quote.current_version ? 'border-brand-600 dark:border-brand-500' : 'border-slate-200 dark:border-white/10'}`}>
                     <div className="flex items-center justify-between">
                       <span className="font-semibold">v{v.version_no}</span>
                       <span className="font-mono font-semibold tabular-nums">{formatCurrency(Number(v.total), currency)}</span>
@@ -358,7 +358,7 @@ export const QuotesView: React.FC = () => {
                     <div className="mt-1 divide-y divide-dashed divide-[#dfe7e5] dark:divide-white/10">
                       {(v.lines || []).map((l, i) => (
                         <div key={i} className="flex justify-between py-0.5">
-                          <span className="text-[#5d7573] dark:text-[#8faba8]">{l.description} × {l.quantity}</span>
+                          <span className="text-slate-600 dark:text-slate-500">{l.description} × {l.quantity}</span>
                           <span className="font-mono tabular-nums">{formatCurrency(Number(l.amount), currency)}</span>
                         </div>
                       ))}
@@ -389,7 +389,7 @@ export const QuotesView: React.FC = () => {
               )}
 
             </div>
-            <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] px-[22px] py-3.5 dark:border-white/10">
+            <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-[22px] py-3.5 dark:border-white/10">
               <span className="modal-status">{detail.versions.length} version{detail.versions.length === 1 ? '' : 's'}</span>
               <div className="flex flex-wrap items-center gap-2.5">
                 <button onClick={handlePreviewPdf} disabled={busy} className="btn btn-secondary modal-btn-secondary">

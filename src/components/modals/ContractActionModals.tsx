@@ -37,7 +37,7 @@ const ModalFrame: React.FC<{
       <ModalHeader title={title} subtitle={subtitle} icon={icon} onClose={onClose} titleId={titleId} />
       <div className="min-h-0 flex-1 overflow-y-auto p-5 text-body">{children}</div>
       {footer && (
-        <div className="modal-foot flex flex-wrap items-center justify-end gap-3 border-t border-[#dfe7e5] px-[22px] py-3.5 dark:border-white/10">
+        <div className="modal-foot flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 px-[22px] py-3.5 dark:border-white/10">
           {footer}
         </div>
       )}

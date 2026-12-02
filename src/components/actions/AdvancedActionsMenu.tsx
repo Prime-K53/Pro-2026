@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Loader2, MoreHorizontal, X } from 'lucide-react';
 import { useAccounting } from '../../context/AccountingContext';
@@ -42,7 +42,7 @@ export function AdvancedActionsMenu<TRecord = unknown>({
   hideTrigger = false,
 }: AdvancedActionsMenuViewProps<TRecord>) {
   const { companyProfile, triggerShortcutNotice } = useAccounting();
-  const isMidnight = companyProfile.theme === 'midnight';
+  const isDark = companyProfile.theme === 'dark';
   const [open, setOpen] = useState(false);
   const [coords, setCoords] = useState<{ top: number; left: number; openUp: boolean; maxHeight: number }>({
     top: 0,
@@ -305,9 +305,9 @@ export function AdvancedActionsMenu<TRecord = unknown>({
       >
         <div
           ref={confirmDialogRef}
-          className="modal-themed w-full max-w-md overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]"
+          className="modal-themed w-full max-w-md overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-slate-900"
         >
-          <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+          <div className="modal-head flex items-start justify-between gap-3 border-b border-slate-200 px-[22px] py-4 dark:border-white/10">
             <div className="min-w-0">
               <h2 className="text-[22px] leading-tight tracking-[0.2px]">{confirmation.title}</h2>
               <p className="mt-0.5 text-caption leading-relaxed opacity-80">Confirm this action to continue</p>
@@ -323,9 +323,9 @@ export function AdvancedActionsMenu<TRecord = unknown>({
           </div>
 
           <div className="space-y-3 p-5 text-body">
-            <p className="whitespace-pre-wrap text-[#0f2b2a] dark:text-[#e6f1ef]">{confirmation.message}</p>
+            <p className="whitespace-pre-wrap text-slate-900 dark:text-white">{confirmation.message}</p>
             {confirmation.impactSummary && (
-              <p className="modal-paper p-3 text-2xs text-[#5d7573] dark:text-[#8faba8]">{confirmation.impactSummary}</p>
+              <p className="modal-paper p-3 text-2xs text-slate-600 dark:text-slate-500">{confirmation.impactSummary}</p>
             )}
             {requiresReason && (
               <div className="space-y-1">
@@ -349,7 +349,7 @@ export function AdvancedActionsMenu<TRecord = unknown>({
             )}
           </div>
 
-          <div className="modal-foot flex flex-wrap items-center justify-end gap-2.5 border-t border-[#dfe7e5] px-[22px] py-3.5 dark:border-white/10">
+          <div className="modal-foot flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-200 px-[22px] py-3.5 dark:border-white/10">
             <button
               ref={confirmCancelRef}
               type="button"
@@ -411,10 +411,10 @@ export function AdvancedActionsMenu<TRecord = unknown>({
           }}
           className={`inline-flex items-center justify-center w-7 h-7 rounded-md border transition-colors cursor-pointer ${
             open
-              ? isMidnight
+              ? isDark
                 ? 'bg-slate-700 border-slate-500 text-white'
                 : 'bg-slate-200 border-slate-400 text-slate-900'
-              : isMidnight
+              : isDark
               ? 'bg-slate-800/80 border-slate-700 text-slate-300 hover:bg-slate-700 hover:text-white'
               : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
           }`}
@@ -440,16 +440,16 @@ export function AdvancedActionsMenu<TRecord = unknown>({
               zIndex: 9999,
             }}
             className={`w-[260px] overflow-y-auto overscroll-contain rounded-lg border shadow-xl py-1 text-xs ${
-              isMidnight ? 'bg-slate-800 border-slate-700 text-slate-200' : 'bg-white border-slate-200 text-slate-700'
+              isDark ? 'bg-slate-800 border-slate-700 text-slate-200' : 'bg-white border-slate-200 text-slate-700'
             }`}
           >
             {grouped.map((group, gi) => (
               <div key={group.key} role="group" aria-label={group.label || group.key}>
                 {gi > 0 && (
-                  <div className={`my-1 border-t ${isMidnight ? 'border-slate-700' : 'border-slate-100'}`} />
+                  <div className={`my-1 border-t ${isDark ? 'border-slate-700' : 'border-slate-100'}`} />
                 )}
                 {group.label && (
-                  <div className={`px-3 pt-1 pb-0.5 text-2xs font-bold uppercase tracking-wider ${isMidnight ? 'text-slate-400' : 'text-slate-500'}`}>
+                  <div className={`px-3 pt-1 pb-0.5 text-2xs font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                     {group.label}
                   </div>
                 )}
@@ -482,10 +482,10 @@ export function AdvancedActionsMenu<TRecord = unknown>({
                         disabled
                           ? 'opacity-50 cursor-not-allowed'
                           : danger
-                          ? isMidnight
+                          ? isDark
                             ? 'text-rose-400 hover:bg-rose-950/50 cursor-pointer'
                             : 'text-rose-600 hover:bg-rose-50 cursor-pointer'
-                          : isMidnight
+                          : isDark
                           ? 'hover:bg-slate-700/80 text-slate-200 cursor-pointer'
                           : 'hover:bg-slate-100 text-slate-700 cursor-pointer'
                       }`}

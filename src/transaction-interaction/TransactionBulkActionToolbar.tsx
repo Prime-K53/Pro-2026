@@ -221,8 +221,8 @@ export function TransactionBulkActionToolbar<TRecord = unknown>({
           if (e.target === e.currentTarget) closeConfirm({ confirmed: false });
         }}
       >
-        <div className="modal-themed w-full max-w-md overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]">
-          <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+        <div className="modal-themed w-full max-w-md overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-slate-900">
+          <div className="modal-head flex items-start justify-between gap-3 border-b border-slate-200 px-[22px] py-4 dark:border-white/10">
             <div className="min-w-0">
               <h2 className="text-[22px] leading-tight tracking-[0.2px]">{confirmation.title}</h2>
               <p className="mt-0.5 text-caption leading-relaxed opacity-80">
@@ -239,11 +239,11 @@ export function TransactionBulkActionToolbar<TRecord = unknown>({
             </button>
           </div>
           <div className="space-y-3 p-5 text-body">
-            <p className="whitespace-pre-wrap text-[#0f2b2a] dark:text-[#e6f1ef]">
+            <p className="whitespace-pre-wrap text-slate-900 dark:text-white">
               {confirmation.message}
             </p>
             {confirmation.impactSummary && (
-              <p className="modal-paper p-3 text-2xs text-[#5d7573] dark:text-[#8faba8]">{confirmation.impactSummary}</p>
+              <p className="modal-paper p-3 text-2xs text-slate-600 dark:text-slate-500">{confirmation.impactSummary}</p>
             )}
             {confirmation.requireReason && (
               <div className="space-y-1">
@@ -265,7 +265,7 @@ export function TransactionBulkActionToolbar<TRecord = unknown>({
               </div>
             )}
           </div>
-          <div className="modal-foot flex flex-wrap items-center justify-end gap-2.5 border-t border-[#dfe7e5] px-[22px] py-3.5 dark:border-white/10">
+          <div className="modal-foot flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-200 px-[22px] py-3.5 dark:border-white/10">
             <button
               type="button"
               onClick={() => closeConfirm({ confirmed: false })}

@@ -111,7 +111,7 @@ export const TwoFactorSetup: React.FC = () => {
   };
 
   return (
-    <div className="bg-white dark:bg-[#0e2425] rounded-lg shadow p-6 max-w-lg dark:border dark:border-white/10">
+    <div className="bg-white dark:bg-slate-900 rounded-lg shadow p-6 max-w-lg dark:border dark:border-white/10">
       <div className="flex items-center gap-2 mb-4">
         <Shield className="w-6 h-6 text-brand-500" />
         <h2 className="text-xl font-semibold dark:text-white">Two-Factor Authentication</h2>
@@ -174,7 +174,7 @@ export const TwoFactorSetup: React.FC = () => {
               type="text"
               value={verifyCode}
               onChange={(e) => setVerifyCode(e.target.value)}
-              className="w-full border border-slate-300 dark:border-white/15 rounded px-3 py-2 bg-white dark:bg-[#0e2425]"
+              className="w-full border border-slate-300 dark:border-white/15 rounded px-3 py-2 bg-white dark:bg-slate-900"
               placeholder="000000"
               maxLength={6}
             />

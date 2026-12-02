@@ -7,18 +7,20 @@ import { useCompanyIdentity } from '../../hooks/useCompanyIdentity';
 import { useResponsiveHeader } from '../../hooks/useResponsiveHeader';
 import { CompanyContext } from './header/CompanyContext';
 import { GlobalSearch } from './header/GlobalSearch';
+import { NotificationsBell } from './header/NotificationsBell';
 import { PrimaryNavigation } from './header/PrimaryNavigation';
 import { QuickActionsBar } from './header/QuickActionsBar';
 import { UserProfileMenu } from './header/UserProfileMenu';
 import { appDialog } from '../../design-system';
 
 /**
- * Application header.
+ * Application top bar.
  *
- * The primary row carries identity, navigation, search and the account menu.
- * The secondary toolbar carries the quick actions and authoritative company
- * context. All commands are routed through the metadata-driven action
- * dispatcher below so the original handlers remain the single implementation.
+ * A single 52px row carries identity, navigation, search, the create split
+ * button and the account menu. The company control is the authoritative source
+ * for company and financial-period context; the status bar deliberately does not
+ * repeat it. All commands route through the metadata-driven action dispatcher
+ * below so the original handlers remain the single implementation.
  */
 export const AppHeader: React.FC = () => {
   const { activeCompany } = useAuth();
@@ -195,7 +197,7 @@ export const AppHeader: React.FC = () => {
       : 'Collapse navigation sidebar';
 
   return (
-    <header className="app-header no-print select-none" data-header-tier={tier}>
+    <header className="app-topbar no-print select-none" data-header-tier={tier}>
       <input
         type="file"
         ref={fileInputRef}
@@ -206,8 +208,8 @@ export const AppHeader: React.FC = () => {
         tabIndex={-1}
       />
 
-      <div className="app-header-primary">
-        <div className="app-header-left">
+      <div className="app-topbar-row">
+        <div className="app-topbar-left">
           <button
             type="button"
             className="hdr-icon-btn hdr-nav-toggle"
@@ -245,13 +247,29 @@ export const AppHeader: React.FC = () => {
           />
         </div>
 
-        <div className="app-header-right">
+        <div className="app-topbar-right">
+          <CompanyContext
+            company={companyIdentity.company}
+            loading={companyIdentity.loading}
+            error={companyIdentity.error}
+            fallbackName={activeCompany?.name}
+          />
+          <QuickActionsBar
+            tier={tier}
+            openMenuId={openMenuId}
+            onOpenChange={setOpenMenuId}
+            onAction={runAction}
+          />
           <GlobalSearch
             tier={tier}
             onOpen={() => {
               setOpenMenuId(null);
               setIsCommandPaletteOpen(true);
             }}
+          />
+          <NotificationsBell
+            open={openMenuId === 'bell'}
+            onOpenChange={open => setOpenMenuId(open ? 'bell' : null)}
           />
           <span className="hdr-divider" aria-hidden="true" />
           <UserProfileMenu
@@ -260,21 +278,6 @@ export const AppHeader: React.FC = () => {
             onPrint={handlePrint}
           />
         </div>
-      </div>
-
-      <div className="app-header-toolbar">
-        <QuickActionsBar
-          tier={tier}
-          openMenuId={openMenuId}
-          onOpenChange={setOpenMenuId}
-          onAction={runAction}
-        />
-        <CompanyContext
-          company={companyIdentity.company}
-          loading={companyIdentity.loading}
-          error={companyIdentity.error}
-          fallbackName={activeCompany?.name}
-        />
       </div>
     </header>
   );

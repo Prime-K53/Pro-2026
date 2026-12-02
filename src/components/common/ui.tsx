@@ -334,7 +334,7 @@ export const PageShell: React.FC<{
   children: React.ReactNode;
   className?: string;
 }> = ({ children, className = '' }) => (
-  <div className={`mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6 ${className}`}>
+  <div className={`page-shell mx-auto w-full max-w-[1440px] space-y-6 px-4 py-5 sm:px-6 sm:py-6 lg:px-8 ${className}`}>
     {children}
   </div>
 );
@@ -345,30 +345,45 @@ export const PageHeader: React.FC<{
   icon?: React.ReactNode;
   actions?: React.ReactNode;
 }> = ({ title, subtitle, icon, actions }) => (
-  <div className="flex flex-wrap items-start justify-between gap-4">
-    <div className="min-w-0">
-      <div className="flex items-center gap-2.5">
-        {icon && (
-          <span
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600 ring-1 ring-brand-100 ring-inset dark:bg-brand-500/10 dark:text-brand-300 dark:ring-brand-500/20"
-            aria-hidden="true"
-          >
-            {icon}
-          </span>
-        )}
-        <h1 className="text-[22px] font-bold leading-tight tracking-tight text-slate-900 dark:text-white">
-          {title}
-        </h1>
-      </div>
-      {subtitle && (
-        <p className="mt-1.5 max-w-3xl text-body leading-relaxed text-slate-600 dark:text-slate-300">
-          {subtitle}
-        </p>
+  <div className="page-head">
+    <div className="page-head-main">
+      {icon && (
+        <span className="page-head-icon" aria-hidden="true">
+          {icon}
+        </span>
       )}
+      <div className="min-w-0">
+        <h1 className="page-title">{title}</h1>
+        {subtitle && <p className="page-subtitle">{subtitle}</p>}
+      </div>
     </div>
-    {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    {actions && <div className="page-actions">{actions}</div>}
   </div>
 );
+
+const TONE_VALUE: Record<'neutral' | 'blue' | 'emerald' | 'amber' | 'rose', string> = {
+  neutral: 'text-slate-900 dark:text-white',
+  blue: 'text-brand-700 dark:text-brand-300',
+  emerald: 'text-emerald-700 dark:text-emerald-300',
+  amber: 'text-amber-700 dark:text-amber-300',
+  rose: 'text-rose-700 dark:text-rose-300',
+};
+
+const TONE_ICON_TILE: Record<'neutral' | 'blue' | 'emerald' | 'amber' | 'rose', string> = {
+  neutral: 'bg-slate-100 text-slate-600 dark:bg-white/[0.08] dark:text-slate-300',
+  blue: 'bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300',
+  emerald: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300',
+  amber: 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300',
+  rose: 'bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300',
+};
+
+const TONE_WASH: Record<'neutral' | 'blue' | 'emerald' | 'amber' | 'rose', string> = {
+  neutral: 'bg-slate-400/10',
+  blue: 'bg-brand-400/10',
+  emerald: 'bg-emerald-400/10',
+  amber: 'bg-amber-400/10',
+  rose: 'bg-rose-400/10',
+};
 
 export const MetricTile: React.FC<{
   label: string;
@@ -378,65 +393,38 @@ export const MetricTile: React.FC<{
   tone?: 'neutral' | 'blue' | 'emerald' | 'amber' | 'rose';
   compact?: boolean;
 }> = ({ label, value, hint, icon, tone = 'neutral', compact = false }) => {
-  const valueTone =
-    tone === 'blue'
-      ? 'text-brand-600 dark:text-brand-400'
-      : tone === 'emerald'
-      ? 'text-emerald-600 dark:text-emerald-400'
-      : tone === 'amber'
-      ? 'text-amber-600 dark:text-amber-400'
-      : tone === 'rose'
-      ? 'text-rose-600 dark:text-rose-400'
-      : 'text-slate-900 dark:text-white';
-  const iconTone =
-    tone === 'blue'
-      ? 'bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300'
-      : tone === 'emerald'
-      ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300'
-      : tone === 'amber'
-      ? 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300'
-      : tone === 'rose'
-      ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300'
-      : 'bg-slate-100 text-slate-600 dark:bg-white/[0.08] dark:text-slate-300';
-
-  const topRule =
-    tone === 'blue'
-      ? 'bg-brand-500/70'
-      : tone === 'emerald'
-      ? 'bg-emerald-500/70'
-      : tone === 'amber'
-      ? 'bg-amber-500/70'
-      : tone === 'rose'
-      ? 'bg-rose-500/70'
-      : 'bg-slate-300/70 dark:bg-white/10';
-
   return (
     <div
       className={`surface flex items-center justify-between gap-3 ${
-        compact ? 'p-3.5' : 'surface-hover relative min-h-[124px] overflow-hidden p-5'
+        compact ? 'p-3.5' : 'surface-hover relative min-h-[128px] overflow-hidden p-5'
       }`}
     >
-      {!compact && <span className={`absolute inset-x-0 top-0 h-[2px] ${topRule}`} aria-hidden="true" />}
-      <div className="min-w-0">
+      {!compact && (
+        <span
+          className={`pointer-events-none absolute -top-12 -right-10 h-32 w-32 rounded-full ${TONE_WASH[tone]}`}
+          aria-hidden="true"
+        />
+      )}
+      <div className="relative min-w-0">
         <div
-          className={`font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 ${
-            compact ? 'text-2xs' : 'text-body tracking-[-0.01em] normal-case'
+          className={`font-semibold text-slate-500 dark:text-slate-400 ${
+            compact ? 'text-2xs uppercase tracking-wider' : 'text-[11px] font-bold uppercase tracking-[0.08em]'
           }`}
         >
           {label}
         </div>
         <div
-          className={`mt-1 font-mono font-bold tabular-nums ${compact ? 'text-base' : 'text-[26px] leading-none tracking-[-0.02em]'} ${valueTone}`}
+          className={`mt-2 font-mono font-bold tabular-nums ${compact ? 'text-base' : 'text-[27px] leading-none tracking-[-0.03em]'} ${TONE_VALUE[tone]}`}
         >
           {value}
         </div>
         {hint && (
-          <div className="mt-1 text-2xs text-slate-500 dark:text-slate-400">{hint}</div>
+          <div className="mt-2 text-2xs text-slate-500 dark:text-slate-400">{hint}</div>
         )}
       </div>
       {icon && (
         <div
-          className={`flex shrink-0 items-center justify-center rounded-lg ${compact ? 'h-10 w-10' : 'h-8 w-8'} ${iconTone}`}
+          className={`relative flex shrink-0 items-center justify-center rounded-xl ${compact ? 'h-10 w-10' : 'h-11 w-11'} ${TONE_ICON_TILE[tone]}`}
           aria-hidden="true"
         >
           {icon}
@@ -458,18 +446,20 @@ export const Panel: React.FC<{
   <section className={`surface overflow-hidden ${className}`}>
     {(title || actions) && (
       <div className="surface-header">
-        <div className="min-w-0">
-          {title && (
-            <h2 className="section-title flex items-center gap-2">
+        <div className="flex min-w-0 items-start gap-3">
+          {icon && (
+            <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500 dark:bg-white/[0.06] dark:text-slate-400" aria-hidden="true">
               {icon}
-              <span>{title}</span>
-            </h2>
+            </span>
           )}
-          {description && (
-            <p className="mt-0.5 text-caption leading-relaxed text-slate-600 dark:text-slate-400">
-              {description}
-            </p>
-          )}
+          <div className="min-w-0">
+            {title && <h2 className="section-title">{title}</h2>}
+            {description && (
+              <p className="mt-0.5 text-caption leading-relaxed text-slate-600 dark:text-slate-400">
+                {description}
+              </p>
+            )}
+          </div>
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
@@ -487,39 +477,6 @@ export const StatCard: React.FC<{
   loading?: boolean;
   trend?: { direction: 'up' | 'down' | 'neutral'; value: string };
 }> = ({ label, value, hint, icon, tone = 'neutral', loading, trend }) => {
-  const valueTone =
-    tone === 'blue'
-      ? 'text-brand-700 dark:text-brand-300'
-      : tone === 'emerald'
-      ? 'text-emerald-700 dark:text-emerald-300'
-      : tone === 'amber'
-      ? 'text-amber-700 dark:text-amber-300'
-      : tone === 'rose'
-      ? 'text-rose-700 dark:text-rose-300'
-      : 'text-slate-900 dark:text-white';
-
-  const topRule =
-    tone === 'blue'
-      ? 'bg-brand-500/70'
-      : tone === 'emerald'
-      ? 'bg-emerald-500/70'
-      : tone === 'amber'
-      ? 'bg-amber-500/70'
-      : tone === 'rose'
-      ? 'bg-rose-500/70'
-      : 'bg-slate-300/70 dark:bg-white/10';
-
-  const iconTone =
-    tone === 'blue'
-      ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'
-      : tone === 'emerald'
-      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-      : tone === 'amber'
-      ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
-      : tone === 'rose'
-      ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
-      : 'bg-slate-100 text-slate-600 dark:bg-white/[0.08] dark:text-slate-300';
-
   const trendBadge =
     trend && trend.direction !== 'neutral'
       ? trend.direction === 'up'
@@ -528,15 +485,18 @@ export const StatCard: React.FC<{
       : 'bg-slate-100 text-slate-700 dark:bg-white/[0.08] dark:text-slate-300';
 
   return (
-    <div className="surface surface-hover relative flex min-h-[124px] flex-col justify-between overflow-hidden p-5">
-      <span className={`absolute inset-x-0 top-0 h-[2px] ${topRule}`} aria-hidden="true" />
-      <div className="flex items-start justify-between gap-3">
-        <span className="text-body font-medium tracking-[-0.01em] text-slate-600 dark:text-slate-300">
+    <div className="surface surface-hover relative flex min-h-[136px] flex-col justify-between overflow-hidden p-5">
+      <span
+        className={`pointer-events-none absolute -top-14 -right-12 h-36 w-36 rounded-full ${TONE_WASH[tone]}`}
+        aria-hidden="true"
+      />
+      <div className="relative flex items-start justify-between gap-3">
+        <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">
           {label}
         </span>
         {icon && (
           <span
-            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${iconTone}`}
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${TONE_ICON_TILE[tone]}`}
             aria-hidden="true"
           >
             {icon}
@@ -544,14 +504,14 @@ export const StatCard: React.FC<{
         )}
       </div>
       {loading ? (
-        <div className="skeleton mt-3 h-8 w-32" aria-label="Loading metric" />
+        <div className="skeleton relative mt-3 h-8 w-32" aria-label="Loading metric" />
       ) : (
-        <div className={`mt-2 font-mono text-[26px] font-bold leading-none tracking-[-0.02em] tabular-nums ${valueTone}`}>
+        <div className={`relative mt-2 font-mono text-[28px] font-bold leading-none tracking-[-0.03em] tabular-nums ${TONE_VALUE[tone]}`}>
           {value}
         </div>
       )}
       {(hint || trend) && (
-        <div className="mt-2.5 flex min-h-[18px] flex-wrap items-center gap-1.5 text-2xs text-slate-600 dark:text-slate-400">
+        <div className="relative mt-3 flex min-h-[18px] flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5 text-2xs text-slate-500 dark:border-white/[0.06] dark:text-slate-400">
           {trend && trend.direction !== 'neutral' && (
             <span className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-2xs font-semibold ${trendBadge}`}>
               {trend.direction === 'up' ? '▲' : '▼'} {trend.value}
@@ -576,12 +536,12 @@ export const EmptyState: React.FC<{
 }> = ({ title, description, action, icon }) => (
   <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
     <div
-      className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-slate-500 ring-1 ring-slate-200/80 ring-inset dark:bg-white/[0.06] dark:text-slate-400 dark:ring-white/[0.08]"
+      className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-dashed border-slate-300/80 bg-slate-50 text-slate-400 dark:border-white/15 dark:bg-white/[0.03] dark:text-slate-500"
       aria-hidden="true"
     >
       {icon || <Inbox className="h-5 w-5" strokeWidth={1.75} />}
     </div>
-    <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</div>
+    <div className="text-[14px] font-semibold text-slate-900 dark:text-slate-100">{title}</div>
     {description && (
       <p className="mt-1.5 max-w-md text-body leading-relaxed text-slate-600 dark:text-slate-400">
         {description}
@@ -715,8 +675,8 @@ interface ModalShellProps {
   children: React.ReactNode;
   className?: string;
   /**
-   * POS is intentionally a dedicated terminal surface and does not inherit the
-   * invoice-style dialog treatment used everywhere else.
+   * `pos` is reserved for full-screen terminals that need a neutral shell;
+   * standard dialogs inherit the shared `.modal-themed` treatment.
    */
   variant?: 'standard' | 'pos';
   /**
@@ -824,7 +784,7 @@ export const ModalShell: React.FC<ModalShellProps> = ({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`animate-modal-enter relative flex max-h-[92vh] w-full ${widthClass[size]} flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-[#fcfcfd] shadow-2xl outline-none dark:border-white/[0.08] dark:bg-slate-900 ${variant !== 'pos' ? 'modal-themed' : ''} ${className}`}
+        className={`animate-modal-enter relative flex max-h-[92vh] w-full ${widthClass[size]} flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xl outline-none dark:border-white/[0.08] dark:bg-slate-900 ${variant !== 'pos' ? 'modal-themed' : ''} ${className}`}
       >
         {children}
       </div>

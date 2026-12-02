@@ -20,7 +20,7 @@ const TONE_CLASS: Record<DetailTone, string> = {
   emerald: 'text-emerald-600 dark:text-emerald-400',
   rose: 'text-rose-600 dark:text-rose-400',
   amber: 'text-amber-600 dark:text-amber-400',
-  teal: 'text-[#1f8577] dark:text-[#5ec2b3]',
+  teal: 'text-brand-600 dark:text-brand-400',
   muted: 'text-slate-500 dark:text-slate-400',
 };
 

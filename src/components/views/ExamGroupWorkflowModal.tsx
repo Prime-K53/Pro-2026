@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAccounting } from '../../context/AccountingContext';
 import { formatCurrency } from '../../utils/currency';
 import { documentsApi } from '../../services/documentsApi';
@@ -88,7 +88,7 @@ export const ExamGroupWorkflowModal: React.FC<{ groupId: number; onClose: () => 
         role="dialog"
         aria-modal="true"
         aria-label="Exam batch group workflow"
-        className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.45)] dark:border-white/10 dark:bg-[#0b1220]"
+        className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.45)] dark:border-white/10 dark:bg-slate-900"
         onClick={e => e.stopPropagation()}
       >
         <div className="relative shrink-0 overflow-hidden border-b border-slate-200/70 bg-slate-950 px-6 py-5 text-white dark:border-white/10">
@@ -122,7 +122,7 @@ export const ExamGroupWorkflowModal: React.FC<{ groupId: number; onClose: () => 
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50/70 p-5 dark:bg-[#0b1220]">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50/70 p-5 dark:bg-slate-900">
           {error && (
             <div className="mb-4 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-800 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-200">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -262,7 +262,7 @@ export const ExamGroupWorkflowModal: React.FC<{ groupId: number; onClose: () => 
           ) : null}
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-6 py-4 dark:border-white/10 dark:bg-[#0b1220]">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-6 py-4 dark:border-white/10 dark:bg-slate-900">
           <span className="text-body text-slate-500 dark:text-slate-400">
             {summary?.invoiced ? 'Batch completed and invoiced' : 'Delivery attestation is required before invoicing'}
           </span>

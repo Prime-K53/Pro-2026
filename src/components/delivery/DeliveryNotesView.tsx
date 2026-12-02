@@ -442,8 +442,8 @@ export const DeliveryNotesView: React.FC = () => {
       {/* Create Delivery Note Modal */}
       {showCreateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <div role="dialog" aria-modal="true" aria-label="Delivery note" className="modal-themed flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]">
-            <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+          <div role="dialog" aria-modal="true" aria-label="Delivery note" className="modal-themed flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-slate-900">
+            <div className="modal-head flex items-start justify-between gap-3 border-b border-slate-200 px-[22px] py-4 dark:border-white/10">
               <div className="flex min-w-0 items-start gap-3">
                 <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
                   <Truck className="h-5 w-5" strokeWidth={1.8} />
@@ -593,7 +593,7 @@ export const DeliveryNotesView: React.FC = () => {
                 />
               </div>
 
-              <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] pt-3 dark:border-white/10">
+              <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3 dark:border-white/10">
                 <span className="modal-status">{newNote.lines.length} line{newNote.lines.length === 1 ? '' : 's'} to dispatch</span>
                 <div className="flex items-center gap-2.5">
                   <button
@@ -619,8 +619,8 @@ export const DeliveryNotesView: React.FC = () => {
       {/* Confirm POD Modal */}
       {deliverModalNote && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <div role="dialog" aria-modal="true" aria-label="Delivery note detail" className="modal-themed flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]">
-            <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+          <div role="dialog" aria-modal="true" aria-label="Delivery note detail" className="modal-themed flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-slate-900">
+            <div className="modal-head flex items-start justify-between gap-3 border-b border-slate-200 px-[22px] py-4 dark:border-white/10">
               <div className="flex min-w-0 items-start gap-3">
                 <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
                   <CheckCircle2 className="h-5 w-5" strokeWidth={1.8} />
@@ -644,10 +644,10 @@ export const DeliveryNotesView: React.FC = () => {
 
             <form onSubmit={handleConfirmDelivery} className="space-y-4 p-5 text-body">
               <div className="modal-paper space-y-1 p-3">
-                <div className="font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">
+                <div className="font-semibold text-slate-900 dark:text-white">
                   {deliverModalNote.deliveryNumber}
                 </div>
-                <div className="text-2xs text-[#5d7573] dark:text-[#8faba8]">
+                <div className="text-2xs text-slate-600 dark:text-slate-500">
                   {getCustomerName(deliverModalNote.customerId)}
                 </div>
               </div>
@@ -679,7 +679,7 @@ export const DeliveryNotesView: React.FC = () => {
                 />
               </div>
 
-              <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] pt-3 dark:border-white/10">
+              <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3 dark:border-white/10">
                 <span className="modal-status">Proof is retained on the delivery note</span>
                 <div className="flex items-center gap-2.5">
                   <button

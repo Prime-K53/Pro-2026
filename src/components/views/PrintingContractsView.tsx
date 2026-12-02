@@ -1604,8 +1604,8 @@ export const PrintingContractsView: React.FC = () => {
 {/* New Prepaid School Contract Modal */}
       {isNewContractOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <div role="dialog" aria-modal="true" aria-label="Contract detail" className="modal-themed flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]">
-            <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+          <div role="dialog" aria-modal="true" aria-label="Contract detail" className="modal-themed flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-slate-900">
+            <div className="modal-head flex items-start justify-between gap-3 border-b border-slate-200 px-[22px] py-4 dark:border-white/10">
               <div className="flex min-w-0 items-start gap-3">
                 <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
                   <FileSpreadsheet className="h-5 w-5" strokeWidth={1.8} />
@@ -1904,7 +1904,7 @@ export const PrintingContractsView: React.FC = () => {
                 </div>
               </section>
 
-              <div className="modal-foot sticky bottom-0 -mx-5 -mb-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] bg-white px-5 py-3 dark:border-white/10 dark:bg-[#0e2425]">
+              <div className="modal-foot sticky bottom-0 -mx-5 -mb-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-5 py-3 dark:border-white/10 dark:bg-slate-900">
                 <span className="modal-status">
                   {lineItemsValid ? 'Ready to save' : 'Add at least one valid line'}
                 </span>
@@ -1925,8 +1925,8 @@ export const PrintingContractsView: React.FC = () => {
       {/* Edit Assessment Specific Date & Paper/Toner Calculation Modal */}
       {editTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <div role="dialog" aria-modal="true" aria-label="Contract dialog" className="modal-themed flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]">
-            <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+          <div role="dialog" aria-modal="true" aria-label="Contract dialog" className="modal-themed flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-slate-900">
+            <div className="modal-head flex items-start justify-between gap-3 border-b border-slate-200 px-[22px] py-4 dark:border-white/10">
               <div className="flex min-w-0 items-start gap-3">
                 <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
                   <Calendar className="h-5 w-5" strokeWidth={1.8} />
@@ -2061,7 +2061,7 @@ export const PrintingContractsView: React.FC = () => {
                 );
               })()}
 
-              <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] pt-3 dark:border-white/10">
+              <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3 dark:border-white/10">
                 <span className="modal-status">Reschedules the assessment and recomputes costing</span>
                 <div className="flex items-center gap-2.5">
                   <button
@@ -2087,8 +2087,8 @@ export const PrintingContractsView: React.FC = () => {
       {/* Complete Assessment & Deduct Agreed Sum Modal */}
       {deductionTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <div role="dialog" aria-modal="true" aria-label="Contract action" className="modal-themed flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]">
-            <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+          <div role="dialog" aria-modal="true" aria-label="Contract action" className="modal-themed flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-slate-900">
+            <div className="modal-head flex items-start justify-between gap-3 border-b border-slate-200 px-[22px] py-4 dark:border-white/10">
               <div className="flex min-w-0 items-start gap-3">
                 <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
                   <CheckCircle2 className="h-5 w-5" strokeWidth={1.8} />
@@ -2112,13 +2112,13 @@ export const PrintingContractsView: React.FC = () => {
 
             <form onSubmit={handleConfirmAssessmentDeduction} className="space-y-4 p-5 text-body">
               <div className="modal-paper space-y-1 p-3.5">
-                <div className="text-body font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">
+                <div className="text-body font-semibold text-slate-900 dark:text-white">
                   {deductionTarget.milestone.label}
                 </div>
-                <div className="font-mono text-2xs text-[#5d7573] dark:text-[#8faba8]">
+                <div className="font-mono text-2xs text-slate-600 dark:text-slate-500">
                   Scheduled {deductionTarget.milestone.scheduledDate}
                 </div>
-                <div className="pt-1 text-[#5d7573] dark:text-[#8faba8]">
+                <div className="pt-1 text-slate-600 dark:text-slate-500">
                   Agreed deduction from the school prepaid lump sum
                 </div>
                 <div className="font-mono text-xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
@@ -2154,7 +2154,7 @@ export const PrintingContractsView: React.FC = () => {
                 Accounting automatically debits #2250 Unearned Contract Revenue and credits #4010 Printing Sales Revenue.
               </div>
 
-              <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] pt-3 dark:border-white/10">
+              <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3 dark:border-white/10">
                 <span className="modal-status">Posts unearned revenue to sales revenue</span>
                 <div className="flex items-center gap-2.5">
                   <button
@@ -2179,8 +2179,8 @@ export const PrintingContractsView: React.FC = () => {
       {/* Attach Contract Document Modal */}
       {isAttachModalOpen && selectedContract && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <div role="dialog" aria-modal="true" aria-label="Contract action" className="modal-themed flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]">
-            <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+          <div role="dialog" aria-modal="true" aria-label="Contract action" className="modal-themed flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-slate-900">
+            <div className="modal-head flex items-start justify-between gap-3 border-b border-slate-200 px-[22px] py-4 dark:border-white/10">
               <div className="flex min-w-0 items-start gap-3">
                 <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
                   <Upload className="h-5 w-5" strokeWidth={1.8} />
@@ -2226,7 +2226,7 @@ export const PrintingContractsView: React.FC = () => {
                 />
               </div>
 
-              <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] pt-3 dark:border-white/10">
+              <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3 dark:border-white/10">
                 <span className="modal-status">{selectedContract.contractNumber}</span>
                 <div className="flex items-center gap-2.5">
                   <button

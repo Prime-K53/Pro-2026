@@ -1213,7 +1213,7 @@ async function main() {
           accountingMethod: 'accrual',
           defaultBankAccountId: 'acc-1010',
           salesTaxRate: 0,
-          theme: 'classic',
+          theme: 'light',
           isServerEdition: false,
           serverAddress: '',
           currentUserRole: 'Administrator',

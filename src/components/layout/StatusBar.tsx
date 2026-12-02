@@ -7,7 +7,15 @@ import {
 } from '../../services/accountingApi';
 import type { ApiTrialBalanceReport } from '../../services/accountingApi';
 import { formatCurrency } from '../../utils/currency';
-import { AlertTriangle, CheckCircle2, Loader2, Rows3, ShieldCheck, WifiOff } from 'lucide-react';
+import {
+  AlertTriangle,
+  Building2,
+  CheckCircle2,
+  Loader2,
+  Rows3,
+  ShieldCheck,
+  WifiOff,
+} from 'lucide-react';
 
 type VerifyState = 'loading' | 'ready' | 'error' | 'restricted';
 
@@ -26,6 +34,31 @@ export const StatusBar: React.FC = () => {
 
   const [state, setState] = useState<VerifyState>(canVerify ? 'loading' : 'restricted');
   const [trialBalance, setTrialBalance] = useState<ApiTrialBalanceReport | null>(null);
+
+  // Connection state for the status bar (same pattern as the POS banner).
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine
+  );
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  // Financial period from the same company profile the settings screen maintains.
+  const fiscalStartMonth = companyProfile.fiscalYearStartMonth || 1;
+  const fiscalNow = new Date();
+  const fiscalStartYear =
+    fiscalNow.getMonth() + 1 < fiscalStartMonth ? fiscalNow.getFullYear() - 1 : fiscalNow.getFullYear();
+  const fiscalMonthName = new Intl.DateTimeFormat('en', { month: 'long' }).format(
+    new Date(2020, fiscalStartMonth - 1, 1)
+  );
+  const companyName = activeCompany?.name?.trim() || 'Company';
 
   const loadVerification = useCallback(async () => {
     if (!canVerify) {
@@ -186,15 +219,6 @@ export const StatusBar: React.FC = () => {
 
         <span aria-hidden="true" className="hidden h-3.5 w-px bg-slate-200 sm:inline dark:bg-white/10">|</span>
 
-        <div className="hidden sm:flex items-center gap-1.5 whitespace-nowrap">
-          <ShieldCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-          <span className="truncate max-w-[180px]" title={activeCompany?.name || companyProfile.name}>
-            {activeCompany ? `${activeCompany.name} · ${activeCompany.role}` : 'Authenticated session'}
-          </span>
-        </div>
-
-        <span aria-hidden="true" className="hidden h-3.5 w-px bg-slate-200 md:inline dark:bg-white/10">|</span>
-
         <div
           aria-live="polite"
           className="flex items-center gap-1.5 whitespace-nowrap"
@@ -245,8 +269,64 @@ export const StatusBar: React.FC = () => {
             <>
               <ShieldCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span className="hidden sm:inline">Financial data current</span>
+              {lastLoadedAt && (
+                <span
+                  className="hidden md:inline tabular-nums"
+                  title={`Last successful financial load at ${new Date(lastLoadedAt).toLocaleTimeString()}`}
+                >
+                  · Synced {new Date(lastLoadedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </span>
+              )}
             </>
           )}
+        </div>
+
+        <span
+          aria-hidden="true"
+          className="hidden h-3.5 w-px bg-slate-200 md:inline dark:bg-white/10"
+        />
+
+        <div
+          className="hidden items-center gap-1.5 whitespace-nowrap md:flex"
+          title={
+            isOnline
+              ? 'Connected to the server'
+              : 'Offline — changes are queued and synced when the connection returns'
+          }
+        >
+          <span
+            className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+              isOnline ? 'bg-emerald-500' : 'bg-rose-500'
+            }`}
+            aria-hidden="true"
+          />
+          <span
+            className={
+              isOnline
+                ? 'text-emerald-700 dark:text-emerald-400'
+                : 'font-semibold text-rose-600 dark:text-rose-400'
+            }
+          >
+            {isOnline ? 'Online' : 'Offline'}
+          </span>
+        </div>
+
+        <div
+          className="hidden items-center gap-1 whitespace-nowrap lg:flex"
+          title={`Active company · fiscal year starts ${fiscalMonthName}`}
+        >
+          <Building2 className="h-3 w-3 text-slate-400" aria-hidden="true" />
+          <span className="max-w-[160px] truncate font-semibold text-slate-600 dark:text-slate-300">
+            {companyName}
+          </span>
+        </div>
+
+        <div
+          className="hidden items-center gap-1 whitespace-nowrap tabular-nums xl:flex"
+          title={`Fiscal year ${fiscalStartYear} starts ${fiscalMonthName}`}
+        >
+          <span className="text-slate-400">FY</span>
+          <span className="font-semibold text-slate-600 dark:text-slate-300">{fiscalStartYear}</span>
         </div>
       </div>
     </footer>

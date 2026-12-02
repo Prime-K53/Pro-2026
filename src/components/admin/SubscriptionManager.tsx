@@ -55,7 +55,7 @@ export const SubscriptionManager: React.FC = () => {
               onClick={() => setTab(item.id)}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 transition-colors ${
                 tab === item.id
-                  ? 'bg-[#0f3d63] text-white'
+                  ? 'bg-brand-800 text-white'
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
             >

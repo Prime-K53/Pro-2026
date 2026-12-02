@@ -4,6 +4,7 @@ import { STOCKED_ITEM_TYPES } from '../../types/accounting';
 import { formatCurrency } from '../../utils/currency';
 import { Button, MetricTile, PageHeader, PageShell, Panel } from '../common/ui';
 import {
+  AlertTriangle,
   ArrowUpRight,
   Banknote,
   BarChart3,
@@ -11,6 +12,7 @@ import {
   Building2,
   Calculator,
   CheckCircle2,
+  ChevronRight,
   Clock,
   CreditCard,
   DollarSign,
@@ -212,6 +214,73 @@ export const HomeWorkflowView: React.FC = () => {
   const readyExamsCount = examPapers.filter(p => p.status === 'completed').length;
   const activeContractsCount = printingContracts.filter(c => c.status === 'active').length;
 
+  const today = new Date().toISOString().slice(0, 10);
+  const overdueInvoices = unpaidInvoices.filter(i => i.dueDate && i.dueDate < today);
+  const overdueBills = unpaidBills.filter(b => b.dueDate && b.dueDate < today);
+  const overdueInvoiceValue = overdueInvoices.reduce((sum, i) => sum + i.balanceDue, 0);
+  const overdueBillValue = overdueBills.reduce((sum, b) => sum + b.balanceDue, 0);
+
+  const attentionItems = [
+    {
+      id: 'overdue-invoices',
+      label: 'Overdue receivables',
+      hint: 'Past due, still unpaid',
+      count: overdueInvoices.length,
+      amount: overdueInvoiceValue,
+      view: 'invoices',
+      icon: <FileText className="h-4 w-4" />,
+      tone: 'rose' as const,
+    },
+    {
+      id: 'overdue-bills',
+      label: 'Overdue payables',
+      hint: 'Past due supplier bills',
+      count: overdueBills.length,
+      amount: overdueBillValue,
+      view: 'bills',
+      icon: <Receipt className="h-4 w-4" />,
+      tone: 'amber' as const,
+    },
+    {
+      id: 'low-stock',
+      label: 'Low stock',
+      hint: 'At or below reorder point',
+      count: lowStockCount,
+      amount: 0,
+      view: 'inventory',
+      icon: <Package className="h-4 w-4" />,
+      tone: 'amber' as const,
+    },
+    {
+      id: 'ready-to-bill',
+      label: 'Ready to bill',
+      hint: 'Completed exam papers',
+      count: readyExamsCount,
+      amount: 0,
+      view: 'examinations',
+      icon: <FileCheck2 className="h-4 w-4" />,
+      tone: 'emerald' as const,
+    },
+  ];
+
+  const ATTENTION_TONE: Record<'rose' | 'amber' | 'emerald', { tile: string; value: string; hover: string }> = {
+    rose: {
+      tile: 'bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300',
+      value: 'text-rose-700 dark:text-rose-300',
+      hover: 'hover:border-rose-300/80 dark:hover:border-rose-500/30',
+    },
+    amber: {
+      tile: 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300',
+      value: 'text-amber-700 dark:text-amber-300',
+      hover: 'hover:border-amber-300/80 dark:hover:border-amber-500/30',
+    },
+    emerald: {
+      tile: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300',
+      value: 'text-emerald-700 dark:text-emerald-300',
+      hover: 'hover:border-emerald-300/80 dark:hover:border-emerald-500/30',
+    },
+  };
+
   const operatingAccount = accounts.find(a => a.id === companyProfile.defaultBankAccountId);
   const cashOnHand = operatingAccount ? operatingAccount.balance : 0;
 
@@ -275,6 +344,60 @@ export const HomeWorkflowView: React.FC = () => {
           />
         </button>
       </div>
+
+      {/* Actionable exceptions — surfaced before the stage-by-stage flows. */}
+      <Panel
+        title="Needs attention"
+        description="Open exceptions worth a decision today. Select one to jump straight into the module that clears it."
+        icon={<AlertTriangle className="h-4 w-4" />}
+        bodyClassName="p-3"
+      >
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          {attentionItems.map(item => {
+            const tone = ATTENTION_TONE[item.tone];
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setCurrentView(item.view)}
+                className={`group flex items-center gap-3 rounded-xl border border-slate-200/80 bg-white p-3 text-left transition-colors hover:bg-slate-50/70 dark:border-white/10 dark:bg-slate-900 dark:hover:bg-white/[0.04] ${tone.hover}`}
+              >
+                <span
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${tone.tile}`}
+                  aria-hidden="true"
+                >
+                  {item.icon}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                    {item.label}
+                  </span>
+                  <span className="mt-0.5 flex items-baseline gap-1.5">
+                    <span className={`font-mono text-lg font-bold tabular-nums ${item.count > 0 ? tone.value : 'text-slate-400 dark:text-slate-500'}`}>
+                      {item.count}
+                    </span>
+                    {item.amount !== undefined && item.amount > 0 && (
+                      <span className="truncate font-mono text-2xs text-slate-500 dark:text-slate-400">
+                        {formatCurrency(item.amount, currency)}
+                      </span>
+                    )}
+                    {item.count === 0 && (
+                      <span className="text-2xs text-slate-400 dark:text-slate-500">clear</span>
+                    )}
+                  </span>
+                  <span className="mt-0.5 block truncate text-2xs text-slate-400 dark:text-slate-500">
+                    {item.hint}
+                  </span>
+                </span>
+                <ChevronRight
+                  className="h-4 w-4 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-500 dark:text-slate-600"
+                  aria-hidden="true"
+                />
+              </button>
+            );
+          })}
+        </div>
+      </Panel>
 
       {/* 01. Customers & Accounts Receivable */}
       <Panel

@@ -1,8 +1,6 @@
 import React, { useRef } from 'react';
-import { ChevronDown, MoreHorizontal, Zap, type LucideIcon } from 'lucide-react';
+import { ChevronDown, Plus, Zap, type LucideIcon } from 'lucide-react';
 import {
-  COMPACT_QUICK_ACTION_IDS,
-  PRIMARY_QUICK_ACTION_IDS,
   QUICK_ACTIONS,
   type HeaderActionId,
   type HeaderMenuItem,
@@ -24,26 +22,8 @@ const toMenuItem = (action: QuickActionDefinition): HeaderMenuItem => ({
 const actionTitle = (action: QuickActionDefinition) =>
   action.shortcut ? `${action.label} (${action.shortcut})` : action.label;
 
-interface QuickActionButtonProps {
-  action: QuickActionDefinition;
-  onAction: (action: HeaderActionId) => void;
-}
-
-const QuickActionButton: React.FC<QuickActionButtonProps> = ({ action, onAction }) => {
-  const Icon = action.icon;
-  return (
-    <button
-      type="button"
-      className={`hdr-quick-btn hdr-quick-btn-${action.tone}`}
-      title={actionTitle(action)}
-      aria-label={action.label}
-      onClick={() => onAction(action.action)}
-    >
-      <Icon aria-hidden="true" className="hdr-quick-btn-icon" />
-      <span className="hdr-quick-btn-label">{action.shortLabel}</span>
-    </button>
-  );
-};
+/** The single most common create action, used by the split button's main face. */
+const PRIMARY_CREATE_ACTION = QUICK_ACTIONS.find(action => action.id === 'invoice') ?? QUICK_ACTIONS[0];
 
 interface QuickMenuProps {
   id: string;
@@ -124,6 +104,79 @@ const QuickMenu: React.FC<QuickMenuProps> = ({
   );
 };
 
+interface NewSplitButtonProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onAction: (action: HeaderActionId) => void;
+}
+
+/**
+ * The single create entry point in the top bar: a primary action face plus a
+ * chevron menu carrying every quick action. Replaces the always-visible row of
+ * quick-action buttons so the bar stays one row tall.
+ */
+const NewSplitButton: React.FC<NewSplitButtonProps> = ({ open, onOpenChange, onAction }) => {
+  const menuRef = useRef<HTMLButtonElement>(null);
+  const buttonId = 'hdr-new-button';
+  const panelId = 'hdr-new-menu';
+
+  const handleSelect = (item: HeaderMenuItem) => {
+    onOpenChange(false);
+    if (item.action) onAction(item.action);
+    window.setTimeout(() => menuRef.current?.focus(), 0);
+  };
+
+  return (
+    <div className="hdr-new">
+      <button
+        type="button"
+        className="hdr-new-face"
+        onClick={() => onAction(PRIMARY_CREATE_ACTION.action)}
+        title={actionTitle(PRIMARY_CREATE_ACTION)}
+        aria-label={actionTitle(PRIMARY_CREATE_ACTION)}
+      >
+        <Plus aria-hidden="true" className="hdr-new-icon" />
+        <span className="hdr-new-label">New</span>
+      </button>
+      <button
+        ref={menuRef}
+        id={buttonId}
+        type="button"
+        className="hdr-new-toggle"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={panelId}
+        aria-label="More create actions"
+        title="More create actions"
+        onClick={() => onOpenChange(!open)}
+        onKeyDown={event => {
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            if (!open) onOpenChange(true);
+          }
+        }}
+      >
+        <ChevronDown aria-hidden="true" className="hdr-new-chevron" />
+      </button>
+
+      <DropdownPanel
+        id={panelId}
+        open={open}
+        onClose={() => onOpenChange(false)}
+        anchorRef={menuRef}
+        labelledBy={buttonId}
+        align="start"
+        className="hdr-quick-panel hdr-quick-panel-wide"
+      >
+        <div className="hdr-menu-heading" aria-hidden="true">
+          Create
+        </div>
+        <HeaderMenuItems items={QUICK_ACTIONS.map(toMenuItem)} onSelect={handleSelect} />
+      </DropdownPanel>
+    </div>
+  );
+};
+
 interface QuickActionsBarProps {
   tier: HeaderTier;
   openMenuId: string | null;
@@ -157,49 +210,13 @@ export const QuickActionsBar: React.FC<QuickActionsBarProps> = ({
     );
   }
 
-  let visibleActions = QUICK_ACTIONS;
-  let overflowActions: QuickActionDefinition[] = [];
-
-  if (tier === 'medium') {
-    visibleActions = QUICK_ACTIONS.filter(action =>
-      PRIMARY_QUICK_ACTION_IDS.includes(action.id)
-    );
-    overflowActions = QUICK_ACTIONS.filter(
-      action => !PRIMARY_QUICK_ACTION_IDS.includes(action.id)
-    );
-  } else if (tier === 'compact') {
-    visibleActions = QUICK_ACTIONS.filter(action => COMPACT_QUICK_ACTION_IDS.includes(action.id));
-    overflowActions = QUICK_ACTIONS.filter(
-      action => !COMPACT_QUICK_ACTION_IDS.includes(action.id)
-    );
-  }
-
   return (
     <div className="hdr-quick-actions" aria-label="Quick actions">
-      {visibleActions.map((action, index) => (
-        <React.Fragment key={action.id}>
-          {tier === 'wide' && index === 4 ? (
-            <span className="hdr-quick-divider" aria-hidden="true" />
-          ) : null}
-          <QuickActionButton action={action} onAction={onAction} />
-        </React.Fragment>
-      ))}
-
-      {overflowActions.length > 0 ? (
-        <QuickMenu
-          id="quick-more"
-          label="More"
-          accessibleLabel="More quick actions"
-          panelHeading="More actions"
-          icon={MoreHorizontal}
-          items={overflowActions}
-          open={openMenuId === 'quick-more'}
-          onOpenChange={open => onOpenChange(open ? 'quick-more' : null)}
-          onAction={onAction}
-          triggerClassName="hdr-quick-btn hdr-quick-btn-more"
-          panelClassName="hdr-quick-panel-wide"
-        />
-      ) : null}
+      <NewSplitButton
+        open={openMenuId === 'quick-new'}
+        onOpenChange={open => onOpenChange(open ? 'quick-new' : null)}
+        onAction={onAction}
+      />
     </div>
   );
 };

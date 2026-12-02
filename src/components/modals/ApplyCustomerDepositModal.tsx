@@ -62,9 +62,9 @@ export const ApplyCustomerDepositModal: React.FC<ApplyCustomerDepositModalProps>
         role="dialog"
         aria-modal="true"
         aria-labelledby="apply-deposit-title"
-        className="modal-themed flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]"
+        className="modal-themed flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-slate-900"
       >
-        <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+        <div className="modal-head flex items-start justify-between gap-3 border-b border-slate-200 px-[22px] py-4 dark:border-white/10">
           <div className="flex min-w-0 items-start gap-3">
             <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
               <Wallet className="h-5 w-5" strokeWidth={1.8} />
@@ -93,19 +93,19 @@ export const ApplyCustomerDepositModal: React.FC<ApplyCustomerDepositModalProps>
             {error && <InlineAlert tone="error">{error}</InlineAlert>}
 
             <div className="modal-paper space-y-1.5 p-3 text-caption">
-              <div className="flex justify-between text-[#5d7573] dark:text-[#8faba8]">
+              <div className="flex justify-between text-slate-600 dark:text-slate-500">
                 <span>Invoice</span>
-                <span className="font-mono font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">
+                <span className="font-mono font-semibold text-slate-900 dark:text-white">
                   {invoice.invoiceNumber || invoice.invoice_number}
                 </span>
               </div>
-              <div className="flex justify-between text-[#5d7573] dark:text-[#8faba8]">
+              <div className="flex justify-between text-slate-600 dark:text-slate-500">
                 <span>Customer</span>
-                <span className="font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">
+                <span className="font-semibold text-slate-900 dark:text-white">
                   {invoice.customerName || invoice.company_name || 'Customer'}
                 </span>
               </div>
-              <div className="flex justify-between border-t border-dashed border-[#dfe7e5] pt-1.5 text-[#5d7573] dark:border-white/10 dark:text-[#8faba8]">
+              <div className="flex justify-between border-t border-dashed border-slate-200 pt-1.5 text-slate-600 dark:border-white/10 dark:text-slate-500">
                 <span>Balance due</span>
                 <span className="font-mono font-semibold text-rose-600 dark:text-rose-400">
                   {formatCurrency(balanceDue, currency)}
@@ -147,14 +147,14 @@ export const ApplyCustomerDepositModal: React.FC<ApplyCustomerDepositModalProps>
             </div>
 
             <div className="modal-paper flex items-center justify-between p-3 text-caption">
-              <span className="text-[#5d7573] dark:text-[#8faba8]">Remaining invoice balance</span>
-              <span className="font-mono font-semibold text-[#0e8a5f] dark:text-[#3ccf97]">
+              <span className="text-slate-600 dark:text-slate-500">Remaining invoice balance</span>
+              <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-500">
                 {formatCurrency(remainingAfter, currency)}
               </span>
             </div>
           </div>
 
-          <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] px-[22px] py-3.5 dark:border-white/10">
+          <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-[22px] py-3.5 dark:border-white/10">
             <span className="modal-status">
               {formatCurrency(amount || 0, currency)} allocated
             </span>

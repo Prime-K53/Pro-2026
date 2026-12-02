@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ServerCompanyRole, useAuth } from '../../context/AuthContext';
 import { requestJsonRaw } from '../../services/http';
 import { TwoFactorSetup } from '../auth/TwoFactorSetup';
-import { Tabs } from '../common/ui';
+import { PageHeader, PageShell, Tabs } from '../common/ui';
 import {
   Building2,
   CheckCircle2,
@@ -239,44 +239,35 @@ export const AccessControlView: React.FC = () => {
   };
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
-            Users, Permissions &amp; Multi-Company Isolation
-          </h1>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mt-1">
-            <span>Active Company: <strong className="text-slate-800 dark:text-slate-200">{activeCompany?.name}</strong></span>
-            <span aria-hidden="true">·</span>
-            <span>User: <strong className="text-slate-800 dark:text-slate-200">{user?.username}</strong></span>
-            <span aria-hidden="true">·</span>
-            <span>Server Role: <strong className="text-slate-800 dark:text-slate-200">{activeCompany?.role}</strong></span>
-          </div>
-        </div>
-
-        {/* Section Tabs */}
-        <div className="flex items-center gap-1 self-start">
-          <Tabs
-            tabs={[
-              { id: 'members', label: 'Members & Invites' },
-              { id: 'companies', label: 'Companies' },
-              { id: 'matrix', label: 'Permission Matrix' },
-              { id: 'audit', label: 'Security Audit Log' },
-              { id: 'security', label: 'My 2FA' },
-            ]}
-            value={tab}
-            onChange={id => setTab(id as SectionTab)}
-          />
-          <button
-            onClick={loadData}
-            title="Refresh server security state"
-            className="p-1.5 text-slate-500 hover:text-slate-900 dark:hover:text-white rounded"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          </button>
-        </div>
-      </div>
+    <PageShell>
+      <PageHeader
+        title="Users, Permissions & Multi-Company Isolation"
+        subtitle={`Active company ${activeCompany?.name} · User ${user?.username} · Server role ${activeCompany?.role}`}
+        icon={<ShieldCheck className="h-5 w-5" />}
+        actions={
+          <>
+            <Tabs
+              tabs={[
+                { id: 'members', label: 'Members & Invites' },
+                { id: 'companies', label: 'Companies' },
+                { id: 'matrix', label: 'Permission Matrix' },
+                { id: 'audit', label: 'Security Audit Log' },
+                { id: 'security', label: 'My 2FA' },
+              ]}
+              value={tab}
+              onChange={id => setTab(id as SectionTab)}
+            />
+            <button
+              onClick={loadData}
+              title="Refresh server security state"
+              aria-label="Refresh server security state"
+              className="rounded-lg border border-slate-200 bg-white p-2 text-slate-500 transition-colors hover:border-brand-300 hover:text-brand-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:text-white"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+            </button>
+          </>
+        }
+      />
 
       {statusMsg && (
         <div
@@ -439,7 +430,7 @@ export const AccessControlView: React.FC = () => {
               {/* Invite New User Panel */}
               <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-4 self-start">
                 <div className="flex items-center gap-2">
-                  <UserPlus className="w-4 h-4 text-[#0f3d63] dark:text-amber-400" />
+                  <UserPlus className="w-4 h-4 text-brand-800 dark:text-amber-400" />
                   <h2 className="text-sm font-bold text-slate-900 dark:text-white">Invite Team Member</h2>
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -506,7 +497,7 @@ export const AccessControlView: React.FC = () => {
                   </div>
                   <button
                     type="submit"
-                    className="w-full py-2 px-3 rounded bg-[#0f3d63] hover:bg-[#0c3150] text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+                    className="w-full py-2 px-3 rounded bg-brand-800 hover:bg-brand-900 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
                   >
                     <KeyRound className="w-3.5 h-3.5" />
                     <span>Issue One-Time Invite</span>
@@ -619,7 +610,7 @@ export const AccessControlView: React.FC = () => {
                 </div>
                 <button
                   type="submit"
-                  className="w-full py-2 px-3 rounded bg-[#0f3d63] hover:bg-[#0c3150] text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+                  className="w-full py-2 px-3 rounded bg-brand-800 hover:bg-brand-900 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Create &amp; Switch Company</span>
@@ -653,7 +644,7 @@ export const AccessControlView: React.FC = () => {
                     <th
                       key={r}
                       className={`px-3 py-2.5 text-center font-semibold ${
-                        r === activeCompany?.role ? 'text-[#0f3d63] dark:text-amber-400 underline' : ''
+                        r === activeCompany?.role ? 'text-brand-800 dark:text-amber-400 underline' : ''
                       }`}
                     >
                       {r}
@@ -754,6 +745,6 @@ export const AccessControlView: React.FC = () => {
           <TwoFactorSetup />
         </div>
       )}
-    </div>
+    </PageShell>
   );
 };

@@ -575,22 +575,23 @@ export const PosModal: React.FC = () => {
       onClose={() => setIsPosModalOpen(false)}
       size="4xl"
       titleId="pos-modal-title"
-      variant="pos"
       className="!max-w-6xl"
     >
-      <div className="px-4 pt-3">
-        <AiAssistPanel
-          context={`Customer: ${customerId ? 'selected' : walkInName} · Total due: ${formatCurrency(totalDue, currency)}`}
-          suggestions={['What is our cash position today?', 'Which items are low on stock?', 'Summarise today’s sales']}
-        />
-      </div>
       <ModalHeader
-        titleId="pos-modal-title"        title="Full Point-of-Sale (POS) Terminal"
+        titleId="pos-modal-title"
+        title="Full Point-of-Sale (POS) Terminal"
         subtitle="Live inventory deduction, promos & referrals, multi-tender settlement, and instant double-entry GL posting"
         icon={<ShoppingCart className="h-5 w-5" />}
         tone="emerald"
         onClose={() => setIsPosModalOpen(false)}
       />
+
+      <div className="px-5 pt-3">
+        <AiAssistPanel
+          context={`Customer: ${customerId ? 'selected' : walkInName} · Total due: ${formatCurrency(totalDue, currency)}`}
+          suggestions={['What is our cash position today?', 'Which items are low on stock?', 'Summarise today’s sales']}
+        />
+      </div>
 
       {error && (
         <div className="px-5 pt-3">

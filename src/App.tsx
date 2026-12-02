@@ -106,7 +106,7 @@ class AppErrorBoundary extends React.Component<
   render() {
     if (this.state.error) {
       return (
-        <div className="flex min-h-screen items-center justify-center bg-[#f8fafc] p-6 dark:bg-[#070b14]">
+        <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6 dark:bg-slate-900">
           <div className="w-full max-w-md overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-pop dark:border-white/10 dark:bg-slate-900">
             <div className="h-1.5 w-full bg-gradient-to-r from-rose-500 via-rose-400 to-amber-400" />
             <div className="space-y-4 p-7">
@@ -224,9 +224,6 @@ const AppContent: React.FC = () => {
     }
   }, [activeCompany, companyProfile.name, companyProfile.currentUserRole, updateCompanyProfile]);
 
-  const isClassic = companyProfile.theme === 'classic';
-  const isMidnight = companyProfile.theme === 'midnight';
-
   const renderActiveView = () => {
     switch (currentView) {
       case 'workflow':
@@ -327,13 +324,7 @@ const AppContent: React.FC = () => {
 
   return (
     <div
-      className={`theme-${companyProfile.theme} flex h-screen flex-col overflow-hidden font-sans text-slate-900 transition-colors dark:text-slate-100 ${
-        isClassic
-          ? 'bg-[#eef3f8]'
-          : isMidnight
-          ? 'bg-[#070b14]'
-          : 'bg-[#f8fafc]'
-      }`}
+      className={`theme-${companyProfile.theme} app-root flex h-screen flex-col overflow-hidden font-sans text-slate-900 transition-colors dark:text-slate-100`}
     >
       <a href="#main-workspace" className="skip-link">
         Skip to main content
@@ -348,7 +339,7 @@ const AppContent: React.FC = () => {
         <SidebarNavigator />
 
         {/* Primary Viewport */}
-        <main id="main-workspace" tabIndex={-1} className="flex-1 overflow-y-auto focus:outline-none print:overflow-visible">
+        <main id="main-workspace" tabIndex={-1} className="app-canvas flex-1 overflow-y-auto focus:outline-none print:overflow-visible">
           <Suspense fallback={<ViewLoadingFallback />}>
             {canAccessView(currentView, permissions) ? (
               renderActiveView()
@@ -440,7 +431,7 @@ const AuthenticatedWorkspace: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex h-screen flex-col items-center justify-center gap-4 bg-[#f8fafc] text-slate-500 dark:bg-[#070b14] dark:text-slate-400">
+      <div className="flex h-screen flex-col items-center justify-center gap-4 bg-slate-50 text-slate-500 dark:bg-slate-900 dark:text-slate-400">
         <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white shadow-card dark:bg-slate-900">
           <Loader2 className="h-5 w-5 animate-spin text-brand-600 dark:text-brand-400" />
         </span>

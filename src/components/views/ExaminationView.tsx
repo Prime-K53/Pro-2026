@@ -1322,7 +1322,7 @@ export const ExaminationView: React.FC = () => {
       {/* Add Multi-Class / Multi-Subject Examination Batch Modal */}
       {isAddModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md" onClick={() => setIsAddModalOpen(false)}>
-          <div role="dialog" aria-modal="true" aria-label="Add exam paper" className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-[#0d1828]" onClick={e => e.stopPropagation()} onKeyDown={e => { if (e.key === 'Escape') setIsAddModalOpen(false); }}>
+          <div role="dialog" aria-modal="true" aria-label="Add exam paper" className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-slate-900" onClick={e => e.stopPropagation()} onKeyDown={e => { if (e.key === 'Escape') setIsAddModalOpen(false); }}>
             <div className="flex items-start justify-between gap-4 border-b border-slate-200/80 bg-slate-950 px-6 py-5 text-white dark:border-white/10">
               <div>
                 <p className="text-2xs font-semibold uppercase tracking-[0.22em] text-teal-200/80">Schedule</p>
@@ -1332,7 +1332,7 @@ export const ExaminationView: React.FC = () => {
               <button type="button" onClick={() => setIsAddModalOpen(false)} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-xl bg-white/10 ring-1 ring-white/10 hover:bg-white/15"><X className="h-4 w-4" /></button>
             </div>
 
-            <form onSubmit={handleSubmitExamBatch} className="min-h-0 flex-1 overflow-y-auto bg-slate-50/70 p-5 dark:bg-[#0b1220]">
+            <form onSubmit={handleSubmitExamBatch} className="min-h-0 flex-1 overflow-y-auto bg-slate-50/70 p-5 dark:bg-slate-900">
               <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
                 <div className="space-y-4">
                   <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
@@ -1448,7 +1448,7 @@ export const ExaminationView: React.FC = () => {
       {/* Consolidated School Invoice Modal */}
       {isInvoiceReviewOpen && activeConsolidatedSchool && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md" onClick={() => setIsInvoiceReviewOpen(false)}>
-          <div role="dialog" aria-modal="true" aria-label="Invoice review" className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-[#0d1828]" onClick={e => e.stopPropagation()} onKeyDown={e => { if (e.key === 'Escape') setIsInvoiceReviewOpen(false); }}>
+          <div role="dialog" aria-modal="true" aria-label="Invoice review" className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-slate-900" onClick={e => e.stopPropagation()} onKeyDown={e => { if (e.key === 'Escape') setIsInvoiceReviewOpen(false); }}>
             <div className="flex items-start justify-between gap-4 border-b border-slate-200/80 bg-slate-950 px-6 py-5 text-white dark:border-white/10">
               <div>
                 <p className="text-2xs font-semibold uppercase tracking-[0.22em] text-teal-200/80">Consolidated Invoice</p>
@@ -1458,7 +1458,7 @@ export const ExaminationView: React.FC = () => {
               <button type="button" onClick={() => setIsInvoiceReviewOpen(false)} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-xl bg-white/10 ring-1 ring-white/10 hover:bg-white/15"><X className="h-4 w-4" /></button>
             </div>
 
-            <form id="exam-invoice-form" onSubmit={handleConfirmConsolidatedInvoice} className="min-h-0 flex-1 overflow-y-auto bg-slate-50/70 p-5 dark:bg-[#0b1220]">
+            <form id="exam-invoice-form" onSubmit={handleConfirmConsolidatedInvoice} className="min-h-0 flex-1 overflow-y-auto bg-slate-50/70 p-5 dark:bg-slate-900">
               <div className="grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
                 <aside className="space-y-4">
                   <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
@@ -1539,7 +1539,7 @@ export const ExaminationView: React.FC = () => {
                 </section>
               </div>
             </form>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-6 py-4 dark:border-white/10 dark:bg-[#0d1828]">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-6 py-4 dark:border-white/10 dark:bg-slate-900">
               <span className="text-xs text-slate-500 dark:text-slate-400">{selectedClassBillingGroups.length} class line{selectedClassBillingGroups.length === 1 ? '' : 's'} · {selectedPapers.length} paper{selectedPapers.length === 1 ? '' : 's'}</span>
               <div className="flex items-center gap-2">
                 <button type="button" onClick={() => setIsInvoiceReviewOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.04]">Cancel</button>
@@ -1553,7 +1553,7 @@ export const ExaminationView: React.FC = () => {
       {/* Production Timeline & Audit Modal */}
       {timelinePaper && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md" onClick={() => setTimelinePaper(null)}>
-          <div role="dialog" aria-modal="true" aria-label="Exam dialog" className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-[#0d1828]" onClick={e => e.stopPropagation()} onKeyDown={e => { if (e.key === "Escape") setTimelinePaper(null); }}>
+          <div role="dialog" aria-modal="true" aria-label="Exam dialog" className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-slate-900" onClick={e => e.stopPropagation()} onKeyDown={e => { if (e.key === "Escape") setTimelinePaper(null); }}>
             <div className="flex items-start justify-between gap-4 border-b border-slate-200/80 bg-slate-950 px-6 py-5 text-white dark:border-white/10">
               <div>
                 <p className="text-2xs font-semibold uppercase tracking-[0.22em] text-teal-200/80">Audit Trail</p>
@@ -1562,7 +1562,7 @@ export const ExaminationView: React.FC = () => {
               </div>
               <button type="button" onClick={() => setTimelinePaper(null)} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-xl bg-white/10 ring-1 ring-white/10 hover:bg-white/15"><X className="h-4 w-4" /></button>
             </div>
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-slate-50/70 p-5 dark:bg-[#0b1220]">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-slate-50/70 p-5 dark:bg-slate-900">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {[
                   ['Status', timelinePaper.status],
@@ -1595,7 +1595,7 @@ export const ExaminationView: React.FC = () => {
                 </div>
               </div>
             </div>
-            <div className="flex items-center justify-between border-t border-slate-200 bg-white px-6 py-4 dark:border-white/10 dark:bg-[#0d1828]">
+            <div className="flex items-center justify-between border-t border-slate-200 bg-white px-6 py-4 dark:border-white/10 dark:bg-slate-900">
               <span className="text-xs text-slate-500 dark:text-slate-400">{timelineEvents.length} event{timelineEvents.length === 1 ? '' : 's'}</span>
               <button type="button" onClick={() => setTimelinePaper(null)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.04]">Close</button>
             </div>
@@ -1606,7 +1606,7 @@ export const ExaminationView: React.FC = () => {
       {/* Controlled Cancellation Modal */}
       {cancelTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md" onClick={() => setCancelTarget(null)}>
-          <form role="dialog" aria-modal="true" aria-label="Cancel exam paper" onSubmit={handleCancelExamPaper} onKeyDown={e => { if (e.key === 'Escape') setCancelTarget(null); }} className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-[#0d1828]" onClick={e => e.stopPropagation()}>
+          <form role="dialog" aria-modal="true" aria-label="Cancel exam paper" onSubmit={handleCancelExamPaper} onKeyDown={e => { if (e.key === 'Escape') setCancelTarget(null); }} className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-slate-900" onClick={e => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-4 border-b border-rose-200/60 bg-rose-50 px-6 py-5 dark:border-rose-500/10 dark:bg-rose-500/10">
               <div>
                 <p className="text-2xs font-semibold uppercase tracking-[0.22em] text-rose-600 dark:text-rose-300">Sensitive Action</p>
@@ -1636,7 +1636,7 @@ export const ExaminationView: React.FC = () => {
       {/* Controlled Reprint Modal */}
       {reprintTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md" onClick={() => setReprintTarget(null)}>
-          <form role="dialog" aria-modal="true" aria-label="Reprint exam paper" onSubmit={handleReprintExamPaper} onKeyDown={e => { if (e.key === 'Escape') setReprintTarget(null); }} className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-[#0d1828]" onClick={e => e.stopPropagation()}>
+          <form role="dialog" aria-modal="true" aria-label="Reprint exam paper" onSubmit={handleReprintExamPaper} onKeyDown={e => { if (e.key === 'Escape') setReprintTarget(null); }} className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-slate-900" onClick={e => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-4 border-b border-slate-200/80 bg-slate-950 px-6 py-5 text-white dark:border-white/10">
               <div>
                 <p className="text-2xs font-semibold uppercase tracking-[0.22em] text-teal-200/80">Controlled Reprint</p>
@@ -1670,7 +1670,7 @@ export const ExaminationView: React.FC = () => {
       {/* Examination Reconciliation Modal */}
       {reconciliationOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-md" onClick={() => setReconciliationOpen(false)}>
-          <div role="dialog" aria-modal="true" aria-label="Exam dialog" className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-[#0d1828]" onClick={e => e.stopPropagation()} onKeyDown={e => { if (e.key === "Escape") setReconciliationOpen(false); }}>
+          <div role="dialog" aria-modal="true" aria-label="Exam dialog" className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-[0_40px_120px_-20px_rgba(15,23,42,0.5)] dark:border-white/10 dark:bg-slate-900" onClick={e => e.stopPropagation()} onKeyDown={e => { if (e.key === "Escape") setReconciliationOpen(false); }}>
             <div className="flex items-start justify-between gap-4 border-b border-slate-200/80 bg-slate-950 px-6 py-5 text-white dark:border-white/10">
               <div>
                 <p className="text-2xs font-semibold uppercase tracking-[0.22em] text-teal-200/80">Read-only Checks</p>
@@ -1679,7 +1679,7 @@ export const ExaminationView: React.FC = () => {
               </div>
               <button type="button" onClick={() => setReconciliationOpen(false)} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-xl bg-white/10 ring-1 ring-white/10 hover:bg-white/15"><X className="h-4 w-4" /></button>
             </div>
-            <div className="min-h-0 flex-1 space-y-2 overflow-y-auto bg-slate-50/70 p-5 dark:bg-[#0b1220]">
+            <div className="min-h-0 flex-1 space-y-2 overflow-y-auto bg-slate-50/70 p-5 dark:bg-slate-900">
               {!reconciliation && <div className="text-sm text-slate-500 dark:text-slate-400">Reading authoritative records…</div>}
               {reconciliation?.checks?.map((check: any) => (
                 <div key={check.key} className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]">
@@ -1695,7 +1695,7 @@ export const ExaminationView: React.FC = () => {
               ))}
               {reconciliation && <div className="pt-2 font-mono text-2xs text-slate-400">Generated {String(reconciliation.generatedAt).slice(0, 19).replace('T', ' ')} · {reconciliation.criticalCount} critical · {reconciliation.attentionCount} attention</div>}
             </div>
-            <div className="flex items-center justify-between border-t border-slate-200 bg-white px-6 py-4 dark:border-white/10 dark:bg-[#0d1828]">
+            <div className="flex items-center justify-between border-t border-slate-200 bg-white px-6 py-4 dark:border-white/10 dark:bg-slate-900">
               <span className="text-xs text-slate-500 dark:text-slate-400">{reconciliation ? `${reconciliation.checks?.length ?? 0} checks run` : 'Reading records…'}</span>
               <button type="button" onClick={() => setReconciliationOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/[0.04]">Close</button>
             </div>

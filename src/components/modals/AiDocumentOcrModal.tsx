@@ -292,10 +292,10 @@ export const AiDocumentOcrModal: React.FC = () => {
         role="dialog"
         aria-modal="true"
         aria-labelledby="ocr-modal-title"
-        className="modal-themed flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]"
+        className="modal-themed flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-slate-900"
         onClick={e => e.stopPropagation()}
       >
-        <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+        <div className="modal-head flex items-start justify-between gap-3 border-b border-slate-200 px-[22px] py-4 dark:border-white/10">
           <div className="flex min-w-0 items-start gap-3">
             <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
               <Sparkles className="h-5 w-5" strokeWidth={1.8} />
@@ -327,7 +327,7 @@ export const AiDocumentOcrModal: React.FC = () => {
           )}
 
           <div className="flex flex-wrap items-center gap-3">
-            <div className="inline-flex items-center gap-0.5 rounded-[10px] bg-[#e3f1ef] p-[3px] dark:bg-[#123433]" role="group" aria-label="Document type">
+            <div className="inline-flex items-center gap-0.5 rounded-[10px] bg-brand-50 p-[3px] dark:bg-brand-800" role="group" aria-label="Document type">
               {(['invoice', 'quote', 'receipt', 'supplier_bill'] as Kind[]).map(k => (
                 <button
                   key={k}
@@ -336,8 +336,8 @@ export const AiDocumentOcrModal: React.FC = () => {
                   onClick={() => setKind(k)}
                   className={`rounded-lg px-3 py-1.5 text-caption font-semibold transition-colors ${
                     kind === k
-                      ? 'bg-[#14706b] text-white shadow-sm'
-                      : 'text-[#5d7573] hover:text-[#0f4c4a] dark:text-[#8faba8] dark:hover:text-white'
+                      ? 'bg-brand-700 text-white shadow-sm'
+                      : 'text-slate-600 hover:text-brand-700 dark:text-slate-500 dark:hover:text-white'
                   }`}
                 >
                   {KIND_LABELS[k]}
@@ -354,8 +354,8 @@ export const AiDocumentOcrModal: React.FC = () => {
                 <Camera className="w-4 h-4" /> Use camera
               </button>
             )}
-            {fileName && <span className="text-[#5d7573] dark:text-[#8faba8]">{fileName}</span>}
-            {model && <span className="ml-auto text-2xs text-[#5d7573] dark:text-[#8faba8]">model: {model}{duplicate ? ' · duplicate' : ''}</span>}
+            {fileName && <span className="text-slate-600 dark:text-slate-500">{fileName}</span>}
+            {model && <span className="ml-auto text-2xs text-slate-600 dark:text-slate-500">model: {model}{duplicate ? ' · duplicate' : ''}</span>}
           </div>
 
           {cameraOn && (
@@ -416,7 +416,7 @@ export const AiDocumentOcrModal: React.FC = () => {
               </div>
 
               <div className="space-y-2">
-                <div className="grid grid-cols-12 gap-2 text-2xs font-semibold uppercase tracking-[0.1em] text-[#5d7573] dark:text-[#8faba8]">
+                <div className="grid grid-cols-12 gap-2 text-2xs font-semibold uppercase tracking-[0.1em] text-slate-600 dark:text-slate-500">
                   <span className="col-span-6">Description</span>
                   <span className="col-span-2 text-right">Qty</span>
                   <span className="col-span-2 text-right">Rate</span>
@@ -430,11 +430,11 @@ export const AiDocumentOcrModal: React.FC = () => {
                     <button type="button" aria-label={`Remove line ${i + 1}`} onClick={() => setLines(p => p.filter((_, j) => j !== i))} className="col-span-2 rounded-md py-1 text-2xs font-semibold text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10">Remove</button>
                   </div>
                 ))}
-                <button type="button" onClick={() => setLines(p => [...p, { description: '', quantity: 1, rate: 0, amount: 0 }])} className="text-2xs font-semibold text-[#14706b] dark:text-[#2aa39b]">+ Add line</button>
+                <button type="button" onClick={() => setLines(p => [...p, { description: '', quantity: 1, rate: 0, amount: 0 }])} className="text-2xs font-semibold text-brand-700 dark:text-brand-600">+ Add line</button>
               </div>
 
               <div className="modal-paper flex items-center justify-between p-3">
-                <div className="font-mono text-2xs text-[#5d7573] dark:text-[#8faba8]">
+                <div className="font-mono text-2xs text-slate-600 dark:text-slate-500">
                   Subtotal {currency}{subtotal.toFixed(2)} · Tax {currency}{tax.toFixed(2)}
                 </div>
                 <div className="font-mono text-[15px] font-semibold tabular-nums">Total {currency}{total.toFixed(2)}</div>
@@ -448,14 +448,14 @@ export const AiDocumentOcrModal: React.FC = () => {
           )}
 
           {!result && !scanning && (
-            <div className="flex flex-col items-center gap-2 p-10 text-[#5d7573] dark:text-[#8faba8]">
+            <div className="flex flex-col items-center gap-2 p-10 text-slate-600 dark:text-slate-500">
               <Upload className="w-8 h-8" />
               <span>Upload a PNG or JPG of a quote, invoice or receipt to extract it with AI.</span>
             </div>
           )}
         </div>
 
-        <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] px-[22px] py-3.5 dark:border-white/10">
+        <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-[22px] py-3.5 dark:border-white/10">
           <span className="modal-status">
             {result ? `${lines.length} extracted line${lines.length === 1 ? '' : 's'} ready to review` : 'Nothing is posted until you confirm'}
           </span>

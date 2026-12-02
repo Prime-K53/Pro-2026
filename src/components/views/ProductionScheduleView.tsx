@@ -501,7 +501,7 @@ export const ProductionScheduleView: React.FC = () => {
               <div className="modal-paper p-3">
                 <div className="modal-section-title mb-2"><span><TrendingUp className="mr-1 inline h-3.5 w-3.5" /> Profitability</span></div>
                 {profitLoading ? (
-                  <div className="flex items-center gap-2 text-[#5d7573] dark:text-[#8faba8]">
+                  <div className="flex items-center gap-2 text-slate-600 dark:text-slate-500">
                     <Loader2 className="w-4 h-4 animate-spin" /> Loading profitability…
                   </div>
                 ) : profitError ? (
@@ -512,20 +512,20 @@ export const ProductionScheduleView: React.FC = () => {
                       .filter(([, v]) => typeof v === 'number' || typeof v === 'string')
                       .map(([k, v]) => (
                         <div key={k} className="flex items-center justify-between gap-2">
-                          <span className="truncate text-[#5d7573] dark:text-[#8faba8]">{humanize(k)}</span>
-                          <span className="font-mono font-semibold tabular-nums text-[#0f2b2a] dark:text-[#e6f1ef]">
+                          <span className="truncate text-slate-600 dark:text-slate-500">{humanize(k)}</span>
+                          <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
                             {typeof v === 'number' ? formatCurrency(v, currency) : String(v)}
                           </span>
                         </div>
                       ))}
                   </div>
                 ) : (
-                  <div className="text-[#5d7573] dark:text-[#8faba8]">No profitability data recorded yet.</div>
+                  <div className="text-slate-600 dark:text-slate-500">No profitability data recorded yet.</div>
                 )}
               </div>
             </div>
 
-            <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] px-[22px] py-3.5 dark:border-white/10">
+            <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-[22px] py-3.5 dark:border-white/10">
               <span className="modal-status">{STATUS_LABEL[selected.status] || selected.status}</span>
               <button type="button" onClick={() => setSelected(null)} className="btn btn-secondary modal-btn-secondary">
                 Close

@@ -146,7 +146,7 @@ export const NewCustomerModal: React.FC = () => {
       className="!max-h-[min(73.6vh,568px)] !max-w-[728px]"
     >
       {/* Header */}
-      <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+      <div className="modal-head flex items-start justify-between gap-3 border-b border-slate-200 px-[22px] py-4 dark:border-white/10">
         <div className="flex min-w-0 items-start gap-3">
           <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
             <Users className="h-5 w-5" strokeWidth={1.8} />
@@ -511,7 +511,7 @@ export const NewCustomerModal: React.FC = () => {
       )}
 
       {/* Footer */}
-      <footer className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] px-[22px] py-3.5 dark:border-white/10">
+      <footer className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-[22px] py-3.5 dark:border-white/10">
         <span className="modal-status">
           {canWriteCustomers
             ? 'Customer code is assigned automatically on save.'

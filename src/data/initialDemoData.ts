@@ -31,7 +31,7 @@ export const INITIAL_COMPANY_PROFILE: CompanyProfile = {
   salesTaxRate: 0.075,
   extraTypingFinishingPerPage: 5,
   manualSellingPricePerSheet: 1.5,
-  theme: 'classic',
+  theme: 'light',
   isServerEdition: false,
   serverAddress: 'http://192.168.1.140:3000',
   currentUserRole: 'Administrator',

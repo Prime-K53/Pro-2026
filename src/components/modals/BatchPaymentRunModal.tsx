@@ -67,9 +67,9 @@ export const BatchPaymentRunModal: React.FC<Props> = ({ isOpen, onClose, onSucce
         role="dialog"
         aria-modal="true"
         aria-labelledby="batch-payment-title"
-        className="modal-themed flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]"
+        className="modal-themed flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-slate-900"
       >
-        <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+        <div className="modal-head flex items-start justify-between gap-3 border-b border-slate-200 px-[22px] py-4 dark:border-white/10">
           <div className="flex min-w-0 items-start gap-3">
             <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
               <Banknote className="h-5 w-5" strokeWidth={1.8} />
@@ -148,7 +148,7 @@ export const BatchPaymentRunModal: React.FC<Props> = ({ isOpen, onClose, onSucce
                 <tbody>
                   {payableBills.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-6 text-center text-[#5d7573] dark:text-[#8faba8]">
+                      <td colSpan={5} className="py-6 text-center text-slate-600 dark:text-slate-500">
                         No payable bills are available. Held, voided and paid bills are excluded.
                       </td>
                     </tr>
@@ -172,10 +172,10 @@ export const BatchPaymentRunModal: React.FC<Props> = ({ isOpen, onClose, onSucce
               </table>
             </div>
 
-            <div className="space-y-1 text-[#5d7573] dark:text-[#8faba8]">
+            <div className="space-y-1 text-slate-600 dark:text-slate-500">
               <div>
-                Selected <span className="font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">{selectedBills.length}</span>
-                {' · '}Gross total <span className="font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">{formatCurrency(total, currency)}</span>
+                Selected <span className="font-semibold text-slate-900 dark:text-white">{selectedBills.length}</span>
+                {' · '}Gross total <span className="font-semibold text-slate-900 dark:text-white">{formatCurrency(total, currency)}</span>
               </div>
               <div className="text-2xs">
                 Preview is gross. Withholding, early-payment discounts and bank-balance checks are not applied here.
@@ -188,7 +188,7 @@ export const BatchPaymentRunModal: React.FC<Props> = ({ isOpen, onClose, onSucce
             </div>
           </div>
 
-          <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] px-[22px] py-3.5 dark:border-white/10">
+          <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-[22px] py-3.5 dark:border-white/10">
             <span className="modal-status">
               {selectedBills.length} bill{selectedBills.length === 1 ? '' : 's'} selected · {formatCurrency(total, currency)}
             </span>

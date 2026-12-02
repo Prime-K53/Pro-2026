@@ -25,6 +25,26 @@ Agent guidance for this repository.
 - Backend tests remain on `node:test` via `pnpm test`; do not move them to
   Vitest.
 
+## Frontend design system
+
+- Stylesheet entry is `src/index.css`; it only imports layers, in cascade order:
+  `base.css` → `tokens.css` → `overrides.css` → `primitives.css` → `shell.css`
+  → `modals.css` → `views.css`.
+- `tokens.css` is the single source of truth for colour, elevation, radius and
+  motion. Use tokens/utilities, never hardcoded hex (`bg-[#…]` is banned).
+- Density is compact: 32px controls, 36px table rows, 32px table headers, 248px
+  sidebar, 52px top bar, 28px status bar.
+- Accent is Prime Blue `#0068c9`, restricted to primary actions, active
+  navigation, links, selection and focus. Semantic colours only for real
+  success/warning/error.
+- Themes are light (default) and dark; dark is a derived token set, not an
+  inversion. `classic`/`midnight` are coerced to `light`/`dark` on read.
+- Company and financial-period context live only in the top-bar company
+  control; the status bar carries sync/offline/freshness, not company data.
+- Do not add `!important`. `overrides.css` holds the remaining inline-utility
+  normalisation rules; it is unlayered, so it outranks Tailwind utilities
+  without `!important`.
+
 ## Printing contracts domain
 
 - Data flow is backend-authoritative: `src/services/printingApi.ts` calls the

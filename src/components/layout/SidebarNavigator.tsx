@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAccounting } from '../../context/AccountingContext';
 import { useAuth } from '../../context/AuthContext';
 import { STOCKED_ITEM_TYPES } from '../../types/accounting';
@@ -34,6 +34,8 @@ import {
   Calendar,
   Activity,
   Megaphone,
+  ChevronDown,
+  Search,
   X,
 } from 'lucide-react';
 
@@ -67,9 +69,23 @@ export const SidebarNavigator: React.FC = () => {
   } = useAccounting();
   const { activeCompany, permissions } = useAuth();
 
+  // Financial period shown in the sidebar footer, derived from the same
+  // company profile the settings screen maintains (no second source of truth).
+  const fiscalStartMonth = companyProfile.fiscalYearStartMonth || 1;
+  const fiscalNow = new Date();
+  const fiscalStartYear =
+    fiscalNow.getMonth() + 1 < fiscalStartMonth ? fiscalNow.getFullYear() - 1 : fiscalNow.getFullYear();
+  const fiscalMonthName = new Intl.DateTimeFormat('en', { month: 'long' }).format(
+    new Date(2020, fiscalStartMonth - 1, 1)
+  );
+  const companyName = activeCompany?.name?.trim() || 'Company';
+
   const drawerRef = useRef<HTMLElement>(null);
   const drawerCloseRef = useRef<HTMLButtonElement>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
+
+  const [filter, setFilter] = useState('');
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
 
   // Accessible drawer behaviour: focus moves into the dialog, Tab is trapped,
   // background scrolling is locked, and focus returns to the header trigger.
@@ -130,9 +146,6 @@ export const SidebarNavigator: React.FC = () => {
   ).length;
   const readyExamsCount = examPapers.filter(p => p.status === 'completed').length;
   const activeContractsCount = printingContracts.filter(c => c.status === 'active').length;
-
-  const isClassic = companyProfile.theme === 'classic';
-  const isMidnight = companyProfile.theme === 'midnight';
 
   const navGroups: NavGroup[] = [
     {
@@ -266,98 +279,164 @@ export const SidebarNavigator: React.FC = () => {
     }))
     .filter(group => group.items.length > 0);
 
+  const query = filter.trim().toLowerCase();
+
+  const filteredGroups = useMemo(() => {
+    if (!query) return visibleNavGroups;
+    return visibleNavGroups
+      .map(group => ({
+        ...group,
+        items: group.items.filter(item => item.label.toLowerCase().includes(query)),
+      }))
+      .filter(group => group.items.length > 0);
+  }, [visibleNavGroups, query]);
+
+  const allCollapsed =
+    filteredGroups.length > 0 && filteredGroups.every(group => collapsedGroups.has(group.groupTitle));
+
+  const toggleGroup = (title: string) => {
+    setCollapsedGroups(prev => {
+      const next = new Set(prev);
+      if (next.has(title)) next.delete(title);
+      else next.add(title);
+      return next;
+    });
+  };
+
+  const toggleAll = () => {
+    setCollapsedGroups(prev => {
+      if (filteredGroups.every(group => prev.has(group.groupTitle))) {
+        const next = new Set(prev);
+        filteredGroups.forEach(group => next.delete(group.groupTitle));
+        return next;
+      }
+      const next = new Set(prev);
+      filteredGroups.forEach(group => next.add(group.groupTitle));
+      return next;
+    });
+  };
+
   const handleNavClick = (id: string) => {
     setCurrentView(id);
     setIsMobileDrawerOpen(false);
   };
 
   const sidebarContent = (collapsed: boolean) => (
-      <div className="flex flex-col justify-between h-full">
-      <nav className="space-y-1 px-2 py-3" aria-label="Workspace navigation">
-        {visibleNavGroups.map((group, gIdx) => (
-          <div key={gIdx} className="space-y-0.5">
-            {!collapsed && <div className="nav-group-label">{group.groupTitle}</div>}
+    <div className="flex h-full flex-col">
+      {!collapsed ? (
+        <div className="sidebar-filter">
+          <Search aria-hidden="true" className="sidebar-filter-icon" />
+          <input
+            type="search"
+            value={filter}
+            onChange={event => setFilter(event.target.value)}
+            placeholder="Filter modules…"
+            aria-label="Filter navigation modules"
+            className="sidebar-filter-input"
+          />
+          {filter ? (
+            <button
+              type="button"
+              onClick={() => setFilter('')}
+              aria-label="Clear module filter"
+              className="sidebar-filter-clear"
+            >
+              <X className="h-3 w-3" aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
-            {group.items.map(item => {
-              const Icon = item.icon;
-              const isActive = currentView === item.id;
-
-              return (
+      <nav className="flex-1 space-y-1 overflow-y-auto px-2 py-3" aria-label="Workspace navigation">
+        {filteredGroups.map(group => {
+          const isCollapsed = collapsed || collapsedGroups.has(group.groupTitle);
+          return (
+            <div key={group.groupTitle} className="nav-group">
+              {!collapsed ? (
                 <button
-                  key={item.id}
-                  onClick={() => handleNavClick(item.id)}
-                  title={collapsed ? item.label : undefined}
-                  aria-current={isActive ? 'page' : undefined}
-                  aria-label={item.label}
-                  className={`nav-item ${collapsed ? 'nav-item-collapsed' : ''} ${
-                    isActive ? 'nav-item-active' : ''
-                  }`}
+                  type="button"
+                  className="nav-group-label"
+                  onClick={() => toggleGroup(group.groupTitle)}
+                  aria-expanded={!isCollapsed}
                 >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <Icon
-                      className={`nav-icon ${
-                        isActive
-                          ? 'text-white'
-                          : isClassic
-                          ? 'text-[#0f3d63]'
-                          : 'text-slate-400 dark:text-slate-500'
-                      }`}
-                    />
-                    {!collapsed && <span className="truncate">{item.label}</span>}
-                  </div>
-
-                  {!collapsed && item.count !== undefined && (
-                    <span
-                      className={`nav-count ${
-                        isActive ? 'nav-count-active' : item.countTone || 'text-slate-500'
-                      }`}
-                    >
-                      {item.count}
-                    </span>
-                  )}
+                  <span className="truncate">{group.groupTitle}</span>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={`nav-group-chevron${isCollapsed ? ' is-collapsed' : ''}`}
+                  />
                 </button>
-              );
-            })}
-          </div>
-        ))}
+              ) : null}
+
+              {!isCollapsed
+                ? group.items.map(item => {
+                    const Icon = item.icon;
+                    const isActive = currentView === item.id;
+
+                    return (
+                      <button
+                        key={item.id}
+                        onClick={() => handleNavClick(item.id)}
+                        title={collapsed ? item.label : undefined}
+                        aria-current={isActive ? 'page' : undefined}
+                        aria-label={item.label}
+                        className={`nav-item ${collapsed ? 'nav-item-collapsed' : ''} ${
+                          isActive ? 'nav-item-active' : ''
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <Icon
+                            className={`nav-icon ${isActive ? 'text-white' : 'text-slate-400 dark:text-slate-500'}`}
+                          />
+                          {!collapsed && <span className="truncate">{item.label}</span>}
+                        </div>
+
+                        {!collapsed && item.count !== undefined && (
+                          <span
+                            className={`nav-count ${
+                              isActive ? 'nav-count-active' : item.countTone || 'text-slate-500'
+                            }`}
+                          >
+                            {item.count}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })
+                : null}
+            </div>
+          );
+        })}
+
+        {filteredGroups.length === 0 ? (
+          <p className="px-3 py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+            No modules match “{filter}”.
+          </p>
+        ) : null}
       </nav>
 
-      {/* Sidebar Footer — reflects the verified server session */}
+      {!collapsed && filteredGroups.length > 1 ? (
+        <div className="sidebar-foot">
+          <button type="button" className="sidebar-foot-btn" onClick={toggleAll}>
+            {allCollapsed ? 'Expand all groups' : 'Collapse all groups'}
+          </button>
+        </div>
+      ) : null}
+
       {!collapsed ? (
-        <div className="space-y-2 border-t border-slate-200/80 p-3.5 dark:border-white/[0.06]">
-          <div className="flex items-center justify-between gap-2 text-2xs text-slate-600 dark:text-slate-400">
-            <span className="flex min-w-0 items-center gap-1.5 font-semibold">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-emerald-50 dark:bg-emerald-500/10">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-              </span>
-              <span className="truncate" title={activeCompany?.name}>
-                {activeCompany?.name || 'Authenticated company'}
-              </span>
-            </span>
-            <span className="shrink-0 rounded-md bg-emerald-50 px-2 py-0.5 font-mono text-2xs font-bold text-emerald-700 ring-1 ring-emerald-200/70 ring-inset dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/20">
-              Verified
-            </span>
-          </div>
-          <div className="text-2xs text-slate-600 dark:text-slate-400">
-            {activeCompany ? `${activeCompany.role} · Server-verified access` : 'Server-verified access'}
-          </div>
-        </div>
-      ) : (
         <div
-          className="flex justify-center border-t border-slate-200/80 p-3.5 dark:border-white/[0.06]"
-          title={activeCompany ? `${activeCompany.name} · ${activeCompany.role}` : 'Server-verified session'}
+          className="sidebar-company"
+          title={`${companyName} · Fiscal year starts ${fiscalMonthName}`}
+          aria-label={`${companyName}, fiscal year ${fiscalStartYear}, starts ${fiscalMonthName}`}
         >
-          <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+          <Building2 className="sidebar-company-icon" aria-hidden="true" />
+          <span className="sidebar-company-copy">
+            <span className="sidebar-company-name">{companyName}</span>
+            <span className="sidebar-company-fy">FY {fiscalStartYear}</span>
+          </span>
         </div>
-      )}
+      ) : null}
     </div>
   );
-
-  const themeBg = isClassic
-    ? 'bg-[#eef4f9] border-slate-300/70 dark:border-white/[0.06]'
-    : isMidnight
-    ? 'bg-slate-950 border-white/[0.06]'
-    : 'bg-white/80 border-slate-200/80 dark:bg-slate-900/60 dark:border-white/[0.06]';
 
   return (
     <>
@@ -365,9 +444,9 @@ export const SidebarNavigator: React.FC = () => {
       <aside
         id="app-navigation-sidebar"
         aria-label="Main navigation"
-        className={`no-print hidden shrink-0 flex-col overflow-y-auto backdrop-blur-xl transition-colors select-none lg:flex ${
-          isSidebarCollapsed ? 'w-16' : 'w-72'
-        } ${themeBg}`}
+        className={`app-sidebar no-print hidden shrink-0 flex-col overflow-y-auto transition-colors select-none lg:flex ${
+          isSidebarCollapsed ? 'w-[56px]' : 'w-[248px]'
+        }`}
       >
         {sidebarContent(isSidebarCollapsed)}
       </aside>
@@ -386,17 +465,17 @@ export const SidebarNavigator: React.FC = () => {
             role="dialog"
             aria-modal="true"
             aria-label="Navigation menu"
-            className={`animate-pop-enter relative z-10 flex h-full w-72 max-w-[80vw] flex-col overflow-y-auto border-r shadow-pop ${themeBg}`}
+            className="app-sidebar animate-pop-enter relative z-10 flex h-full w-[248px] max-w-[80vw] flex-col overflow-y-auto shadow-pop"
           >
-            <div className="flex items-center justify-between border-b border-slate-200/80 px-4 py-3 dark:border-white/[0.06]">
-              <span className="text-2xs font-bold tracking-[0.14em] text-slate-500 uppercase dark:text-slate-400">
+            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-white/10">
+              <span className="text-[9.5px] font-bold tracking-[0.16em] text-slate-400 uppercase">
                 Navigation
               </span>
               <button
                 ref={drawerCloseRef}
                 type="button"
                 onClick={() => setIsMobileDrawerOpen(false)}
-                className="rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/[0.06] dark:hover:text-white"
+                className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/10 dark:hover:text-white"
                 aria-label="Close navigation menu"
               >
                 <X className="h-4 w-4" aria-hidden="true" />

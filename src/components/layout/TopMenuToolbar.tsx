@@ -122,14 +122,12 @@ export const TopMenuToolbar: React.FC = () => {
     .map(part => part[0]?.toUpperCase())
     .join('') || 'U';
   const themeLabel: Record<ThemeStyle, string> = {
-    classic: 'Classic Blue',
-    slate: 'Modern Slate',
-    midnight: 'Midnight Dark',
+    light: 'Light',
+    dark: 'Dark',
   };
   const themeDotClass: Record<ThemeStyle, string> = {
-    classic: 'bg-amber-400',
-    slate: 'bg-white ring-1 ring-slate-400',
-    midnight: 'bg-brand-600',
+    light: 'bg-white ring-1 ring-slate-400',
+    dark: 'bg-brand-600',
   };
 
   return (
@@ -774,8 +772,8 @@ export const TopMenuToolbar: React.FC = () => {
                     <Palette className="h-3 w-3" />
                     Appearance
                   </div>
-                  <div className="grid grid-cols-3 gap-1">
-                    {(['classic', 'slate', 'midnight'] as ThemeStyle[]).map(t => (
+                  <div className="grid grid-cols-2 gap-1">
+                    {(['light', 'dark'] as ThemeStyle[]).map(t => (
                       <button
                         key={t}
                         onClick={() => updateCompanyProfile({ theme: t })}

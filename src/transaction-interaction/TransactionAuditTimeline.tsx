@@ -63,7 +63,7 @@ export const TransactionAuditTimeline: React.FC<TransactionAuditTimelineProps> =
     <ol className="relative space-y-2 border-l border-slate-200 dark:border-slate-700 pl-3">
       {entries.map((e) => (
         <li key={e.id} className="relative">
-          <span className="absolute -left-[15px] top-1 h-2 w-2 rounded-full bg-[#1f8577]" />
+          <span className="absolute -left-[15px] top-1 h-2 w-2 rounded-full bg-brand-600" />
           <div className="flex flex-wrap items-baseline justify-between gap-x-2">
             <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
               {e.action}

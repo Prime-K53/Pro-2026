@@ -168,10 +168,10 @@ export const JournalEntryModal: React.FC = () => {
         role="dialog"
         aria-modal="true"
         aria-labelledby="journal-entry-title"
-        className="modal-themed flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]"
+        className="modal-themed flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-slate-900"
       >
         {/* Header */}
-        <div className="modal-head flex flex-wrap items-center justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+        <div className="modal-head flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-[22px] py-4 dark:border-white/10">
           <div className="flex min-w-0 items-center gap-3">
             <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
               <FileText className="h-5 w-5" strokeWidth={1.8} />
@@ -207,7 +207,7 @@ export const JournalEntryModal: React.FC = () => {
               </div>
             )}
 
-            <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#dfe7e5] bg-[#fbfaf6] p-4 md:grid-cols-12 dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 md:grid-cols-12 dark:border-white/10 dark:bg-white/[0.03]">
               <div className="space-y-1 md:col-span-3">
                 <label htmlFor="journal-date" className="app-label">Entry date</label>
                 <input
@@ -243,7 +243,7 @@ export const JournalEntryModal: React.FC = () => {
                 />
               </div>
               <div className="flex items-center justify-between gap-3 pt-1 md:col-span-12">
-                <label className="inline-flex cursor-pointer select-none items-center gap-2 text-[#5d7573] dark:text-[#8faba8]">
+                <label className="inline-flex cursor-pointer select-none items-center gap-2 text-slate-600 dark:text-slate-500">
                   <input
                     type="checkbox"
                     checked={isAdjusting}
@@ -256,7 +256,7 @@ export const JournalEntryModal: React.FC = () => {
                   </span>
                 </label>
                 {loadingAccounts && (
-                  <span className="inline-flex items-center gap-1.5 text-[#5d7573] dark:text-[#8faba8]">
+                  <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-500">
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     Loading accounts…
                   </span>
@@ -266,7 +266,7 @@ export const JournalEntryModal: React.FC = () => {
 
             {/* Lines Table */}
             <div className="surface overflow-hidden">
-              <div className="grid grid-cols-12 gap-2 border-b border-[#dfe7e5] bg-[#fbfaf6] px-3 py-2 text-2xs font-semibold uppercase tracking-[0.1em] text-[#5d7573] dark:border-white/10 dark:bg-white/[0.03] dark:text-[#8faba8]">
+              <div className="grid grid-cols-12 gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 text-2xs font-semibold uppercase tracking-[0.1em] text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-500">
                 <div className="col-span-4">Account</div>
                 <div className="col-span-3">Line memo</div>
                 <div className="col-span-1">Basis</div>
@@ -369,11 +369,11 @@ export const JournalEntryModal: React.FC = () => {
                 ))}
               </div>
 
-              <div className="border-t border-[#dfe7e5] bg-[#fbfaf6] p-2 dark:border-white/10 dark:bg-white/[0.03]">
+              <div className="border-t border-slate-200 bg-slate-50 p-2 dark:border-white/10 dark:bg-white/[0.03]">
                 <button
                   type="button"
                   onClick={addLine}
-                  className="flex items-center gap-1.5 px-2 py-1 text-2xs font-semibold text-[#14706b] hover:text-[#0f4c4a] dark:text-[#2aa39b] dark:hover:text-white"
+                  className="flex items-center gap-1.5 px-2 py-1 text-2xs font-semibold text-brand-700 hover:text-brand-700 dark:text-brand-600 dark:hover:text-white"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Add split line</span>
@@ -407,14 +407,14 @@ export const JournalEntryModal: React.FC = () => {
 
               <div className="flex items-center gap-6 tabular-nums">
                 <div>
-                  <span className="mr-2 font-sans text-[#5d7573] dark:text-[#8faba8]">Total debits</span>
-                  <span className="font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">
+                  <span className="mr-2 font-sans text-slate-600 dark:text-slate-500">Total debits</span>
+                  <span className="font-semibold text-slate-900 dark:text-white">
                     {formatCurrency(totalDebits, currency)}
                   </span>
                 </div>
                 <div>
-                  <span className="mr-2 font-sans text-[#5d7573] dark:text-[#8faba8]">Total credits</span>
-                  <span className="font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">
+                  <span className="mr-2 font-sans text-slate-600 dark:text-slate-500">Total credits</span>
+                  <span className="font-semibold text-slate-900 dark:text-white">
                     {formatCurrency(totalCredits, currency)}
                   </span>
                 </div>
@@ -423,7 +423,7 @@ export const JournalEntryModal: React.FC = () => {
           </div>
 
           {/* Actions */}
-          <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] px-[22px] py-3.5 dark:border-white/10">
+          <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-[22px] py-3.5 dark:border-white/10">
             <span className="modal-status">
               {isBalanced ? 'Debits equal credits' : 'Entry is not balanced yet'}
             </span>

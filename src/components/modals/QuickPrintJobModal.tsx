@@ -417,7 +417,7 @@ export const QuickPrintJobModal: React.FC<{
         )}
       </div>
 
-      <footer className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] px-[22px] py-3.5 dark:border-white/10">
+      <footer className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-[22px] py-3.5 dark:border-white/10">
         <span className="modal-status">
           {fmt(estimate.sellingPriceTotal)} · {estimate.sheetsUsed.toLocaleString()} sheets
         </span>

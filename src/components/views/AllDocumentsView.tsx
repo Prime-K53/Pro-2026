@@ -1089,8 +1089,8 @@ export const AllDocumentsView: React.FC = () => {
       {/* Upload & Attach Document Modal */}
       {isUploadOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <div role="dialog" aria-modal="true" aria-label="Document preview" className="modal-themed flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]">
-            <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+          <div role="dialog" aria-modal="true" aria-label="Document preview" className="modal-themed flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-slate-900">
+            <div className="modal-head flex items-start justify-between gap-3 border-b border-slate-200 px-[22px] py-4 dark:border-white/10">
               <div className="flex min-w-0 items-start gap-3">
                 <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
                   <Upload className="h-5 w-5" strokeWidth={1.8} />
@@ -1120,7 +1120,7 @@ export const AllDocumentsView: React.FC = () => {
                 <input
                   type="file"
                   onChange={handleFileSelected}
-                  className="w-full rounded-lg border border-[#dfe7e5] bg-[#fbfaf6] px-3 py-2 text-caption dark:border-white/10 dark:bg-white/[0.03]"
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-caption dark:border-white/10 dark:bg-white/[0.03]"
                   required
                 />
                 {uploadFileName && (
@@ -1171,7 +1171,7 @@ export const AllDocumentsView: React.FC = () => {
                 />
               </div>
 
-              <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] pt-3 dark:border-white/10">
+              <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3 dark:border-white/10">
                 <span className="modal-status">Files are immutable once stored</span>
                 <div className="flex items-center gap-2.5">
                   <button

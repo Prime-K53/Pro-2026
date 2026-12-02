@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { useAccounting } from '../../context/AccountingContext';
 import { useAuth } from '../../context/AuthContext';
 import { commercialApi } from '../../services/commercialApi';
@@ -88,9 +88,9 @@ export const NewEmployeeModal: React.FC = () => {
         role="dialog"
         aria-modal="true"
         aria-labelledby="new-employee-title"
-        className="modal-themed flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]"
+        className="modal-themed flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-slate-900"
       >
-        <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+        <div className="modal-head flex items-start justify-between gap-3 border-b border-slate-200 px-[22px] py-4 dark:border-white/10">
           <div className="flex min-w-0 items-start gap-3">
             <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
               <Users className="h-5 w-5" strokeWidth={1.8} />
@@ -169,7 +169,7 @@ export const NewEmployeeModal: React.FC = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3 rounded-xl border border-[#dfe7e5] bg-[#fbfaf6] p-3 dark:border-white/10 dark:bg-white/[0.03]">
+          <div className="grid grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/[0.03]">
             <div className="space-y-1">
               <label htmlFor="employee-pay-type" className="app-label">Pay type</label>
               <select
@@ -276,7 +276,7 @@ export const NewEmployeeModal: React.FC = () => {
           </div>
           </div>
 
-          <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] px-[22px] py-3.5 dark:border-white/10">
+          <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-[22px] py-3.5 dark:border-white/10">
             <span className={`modal-status ${errorMsg ? '!text-rose-600 dark:!text-rose-400' : ''}`}>
               {errorMsg || 'Employee details are saved to the HR directory'}
             </span>

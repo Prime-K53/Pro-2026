@@ -225,11 +225,11 @@ export const ReceivePaymentModal: React.FC = () => {
 
   return (
     <ModalShell open={isReceivePaymentOpen} onClose={close} size="3xl" titleId="payment-modal-title" className="!max-w-[1020px]">
-      <div className="flex items-center gap-4 border-b-[3px] border-[#d9a521] bg-[linear-gradient(135deg,#0f5c4f,#0a4439)] px-6 py-5 text-white">
+      <div className="flex items-center gap-4 border-b-[3px] border-amber-500 bg-[linear-gradient(135deg,#0f5c4f,#0a4439)] px-6 py-5 text-white">
         <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/15 text-[22px] font-semibold" style={{ fontFamily: 'Fraunces, Georgia, serif' }}>K</div>
         <div className="min-w-0">
           <h2 id="payment-modal-title" className="text-[22px] leading-tight" style={{ fontFamily: 'Fraunces, Georgia, serif', fontWeight: 600 }}>Receive customer payment</h2>
-          <p className="mt-1 text-[12.5px] text-[#cfe6e1]">Choose a customer, then tick the invoices this payment covers.</p>
+          <p className="mt-1 text-[12.5px] text-slate-200">Choose a customer, then tick the invoices this payment covers.</p>
         </div>
         <button type="button" aria-label="Close" onClick={close} className="ml-auto grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] bg-white/15 text-lg text-white hover:bg-white/25"><X className="h-4 w-4" /></button>
       </div>
@@ -250,13 +250,13 @@ export const ReceivePaymentModal: React.FC = () => {
           <div className="grid min-h-0 flex-1 lg:grid-cols-[1.15fr_1fr]">
             <div className="space-y-[18px] p-[22px_26px]">
               <div className="inline-flex self-start rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-white/10 dark:bg-white/[0.06]">
-                <button type="button" onClick={() => setMode('invoices')} className={`rounded-[9px] px-[18px] py-2 text-[13px] font-semibold transition ${mode === 'invoices' ? 'bg-[#0f5c4f] text-white shadow-[0_2px_8px_rgba(15,92,79,0.35)]' : 'text-slate-500 dark:text-slate-300'}`}>Apply to invoices</button>
-                <button type="button" onClick={() => setMode('wallet')} className={`rounded-[9px] px-[18px] py-2 text-[13px] font-semibold transition ${mode === 'wallet' ? 'bg-[#0f5c4f] text-white shadow-[0_2px_8px_rgba(15,92,79,0.35)]' : 'text-slate-500 dark:text-slate-300'}`}>Add to wallet</button>
+                <button type="button" onClick={() => setMode('invoices')} className={`rounded-[9px] px-[18px] py-2 text-[13px] font-semibold transition ${mode === 'invoices' ? 'bg-brand-700 text-white shadow-[0_2px_8px_rgba(15,92,79,0.35)]' : 'text-slate-500 dark:text-slate-300'}`}>Apply to invoices</button>
+                <button type="button" onClick={() => setMode('wallet')} className={`rounded-[9px] px-[18px] py-2 text-[13px] font-semibold transition ${mode === 'wallet' ? 'bg-brand-700 text-white shadow-[0_2px_8px_rgba(15,92,79,0.35)]' : 'text-slate-500 dark:text-slate-300'}`}>Add to wallet</button>
               </div>
 
               <div>
-                <label className="mb-1.5 block text-[12.5px] font-semibold text-slate-500 dark:text-slate-400">Customer <span className="text-[#c0392b]">*</span></label>
-                <select value={selectedCustomerId} onChange={e => handleCustomerChange(e.target.value)} className="w-full rounded-[10px] border border-slate-200 bg-white px-3 py-[11px] text-sm text-slate-900 outline-none focus:border-[#0f5c4f] focus:ring-[3px] focus:ring-[#b9dcd4] dark:border-white/10 dark:bg-[#0e2425] dark:text-slate-100" required>
+                <label className="mb-1.5 block text-[12.5px] font-semibold text-slate-500 dark:text-slate-400">Customer <span className="text-rose-600">*</span></label>
+                <select value={selectedCustomerId} onChange={e => handleCustomerChange(e.target.value)} className="w-full rounded-[10px] border border-slate-200 bg-white px-3 py-[11px] text-sm text-slate-900 outline-none focus:border-brand-600 focus:ring-[3px] focus:ring-slate-200 dark:border-white/10 dark:bg-slate-900 dark:text-slate-100" required>
                   <option value="">-- Select a customer --</option>
                   {customers.map(c => <option key={c.id} value={c.id}>{c.companyName || c.name} ({openInvoices.filter(i => String(i.customerId) === String(c.id)).length} open)</option>)}
                 </select>
@@ -264,22 +264,22 @@ export const ReceivePaymentModal: React.FC = () => {
 
               {mode === 'wallet' ? (
                 <div>
-                  <label className="mb-1.5 block text-[12.5px] font-semibold text-slate-500 dark:text-slate-400">Amount to add ({baseCurrency}) <span className="text-[#c0392b]">*</span></label>
+                  <label className="mb-1.5 block text-[12.5px] font-semibold text-slate-500 dark:text-slate-400">Amount to add ({baseCurrency}) <span className="text-rose-600">*</span></label>
                   <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-[#0f5c4f]">{getCurrencySymbol(baseCurrency)}</span>
-                    <input type="number" min="0.01" step="0.01" value={walletAmount} onChange={e => setWalletAmount(parseFloat(e.target.value) || 0)} className="w-full rounded-[10px] border border-slate-200 bg-white py-3 pl-8 pr-3 text-xl font-bold font-mono text-slate-900 outline-none focus:border-[#0f5c4f] focus:ring-[3px] focus:ring-[#b9dcd4] dark:border-white/10 dark:bg-[#0e2425] dark:text-slate-100" required />
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-brand-700">{getCurrencySymbol(baseCurrency)}</span>
+                    <input type="number" min="0.01" step="0.01" value={walletAmount} onChange={e => setWalletAmount(parseFloat(e.target.value) || 0)} className="w-full rounded-[10px] border border-slate-200 bg-white py-3 pl-8 pr-3 text-xl font-bold font-mono text-slate-900 outline-none focus:border-brand-600 focus:ring-[3px] focus:ring-slate-200 dark:border-white/10 dark:bg-slate-900 dark:text-slate-100" required />
                   </div>
                   <div className="mt-1.5 min-h-4 text-xs text-slate-500 dark:text-slate-400">{walletId ? 'Credits the customer wallet.' : 'No wallet for this customer.'}</div>
                 </div>
               ) : (
                 <div>
-                  <label className="mb-1.5 block text-[12.5px] font-semibold text-slate-500 dark:text-slate-400">Amount paid <span className="text-[#c0392b]">*</span></label>
+                  <label className="mb-1.5 block text-[12.5px] font-semibold text-slate-500 dark:text-slate-400">Amount paid <span className="text-rose-600">*</span></label>
                   <div className="flex gap-2.5">
                     <div className="relative flex-1">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-base font-bold text-[#0f5c4f]">{displaySymbol}</span>
-                      <input type="number" min="0" step="0.01" value={amountPaid || ''} onChange={e => setAmountPaid(parseFloat(e.target.value) || 0)} placeholder="0.00" className="w-full rounded-[10px] border border-slate-200 bg-white py-3 pl-8 pr-3 text-xl font-bold font-mono text-slate-900 outline-none focus:border-[#0f5c4f] focus:ring-[3px] focus:ring-[#b9dcd4] dark:border-white/10 dark:bg-[#0e2425] dark:text-slate-100" />
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-base font-bold text-brand-700">{displaySymbol}</span>
+                      <input type="number" min="0" step="0.01" value={amountPaid || ''} onChange={e => setAmountPaid(parseFloat(e.target.value) || 0)} placeholder="0.00" className="w-full rounded-[10px] border border-slate-200 bg-white py-3 pl-8 pr-3 text-xl font-bold font-mono text-slate-900 outline-none focus:border-brand-600 focus:ring-[3px] focus:ring-slate-200 dark:border-white/10 dark:bg-slate-900 dark:text-slate-100" />
                     </div>
-                    <button type="button" onClick={autoAllocate} className="inline-flex items-center gap-2 rounded-[10px] border border-[#b9dcd4] bg-[#e3f1ee] px-4 text-[13px] font-bold text-[#0f5c4f] hover:bg-[#b9dcd4] dark:bg-[#12413a] dark:text-[#b9dcd4] dark:border-[#1f6b5e]">Auto-allocate</button>
+                    <button type="button" onClick={autoAllocate} className="inline-flex items-center gap-2 rounded-[10px] border border-slate-200 bg-brand-50 px-4 text-[13px] font-bold text-brand-700 hover:bg-slate-100 dark:bg-brand-800 dark:text-slate-300 dark:border-brand-600">Auto-allocate</button>
                   </div>
                   <div className="mt-1.5 min-h-4 text-xs text-slate-500 dark:text-slate-400">
                     {amountPaid > 0 && totalAllocated < amountPaid ? <span>Unallocated <b className="text-amber-700 dark:text-amber-400">{formatCurrency(toWallet, displayCurrency)}</b> will remain unapplied.</span> : amountPaid > 0 && totalAllocated > amountPaid ? <span className="text-amber-700 dark:text-amber-400">Allocated exceeds amount paid.</span> : null}
@@ -289,12 +289,12 @@ export const ReceivePaymentModal: React.FC = () => {
 
               <div className="grid gap-[14px] sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-[12.5px] font-semibold text-slate-500 dark:text-slate-400">Payment date <span className="text-[#c0392b]">*</span></label>
-                  <input type="date" value={date} onChange={e => setDate(e.target.value)} className="w-full rounded-[10px] border border-slate-200 bg-white px-3 py-[11px] text-sm outline-none focus:border-[#0f5c4f] focus:ring-[3px] focus:ring-[#b9dcd4] dark:border-white/10 dark:bg-[#0e2425] dark:text-slate-100" required />
+                  <label className="mb-1.5 block text-[12.5px] font-semibold text-slate-500 dark:text-slate-400">Payment date <span className="text-rose-600">*</span></label>
+                  <input type="date" value={date} onChange={e => setDate(e.target.value)} className="w-full rounded-[10px] border border-slate-200 bg-white px-3 py-[11px] text-sm outline-none focus:border-brand-600 focus:ring-[3px] focus:ring-slate-200 dark:border-white/10 dark:bg-slate-900 dark:text-slate-100" required />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-[12.5px] font-semibold text-slate-500 dark:text-slate-400">Deposit to account <span className="text-[#c0392b]">*</span></label>
-                  <select value={depositToAccountId} onChange={e => setDepositToAccountId(e.target.value)} className="w-full rounded-[10px] border border-slate-200 bg-white px-3 py-[11px] text-sm outline-none focus:border-[#0f5c4f] focus:ring-[3px] focus:ring-[#b9dcd4] dark:border-white/10 dark:bg-[#0e2425] dark:text-slate-100" required>
+                  <label className="mb-1.5 block text-[12.5px] font-semibold text-slate-500 dark:text-slate-400">Deposit to account <span className="text-rose-600">*</span></label>
+                  <select value={depositToAccountId} onChange={e => setDepositToAccountId(e.target.value)} className="w-full rounded-[10px] border border-slate-200 bg-white px-3 py-[11px] text-sm outline-none focus:border-brand-600 focus:ring-[3px] focus:ring-slate-200 dark:border-white/10 dark:bg-slate-900 dark:text-slate-100" required>
                     {bankAccounts.map(acc => <option key={acc.id} value={acc.id}>{acc.code} — {acc.name}</option>)}
                   </select>
                 </div>
@@ -304,7 +304,7 @@ export const ReceivePaymentModal: React.FC = () => {
                 <label className="mb-1.5 block text-[12.5px] font-semibold text-slate-500 dark:text-slate-400">Method</label>
                 <div className="grid grid-cols-5 gap-1.5">
                   {([['Check', Receipt], ['ACH / Wire', Landmark], ['Credit Card', CreditCard], ['Cash', Banknote], ['Mobile Money', Smartphone]] as const).map(([m, Icon]) => (
-                    <button key={m} type="button" onClick={() => setPaymentMethod(m)} className={`flex flex-col items-center gap-1 rounded-[9px] border px-0.5 py-2 text-[11px] font-semibold transition ${paymentMethod === m ? 'border-[#0f5c4f] bg-[#e3f1ee] text-[#0f5c4f] shadow-[inset_0_0_0_1px_#0f5c4f] dark:bg-[#12413a] dark:text-[#b9dcd4]' : 'border-slate-200 text-slate-500 hover:border-[#b9dcd4] dark:border-white/10 dark:text-slate-400'}`}>
+                    <button key={m} type="button" onClick={() => setPaymentMethod(m)} className={`flex flex-col items-center gap-1 rounded-[9px] border px-0.5 py-2 text-[11px] font-semibold transition ${paymentMethod === m ? 'border-brand-600 bg-brand-50 text-brand-700 shadow-[inset_0_0_0_1px_#0f5c4f] dark:bg-brand-800 dark:text-slate-300' : 'border-slate-200 text-slate-500 hover:border-slate-200 dark:border-white/10 dark:text-slate-400'}`}>
                       <Icon className="h-[17px] w-[17px]" />
                       {m === 'ACH / Wire' ? 'ACH / Wire' : m === 'Credit Card' ? 'Credit card' : m === 'Mobile Money' ? 'Mobile money' : m}
                     </button>
@@ -314,22 +314,22 @@ export const ReceivePaymentModal: React.FC = () => {
 
               <div>
                 <label className="mb-1.5 block text-[12.5px] font-semibold text-slate-500 dark:text-slate-400">Reference</label>
-                <input type="text" value={referenceNumber} onChange={e => setReferenceNumber(e.target.value)} placeholder="e.g. CHK-9921" className="w-full rounded-[10px] border border-slate-200 bg-white px-3 py-[11px] text-sm outline-none focus:border-[#0f5c4f] focus:ring-[3px] focus:ring-[#b9dcd4] dark:border-white/10 dark:bg-[#0e2425] dark:text-slate-100" />
+                <input type="text" value={referenceNumber} onChange={e => setReferenceNumber(e.target.value)} placeholder="e.g. CHK-9921" className="w-full rounded-[10px] border border-slate-200 bg-white px-3 py-[11px] text-sm outline-none focus:border-brand-600 focus:ring-[3px] focus:ring-slate-200 dark:border-white/10 dark:bg-slate-900 dark:text-slate-100" />
               </div>
 
               <div>
                 <label className="mb-1.5 block text-[12.5px] font-semibold text-slate-500 dark:text-slate-400">Memo</label>
-                <textarea value={memo} onChange={e => setMemo(e.target.value)} rows={2} placeholder="Optional note for this receipt" className="min-h-[64px] w-full resize-y rounded-[10px] border border-slate-200 bg-white px-3 py-[11px] text-sm outline-none focus:border-[#0f5c4f] focus:ring-[3px] focus:ring-[#b9dcd4] dark:border-white/10 dark:bg-[#0e2425] dark:text-slate-100" />
+                <textarea value={memo} onChange={e => setMemo(e.target.value)} rows={2} placeholder="Optional note for this receipt" className="min-h-[64px] w-full resize-y rounded-[10px] border border-slate-200 bg-white px-3 py-[11px] text-sm outline-none focus:border-brand-600 focus:ring-[3px] focus:ring-slate-200 dark:border-white/10 dark:bg-slate-900 dark:text-slate-100" />
               </div>
 
               <AiAssistPanel context={`Customer: ${selectedCustomer?.companyName || '—'} · Allocated: ${formatCurrency(totalAllocated, displayCurrency)}`} suggestions={['How much does this customer owe?', 'Is this invoice overdue?']} />
             </div>
 
-            <div className="flex flex-col gap-[14px] border-t border-slate-200 bg-slate-50 p-[22px] dark:border-white/10 dark:bg-[#0b2021] lg:border-l lg:border-t-0">
+            <div className="flex flex-col gap-[14px] border-t border-slate-200 bg-slate-50 p-[22px] dark:border-white/10 dark:bg-slate-900 lg:border-l lg:border-t-0">
               {mode === 'wallet' ? (
                 <>
                   <div className="flex items-center justify-between"><h3 className="text-base font-semibold text-slate-900 dark:text-slate-100" style={{ fontFamily: 'Fraunces, Georgia, serif' }}>Customer wallet</h3></div>
-                  <div className="rounded-[14px] border border-slate-200 bg-white p-[18px] dark:border-white/10 dark:bg-[#0e2425]">
+                  <div className="rounded-[14px] border border-slate-200 bg-white p-[18px] dark:border-white/10 dark:bg-slate-900">
                     {!selectedCustomerId ? (
                       <p className="text-sm leading-relaxed text-slate-500 dark:text-slate-400">Select a customer to add funds.</p>
                     ) : !walletId ? (
@@ -472,7 +472,7 @@ export const ReceivePaymentModal: React.FC = () => {
                     <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100" style={{ fontFamily: 'Fraunces, Georgia, serif' }}>Open invoices <span className="ml-1 text-[12.5px] font-medium text-slate-500 dark:text-slate-400">{selectedCustomer ? `for ${selectedCustomer.companyName || selectedCustomer.name}` : ''}</span></h3>
                     {customerInvoices.length > 0 && (
                       <div className="flex gap-1 text-[12.5px] font-semibold">
-                        <button type="button" onClick={selectAll} className="px-1.5 text-[#1b62c9] hover:underline">Select all</button>
+                        <button type="button" onClick={selectAll} className="px-1.5 text-brand-700 hover:underline">Select all</button>
                         <button type="button" onClick={clearAll} className="px-1.5 text-slate-500 hover:underline">Clear</button>
                       </div>
                     )}
@@ -488,7 +488,7 @@ export const ReceivePaymentModal: React.FC = () => {
                         const a = allocations[String(inv.id)];
                         const bal = invoiceBalance(inv);
                         return (
-                          <div key={inv.id} className={`grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-[14px] border bg-white p-[14px] transition dark:bg-[#0e2425] ${a?.checked ? 'border-[#0f5c4f] shadow-[0_0_0_1px_#0f5c4f]' : 'border-slate-200 dark:border-white/10'}`}>
+                          <div key={inv.id} className={`grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-[14px] border bg-white p-[14px] transition dark:bg-slate-900 ${a?.checked ? 'border-brand-600 shadow-[0_0_0_1px_#0f5c4f]' : 'border-slate-200 dark:border-white/10'}`}>
                             <input type="checkbox" checked={!!a?.checked} onChange={() => toggleInvoice(inv)} className="h-[18px] w-[18px] accent-[#0f5c4f]" aria-label={`Pay invoice ${inv.invoiceNumber}`} />
                             <div className="min-w-0">
                               <div className="font-mono text-[13.5px] font-bold text-slate-900 dark:text-slate-100">{inv.invoiceNumber}</div>
@@ -496,11 +496,11 @@ export const ReceivePaymentModal: React.FC = () => {
                               <div className="mt-0.5 text-xs font-semibold text-slate-700 dark:text-slate-300">Balance {formatCurrency(bal, displayCurrency)}</div>
                             </div>
                             <div className="relative w-[150px]">
-                              <span className="absolute left-[11px] top-1/2 -translate-y-1/2 font-bold text-[#0f5c4f]">{displaySymbol}</span>
-                              <input type="number" min="0.01" step="0.01" value={a?.amount ?? bal} disabled={!a?.checked} onChange={e => setAllocAmount(String(inv.id), parseFloat(e.target.value) || 0)} className="w-full rounded-[10px] border border-slate-200 bg-white py-[11px] pl-7 pr-3 text-right font-mono font-bold text-slate-900 outline-none focus:border-[#0f5c4f] focus:ring-[3px] focus:ring-[#b9dcd4] disabled:bg-slate-100 disabled:text-slate-400 dark:border-white/10 dark:bg-[#0b2021] dark:text-slate-100 dark:disabled:bg-white/[0.03]" aria-label={`Amount for invoice ${inv.invoiceNumber}`} />
+                              <span className="absolute left-[11px] top-1/2 -translate-y-1/2 font-bold text-brand-700">{displaySymbol}</span>
+                              <input type="number" min="0.01" step="0.01" value={a?.amount ?? bal} disabled={!a?.checked} onChange={e => setAllocAmount(String(inv.id), parseFloat(e.target.value) || 0)} className="w-full rounded-[10px] border border-slate-200 bg-white py-[11px] pl-7 pr-3 text-right font-mono font-bold text-slate-900 outline-none focus:border-brand-600 focus:ring-[3px] focus:ring-slate-200 disabled:bg-slate-100 disabled:text-slate-400 dark:border-white/10 dark:bg-slate-900 dark:text-slate-100 dark:disabled:bg-white/[0.03]" aria-label={`Amount for invoice ${inv.invoiceNumber}`} />
                             </div>
                             <div className="col-start-2 col-end-4 -mt-1 justify-self-end">
-                              <button type="button" onClick={() => { if (!a?.checked) toggleInvoice(inv); setAllocAmount(String(inv.id), bal); }} className="text-xs font-semibold text-[#0f5c4f] hover:underline dark:text-[#b9dcd4]">Pay full balance</button>
+                              <button type="button" onClick={() => { if (!a?.checked) toggleInvoice(inv); setAllocAmount(String(inv.id), bal); }} className="text-xs font-semibold text-brand-700 hover:underline dark:text-slate-300">Pay full balance</button>
                             </div>
                           </div>
                         );
@@ -515,7 +515,7 @@ export const ReceivePaymentModal: React.FC = () => {
 
         {error && <div className="px-6 pb-2"><InlineAlert tone="error">{error}</InlineAlert></div>}
 
-        <div className="flex flex-wrap items-center gap-[18px] border-t border-slate-200 bg-white px-[26px] py-4 dark:border-white/10 dark:bg-[#0e2425]">
+        <div className="flex flex-wrap items-center gap-[18px] border-t border-slate-200 bg-white px-[26px] py-4 dark:border-white/10 dark:bg-slate-900">
           <div className="mr-auto flex gap-[26px]">
             <div><div className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">Amount paid</div><div className="font-mono text-lg font-bold text-slate-900 dark:text-slate-100">{formatCurrency(mode === 'wallet' ? walletAmount : amountPaid, mode === 'wallet' ? baseCurrency : displayCurrency)}</div></div>
             <div><div className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">Allocated</div><div className="font-mono text-lg font-bold text-slate-900 dark:text-slate-100">{formatCurrency(mode === 'wallet' ? walletAmount : totalAllocated, mode === 'wallet' ? baseCurrency : displayCurrency)}</div></div>

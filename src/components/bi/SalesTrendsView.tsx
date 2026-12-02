@@ -6,6 +6,8 @@ import { formatCurrency } from '../../utils/currency';
 import {
   EmptyState,
   InlineAlert,
+  PageHeader,
+  PageShell,
   Panel,
   StatCard,
 } from '../common/ui';
@@ -67,7 +69,13 @@ export const SalesTrendsView: React.FC = () => {
   );
 
   return (
-    <div className="space-y-4">
+    <PageShell>
+      <PageHeader
+        title="Sales Trends"
+        subtitle="Revenue, cost and margin over time, sourced from posted invoices."
+        icon={<TrendingUp className="h-5 w-5" />}
+      />
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Revenue"
@@ -221,7 +229,7 @@ export const SalesTrendsView: React.FC = () => {
           </div>
         </Panel>
       )}
-    </div>
+    </PageShell>
   );
 };
 

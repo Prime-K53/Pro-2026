@@ -1,0 +1,93 @@
+/* ---------------------------------------------------------------------------
+   Views
+   Module-specific presentation: page shells, KPI strips and register layouts.
+   Shared chrome (cards, tables, buttons, inputs) lives in primitives.css.
+   --------------------------------------------------------------------------- */
+
+.page-shell {
+  width: 100%;
+  max-width: 1560px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+@media (max-width: 767px) {
+  .page-shell {
+    padding: 16px;
+  }
+}
+
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (min-width: 640px) {
+  .kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) {
+  .kpi-strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.kpi-tile {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.kpi-tile-label {
+  color: var(--text-3);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.kpi-tile-value {
+  margin-top: 4px;
+  color: var(--text);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-tile-hint {
+  margin-top: 2px;
+  color: var(--text-3);
+  font-size: 11.5px;
+}
+
+.register-shell {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.register-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+/* ---- Legacy action ribbon (PriceCardsTab) -------------------------------- */
+.ribbon {
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(90deg, var(--brand-tint) 0%, var(--surface) 55%, var(--surface) 100%);
+}
+
+.dark .ribbon {
+  background: linear-gradient(90deg, rgba(56, 161, 255, 0.12) 0%, var(--canvas) 55%, var(--canvas) 100%);
+}

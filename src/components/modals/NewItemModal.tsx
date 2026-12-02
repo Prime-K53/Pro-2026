@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAccounting } from '../../context/AccountingContext';
 import { useAuth } from '../../context/AuthContext';
 import { commercialApi } from '../../services/commercialApi';
@@ -277,9 +277,9 @@ export const NewItemModal: React.FC<NewItemModalProps> = ({ editItem = null, onC
         role="dialog"
         aria-modal="true"
         aria-labelledby="new-item-title"
-        className="modal-themed flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-[#0e2425]"
+        className="modal-themed flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-slate-900"
       >
-        <div className="modal-head flex items-start justify-between gap-3 border-b border-[#dfe7e5] px-[22px] py-4 dark:border-white/10">
+        <div className="modal-head flex items-start justify-between gap-3 border-b border-slate-200 px-[22px] py-4 dark:border-white/10">
           <div className="flex min-w-0 items-start gap-3">
             <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
               <Package className="h-5 w-5" strokeWidth={1.8} />
@@ -345,14 +345,14 @@ export const NewItemModal: React.FC<NewItemModalProps> = ({ editItem = null, onC
                 }
                 className="app-input font-mono"
               />
-              <p className="text-2xs text-[#5d7573] dark:text-[#8faba8]">
+              <p className="text-2xs text-slate-600 dark:text-slate-500">
                 Leave blank to auto-generate (e.g. {lastSkuPreview.current || 'RAW-0001'}).
               </p>
             </div>
           </div>
 
-          <div className="modal-paper flex items-start gap-2 p-3 text-2xs text-[#5d7573] dark:text-[#8faba8]">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#14706b] dark:text-[#2aa39b]" />
+          <div className="modal-paper flex items-start gap-2 p-3 text-2xs text-slate-600 dark:text-slate-500">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-700 dark:text-brand-600" />
             <span>
               {type === 'raw_material' &&
                 'Raw materials are bought in bulk units (for example reams or cartridges) and converted automatically into usage units (for example sheets or impressions). They are for internal use only.'}
@@ -431,7 +431,7 @@ export const NewItemModal: React.FC<NewItemModalProps> = ({ editItem = null, onC
                   />
                 </div>
               </div>
-              <div className="font-mono text-2xs font-semibold text-[#14706b] dark:text-[#2aa39b]">
+              <div className="font-mono text-2xs font-semibold text-brand-700 dark:text-brand-600">
                 Conversion rate: 1 {purchaseUnit || 'unit'} = {conversionFactor.toLocaleString()} {usageUnit || 'units'} Â· Cost per {usageUnit || 'unit'} = {currencySymbol}
                 {(cost / Math.max(1, conversionFactor)).toFixed(4)}
               </div>
@@ -496,7 +496,7 @@ export const NewItemModal: React.FC<NewItemModalProps> = ({ editItem = null, onC
             ) : (
               <div className="sm:col-span-2 space-y-1">
                 <span className="app-label">Customer invoicing</span>
-                <div className="flex h-8 items-center rounded-[9px] border border-[#dfe7e5] bg-[#fbfaf6] px-2.5 text-2xs text-[#5d7573] dark:border-white/10 dark:bg-white/[0.03] dark:text-[#8faba8]">
+                <div className="flex h-8 items-center rounded-[9px] border border-slate-200 bg-slate-50 px-2.5 text-2xs text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-500">
                   Disabled â€” internal raw material only
                 </div>
               </div>
@@ -505,7 +505,7 @@ export const NewItemModal: React.FC<NewItemModalProps> = ({ editItem = null, onC
 
           {/* Stock fields ONLY for raw_material and stationery */}
           {isStocked && (
-            <div className="grid grid-cols-2 gap-4 rounded-xl border border-[#dfe7e5] bg-[#fbfaf6] p-3 dark:border-white/10 dark:bg-white/[0.03]">
+            <div className="grid grid-cols-2 gap-4 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/[0.03]">
               <div className="space-y-1">
                 <label className="app-label">
                   Initial on hand ({type === 'raw_material' ? `${purchaseUnit || 'unit'}s` : 'units'})
@@ -519,7 +519,7 @@ export const NewItemModal: React.FC<NewItemModalProps> = ({ editItem = null, onC
                   className="app-input text-right font-mono tabular-nums"
                 />
                 {type === 'raw_material' && (
-                  <div className="text-2xs font-mono text-[#5d7573] dark:text-[#8faba8]">
+                  <div className="text-2xs font-mono text-slate-600 dark:text-slate-500">
                     = {(onHand * Math.max(1, conversionFactor)).toLocaleString()} {usageUnit || 'unit'}s available
                   </div>
                 )}
@@ -543,8 +543,8 @@ export const NewItemModal: React.FC<NewItemModalProps> = ({ editItem = null, onC
           {supportsBom && (
             <div className="modal-paper space-y-3 p-3.5">
               <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2 font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">
-                  <Layers className="h-4 w-4 text-[#14706b] dark:text-[#2aa39b]" />
+                <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white">
+                  <Layers className="h-4 w-4 text-brand-700 dark:text-brand-600" />
                   <span>Bill of materials â€” consumed in raw-material usage units</span>
                 </div>
                 <button
@@ -598,11 +598,11 @@ export const NewItemModal: React.FC<NewItemModalProps> = ({ editItem = null, onC
                             className="app-input text-right font-mono tabular-nums"
                             required
                           />
-                          <span className="whitespace-nowrap text-2xs text-[#5d7573] dark:text-[#8faba8]">
+                          <span className="whitespace-nowrap text-2xs text-slate-600 dark:text-slate-500">
                             {rm?.usageUnit || 'unit'}s
                           </span>
                         </div>
-                        <div className="col-span-2 text-right font-mono font-semibold tabular-nums text-[#0f2b2a] dark:text-[#e6f1ef]">
+                        <div className="col-span-2 text-right font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
                           {formatCurrency(lineCost, currency)}
                         </div>
                         <div className="col-span-1 text-right">
@@ -619,9 +619,9 @@ export const NewItemModal: React.FC<NewItemModalProps> = ({ editItem = null, onC
                     );
                   })}
 
-                  <div className="flex justify-between border-t border-dashed border-[#dfe7e5] pt-2 font-mono text-2xs font-semibold text-[#0f2b2a] dark:border-white/10 dark:text-[#e6f1ef]">
+                  <div className="flex justify-between border-t border-dashed border-slate-200 pt-2 font-mono text-2xs font-semibold text-slate-900 dark:border-white/10 dark:text-white">
                     <span className="font-sans">Raw-material-driven unit cost</span>
-                    <span className="tabular-nums text-[#14706b] dark:text-[#2aa39b]">
+                    <span className="tabular-nums text-brand-700 dark:text-brand-600">
                       {formatCurrency(bomUnitCost, currency)}
                     </span>
                   </div>
@@ -634,8 +634,8 @@ export const NewItemModal: React.FC<NewItemModalProps> = ({ editItem = null, onC
           {supportsVariants && (
             <div className="modal-paper space-y-3 p-3.5">
               <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2 font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">
-                  <Tags className="h-4 w-4 text-[#14706b] dark:text-[#2aa39b]" />
+                <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white">
+                  <Tags className="h-4 w-4 text-brand-700 dark:text-brand-600" />
                   <span>Item variants (optional)</span>
                 </div>
                 <button
@@ -649,7 +649,7 @@ export const NewItemModal: React.FC<NewItemModalProps> = ({ editItem = null, onC
               </div>
 
               {variants.length === 0 ? (
-                <div className="text-2xs text-[#5d7573] dark:text-[#8faba8]">
+                <div className="text-2xs text-slate-600 dark:text-slate-500">
                   No variants added yet. Add one if this {type === 'stationery' ? 'stationery item' : 'printed product'} comes in multiple options.
                 </div>
               ) : (
@@ -724,7 +724,7 @@ export const NewItemModal: React.FC<NewItemModalProps> = ({ editItem = null, onC
                           />
                         </div>
                       ) : (
-                        <div className="col-span-1 text-center text-2xs text-[#5d7573] dark:text-[#8faba8]">0 stk</div>
+                        <div className="col-span-1 text-center text-2xs text-slate-600 dark:text-slate-500">0 stk</div>
                       )}
                       <div className="col-span-1 text-right">
                         <button
@@ -777,7 +777,7 @@ export const NewItemModal: React.FC<NewItemModalProps> = ({ editItem = null, onC
 
           </div>
 
-          <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] px-[22px] py-3.5 dark:border-white/10">
+          <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-[22px] py-3.5 dark:border-white/10">
             <span className="modal-status">
               {errorMsg ? errorMsg : `${type === 'raw_material' ? 'Raw material' : type === 'stationery' ? 'Stationery' : type === 'printing_service' ? 'Printing service' : 'Printed product'} Â· ${currency}`}
             </span>

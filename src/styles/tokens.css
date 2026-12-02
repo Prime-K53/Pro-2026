@@ -1,0 +1,93 @@
+/* ---------------------------------------------------------------------------
+   Design tokens
+   A single source of truth for colour, elevation, radius and motion so every
+   surface, control and chrome element shares one visual language.
+   --------------------------------------------------------------------------- */
+@theme {
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-display: 'DM Serif Display', Georgia, serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Legacy aliases still referenced by a few screens */
+  --color-slate-750: #293548;
+  --color-slate-850: #161f33;
+
+  /* Brand: Prime Blue (AA-safe primary fill on #0068c9 with #ffffff text) */
+  --color-brand-50: #ebf5ff;
+  --color-brand-100: #d6e9ff;
+  --color-brand-200: #a9d5ff;
+  --color-brand-300: #7ab8ff;
+  --color-brand-400: #3d9dff;
+  --color-brand-500: #0086ff;
+  --color-brand-600: #0068c9;
+  --color-brand-700: #0055a6;
+  --color-brand-800: #004282;
+  --color-brand-900: #003263;
+  --color-brand-950: #002145;
+
+  /* Semantic status colours (single source of truth; AA on white).
+     Use bg-success/text-success etc. instead of raw emerald/amber/rose. */
+  --color-success: #059669;
+  --color-warning: #b45309;
+  --color-danger: #e11d48;
+  --color-info: #0068c9;
+
+  /* Ink chrome: the frame colour behind the workspace */
+  --color-ink-950: #070d18;
+  --color-ink-900: #0a1424;
+  --color-ink-800: #0e1b30;
+  --color-ink-700: #14243d;
+  --color-ink-600: #1c3350;
+
+  /* Elevation: soft, layered, never heavy */
+  --shadow-card: 0 1px 2px 0 rgb(16 24 40 / 0.04), 0 10px 26px -16px rgb(16 24 40 / 0.16);
+  --shadow-card-hover: 0 2px 6px 0 rgb(16 24 40 / 0.06), 0 18px 40px -18px rgb(16 24 40 / 0.24);
+  --shadow-pop: 0 10px 28px -12px rgb(16 24 40 / 0.20), 0 32px 72px -32px rgb(16 24 40 / 0.36);
+  --shadow-glow: 0 12px 26px -12px rgb(0 104 201 / 0.55);
+
+  /* Radius */
+  --radius-4xl: 2rem;
+}
+
+/* ---------------------------------------------------------------------------
+   Semantic surface, line and ink tokens — authoritative values.
+
+   Light is the product default; dark is a derived set, never an inversion.
+   These live outside @theme so they are always emitted (they are consumed from
+   plain CSS, including surfaces portaled to document.body) and so they do not
+   generate a second family of utilities. shell.css keeps alias names for its
+   existing consumers; values must only ever be changed here.
+   --------------------------------------------------------------------------- */
+:root {
+  --color-canvas: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #fafafa;
+  --color-surface-inset: #f3f4f6;
+  --color-line: #e5e7eb;
+  --color-line-strong: #d1d5db;
+  --color-fg: #101828;
+  --color-fg-muted: #475467;
+  --color-fg-subtle: #667085;
+  --color-fg-disabled: #98a2b3;
+  --color-brand-primary: #0068c9;
+  --color-brand-primary-hover: #0055a6;
+  --color-brand-tint: #eff6ff;
+  --color-focus-ring: rgba(0, 104, 201, 0.35);
+}
+
+.dark {
+  --color-canvas: #0b0f16;
+  --color-surface: #111722;
+  --color-surface-subtle: #0e141d;
+  --color-surface-inset: #161d29;
+  --color-line: rgba(255, 255, 255, 0.08);
+  --color-line-strong: rgba(255, 255, 255, 0.14);
+  --color-fg: #e6e9ef;
+  --color-fg-muted: #a3adbf;
+  --color-fg-subtle: #8b95a7;
+  --color-fg-disabled: #6b7688;
+  --color-brand-primary: #4da3ff;
+  --color-brand-primary-hover: #7cc0ff;
+  --color-brand-tint: rgba(56, 161, 255, 0.12);
+  --color-focus-ring: rgba(77, 163, 255, 0.45);
+}

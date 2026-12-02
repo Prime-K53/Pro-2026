@@ -105,7 +105,7 @@ export const SettingsView: React.FC = () => {
   // Branding
   const [logoBase64, setLogoBase64] = useState('');
   const [signatureBase64, setSignatureBase64] = useState('');
-  const [theme, setTheme] = useState<string>(companyProfile.theme || 'classic');
+  const [theme, setTheme] = useState<string>(companyProfile.theme || 'light');
 
   // Financial
   const [roundingMode, setRoundingMode] = useState('HALF_EVEN');
@@ -140,7 +140,7 @@ export const SettingsView: React.FC = () => {
         setSellingPricePerSheet(String(settings.manualSellingPricePerSheet ?? 0));
         setLogoBase64(settings.logoBase64 || '');
         setSignatureBase64(settings.signatureBase64 || '');
-        setTheme(settings.theme || 'classic');
+        setTheme(settings.theme === 'dark' || settings.theme === 'midnight' ? 'dark' : 'light');
         setRoundingMode(settings.roundingMode || 'HALF_EVEN');
         setDecimalPlaces(String(settings.decimalPlaces ?? 2));
         setDefaultBankAccountId(settings.defaultBankAccountId || '');
@@ -338,7 +338,7 @@ export const SettingsView: React.FC = () => {
         salesTaxRate: res.company.salesTaxRate / 100,
         extraTypingFinishingPerPage: res.company.extraTypingFinishingPerPage ?? extraTyping,
         manualSellingPricePerSheet: res.company.manualSellingPricePerSheet ?? sheetPrice,
-        theme: (res.company.theme as any) || theme,
+        theme: res.company.theme === 'dark' || res.company.theme === 'midnight' ? 'dark' : 'light',
       });
       setServerSettings(res.company);
       persistPdfConfig({
@@ -610,9 +610,8 @@ export const SettingsView: React.FC = () => {
             <div className="max-w-xs">
               <label className="app-label">Workspace Theme</label>
               <select value={theme} onChange={e => setTheme(e.target.value)} className={fieldClass} disabled={disabled}>
-                <option value="classic">Classic</option>
-                <option value="slate">Slate</option>
-                <option value="midnight">Midnight</option>
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
               </select>
               <p className="text-2xs text-slate-500 mt-1">Saved to the server and shared across users.</p>
             </div>
@@ -835,7 +834,7 @@ export const SettingsView: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
               {[
-                { num: '01', name: 'Visual Consistency', detail: 'Unified surfaces, chrome & 3 themes' },
+                { num: '01', name: 'Visual Consistency', detail: 'Unified surfaces, chrome & light/dark themes' },
                 { num: '02', name: 'Typography', detail: 'Plus Jakarta Sans · DM Serif · JetBrains Mono' },
                 { num: '03', name: 'Color', detail: 'AA >=4.9:1 brand & icon-paired semantics' },
                 { num: '04', name: 'Spacing & Layout', detail: '4px base grid & flat 1px borders' },

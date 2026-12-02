@@ -50,7 +50,7 @@ import {
 } from 'lucide-react';
 import { InventoryItemDrawer } from '../inventory/InventoryItemDrawer';
 import { NewItemModal } from '../modals/NewItemModal';
-import { ModalHeader, ModalShell } from '../common/ui';
+import { Button, ModalHeader, ModalShell, PageHeader, PageShell } from '../common/ui';
 
 type DrawerTabId =
   | 'overview'
@@ -626,37 +626,34 @@ export const InventoryView: React.FC = () => {
   };
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
-            Printing Inventory, BOMs, Unit Conversions & Variants
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Raw Materials convert purchase units to usage units and drive costs for Printed Products & Printing Services; selling prices are entered manually to track real profit.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {canTransferStock && (
-            <button
-              onClick={() => setReceiveTransferOpen(true)}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xs transition-all"
+    <PageShell>
+      <PageHeader
+        title="Printing Inventory, BOMs, Unit Conversions & Variants"
+        subtitle="Raw materials convert purchase units to usage units and drive costs for printed products & printing services; selling prices are entered manually to track real profit."
+        icon={<Package className="h-5 w-5" />}
+        actions={
+          <>
+            {canTransferStock && (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<Truck className="h-4 w-4" />}
+                onClick={() => setReceiveTransferOpen(true)}
+              >
+                Receive Transfers
+              </Button>
+            )}
+            <Button
+              variant="primary"
+              size="sm"
+              icon={<Plus className="h-4 w-4" />}
+              onClick={() => setIsNewItemOpen(true)}
             >
-              <Truck className="w-4 h-4" />
-              <span>Receive Transfers</span>
-            </button>
-          )}
-          <button
-            onClick={() => setIsNewItemOpen(true)}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-xs transition-all active:scale-95"
-          >
-            <Plus className="w-4 h-4" />
-            <span>New Catalog Item</span>
-          </button>
-        </div>
-      </div>
+              New Catalog Item
+            </Button>
+          </>
+        }
+      />
 
       {/* KPI strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -904,15 +901,15 @@ export const InventoryView: React.FC = () => {
 
             <form onSubmit={handleApplyAdjustment} className="min-h-0 flex-1 overflow-y-auto space-y-4 p-5 text-body">
               <div className="modal-paper space-y-1 p-3">
-                <div className="font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">
+                <div className="font-semibold text-slate-900 dark:text-white">
                   {itemToAdjust.name}
                 </div>
-                <div className="font-mono text-2xs text-[#5d7573] dark:text-[#8faba8]">
+                <div className="font-mono text-2xs text-slate-600 dark:text-slate-500">
                   SKU {itemToAdjust.sku} · {ITEM_TYPE_LABELS[itemToAdjust.type]}
                 </div>
-                <div className="pt-1 text-2xs font-semibold text-[#5d7573] dark:text-[#8faba8]">
+                <div className="pt-1 text-2xs font-semibold text-slate-600 dark:text-slate-500">
                   Current on hand{' '}
-                  <span className="font-mono font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">
+                  <span className="font-mono font-semibold text-slate-900 dark:text-white">
                     {itemToAdjust.onHand} {itemToAdjust.purchaseUnit || 'units'}
                   </span>
                 </div>
@@ -932,9 +929,9 @@ export const InventoryView: React.FC = () => {
                   className="app-input text-right font-mono font-semibold tabular-nums"
                   required
                 />
-                <div className="text-2xs text-[#5d7573] dark:text-[#8faba8]">
+                <div className="text-2xs text-slate-600 dark:text-slate-500">
                   New quantity will be{' '}
-                  <span className="font-mono font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">
+                  <span className="font-mono font-semibold text-slate-900 dark:text-white">
                     {Math.max(0, Math.round((itemToAdjust.onHand + adjustmentQty) * 100) / 100)} {itemToAdjust.purchaseUnit || 'units'}
                   </span>
                 </div>
@@ -965,7 +962,7 @@ export const InventoryView: React.FC = () => {
                 </div>
               )}
 
-              <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] pt-3 dark:border-white/10">
+              <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3 dark:border-white/10">
                 <span className="modal-status">Stock ledger and GL post together</span>
                 <div className="flex items-center gap-2.5">
                   <button
@@ -1008,7 +1005,7 @@ export const InventoryView: React.FC = () => {
             onClose={() => setRawEditItem(null)}
           />
             <form onSubmit={handleSaveRawEdit} className="min-h-0 flex-1 overflow-y-auto space-y-4 p-5 text-body">
-              <div className="font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">
+              <div className="font-semibold text-slate-900 dark:text-white">
                 {rawEditItem.name}
               </div>
 
@@ -1074,12 +1071,12 @@ export const InventoryView: React.FC = () => {
                   Usage cost {currencySymbol}
                   {(draftRawCost / Math.max(1, draftConversionFactor)).toFixed(4)} per {draftUsageUnit}
                 </div>
-                <div className="mt-1 font-sans text-2xs text-[#5d7573] dark:text-[#8faba8]">
+                <div className="mt-1 font-sans text-2xs text-slate-600 dark:text-slate-500">
                   Saving recalculates every printed product and printing service that uses this material.
                 </div>
               </div>
 
-              <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] pt-3 dark:border-white/10">
+              <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3 dark:border-white/10">
                 <span className="modal-status">Costs stay tied to this material</span>
                 <div className="flex items-center gap-2.5">
                   <button
@@ -1115,10 +1112,10 @@ export const InventoryView: React.FC = () => {
           />
             <form onSubmit={handleSaveBom} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 text-body">
               <div className="modal-paper p-3">
-                <div className="font-semibold text-[#0f2b2a] dark:text-[#e6f1ef]">
+                <div className="font-semibold text-slate-900 dark:text-white">
                   {bomEditItem.name}
                 </div>
-                <div className="mt-0.5 text-2xs text-[#5d7573] dark:text-[#8faba8]">
+                <div className="mt-0.5 text-2xs text-slate-600 dark:text-slate-500">
                   Cost is calculated automatically from raw material usage units. Enter the manual selling price below.
                 </div>
               </div>
@@ -1240,7 +1237,7 @@ export const InventoryView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] pt-3 dark:border-white/10">
+              <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3 dark:border-white/10">
                 <span className="modal-status">BOM drives the unit cost</span>
                 <div className="flex items-center gap-2.5">
                   <button
@@ -1439,7 +1436,7 @@ export const InventoryView: React.FC = () => {
                 </table>
               </div>
 
-              <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe7e5] pt-3 dark:border-white/10">
+              <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3 dark:border-white/10">
                 <span className="modal-status">{draftVariants.length} variant{draftVariants.length === 1 ? '' : 's'}</span>
                 <div className="flex items-center gap-2.5">
                   <button
@@ -1580,6 +1577,6 @@ export const InventoryView: React.FC = () => {
           />
         ) : null;
       })()}
-    </div>
+    </PageShell>
   );
 };

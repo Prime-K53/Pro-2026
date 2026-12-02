@@ -516,7 +516,7 @@ export interface BankReconciliation {
   reconciledAt: string;
 }
 
-export type ThemeStyle = 'classic' | 'slate' | 'midnight';
+export type ThemeStyle = 'light' | 'dark';
 
 export interface CompanyProfile {
   name: string;

@@ -414,9 +414,9 @@ export const DocumentPreviewModal: React.FC = () => {
       aria-modal="true"
       aria-label={`${previewDocument.title} ${previewDocument.documentNumber}`}
     >
-      <div className="modal-themed flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-[18px] border border-[#dfe7e5] bg-white text-slate-900 shadow-[0_30px_80px_rgba(8,40,38,0.28)] animate-modal-enter document-preview-shell dark:border-white/10 dark:bg-[#0e2425] dark:text-slate-100">
+      <div className="modal-themed flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-[18px] border border-slate-200 bg-white text-slate-900 shadow-[0_30px_80px_rgba(8,40,38,0.28)] animate-modal-enter document-preview-shell dark:border-white/10 dark:bg-slate-900 dark:text-slate-100">
         {/* Top Action Bar (Hidden when printing) */}
-        <div className="no-print relative flex flex-wrap items-center justify-between gap-3 border-b border-[#dfe7e5] bg-[linear-gradient(120deg,#0f4c4a_0%,#14706b_100%)] px-5 py-3 text-white dark:border-white/10">
+        <div className="no-print relative flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-[linear-gradient(120deg,#0f4c4a_0%,#14706b_100%)] px-5 py-3 text-white dark:border-white/10">
           <div className="flex min-w-0 items-center gap-2.5">
             <FileText className="w-4 h-4 text-amber-300 shrink-0" />
             <div className="truncate">
@@ -654,7 +654,7 @@ export const DocumentPreviewModal: React.FC = () => {
             </div>
 
             <div className="text-right">
-              <div className="text-2xl font-black text-[#0f3d63] tracking-tight">
+              <div className="text-2xl font-black text-brand-800 tracking-tight">
                 {previewDocument.title}
               </div>
               <div className="font-mono text-body font-bold text-slate-900 mt-1">
@@ -1063,7 +1063,7 @@ export const DocumentPreviewModal: React.FC = () => {
                   </div>
                 )}
                 {previewDocument.totals.balanceDue !== undefined && (
-                  <div className="flex justify-between font-black text-base text-[#0f3d63] border-t-2 border-slate-900 pt-1.5">
+                  <div className="flex justify-between font-black text-base text-brand-800 border-t-2 border-slate-900 pt-1.5">
                     <span className="font-sans">
                       {previewDocument.kind === 'contract' ? 'Remaining Retainer:' : 'Balance Due:'}
                     </span>

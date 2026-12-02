@@ -352,6 +352,14 @@ interface WorkspacePrefs {
   defaultBankAccountId?: string;
 }
 
+/**
+ * The design system ships two themes (light, dark). Older workspaces may still
+ * carry the retired `classic` / `slate` / `midnight` values, so they are coerced
+ * on read: `midnight` was the dark skin, everything else was light.
+ */
+const normalizeTheme = (theme: string | undefined): CompanyProfile['theme'] =>
+  theme === 'dark' || theme === 'midnight' ? 'dark' : 'light';
+
 interface ConsolidatedExamInvoiceOptions {
   notes?: string;
   includeTax?: boolean;
@@ -885,7 +893,7 @@ export const AccountingProvider: React.FC<{ children: ReactNode }> = ({ children
     if (!prefs) return base;
     return {
       ...base,
-      theme: prefs.theme ?? base.theme,
+      theme: normalizeTheme(prefs.theme),
       phone: prefs.phone ?? base.phone,
       email: prefs.email ?? base.email,
       website: prefs.website ?? base.website,
@@ -1474,7 +1482,7 @@ export const AccountingProvider: React.FC<{ children: ReactNode }> = ({ children
   // Sync theme class to document element
   useEffect(() => {
     const root = document.documentElement;
-    if (companyProfile.theme === 'midnight') {
+    if (companyProfile.theme === 'dark') {
       root.classList.add('dark');
     } else {
       root.classList.remove('dark');
@@ -1588,9 +1596,9 @@ export const AccountingProvider: React.FC<{ children: ReactNode }> = ({ children
         e.preventDefault();
         setCompanyProfile(prev => ({
           ...prev,
-          theme: prev.theme === 'midnight' ? 'classic' : 'midnight',
+          theme: prev.theme === 'dark' ? 'light' : 'dark',
         }));
-        triggerShortcutNoticeRef.current('Switched theme skin (Alt+D)', 'info');
+        triggerShortcutNoticeRef.current('Switched theme (Alt+D)', 'info');
       }
     };
 

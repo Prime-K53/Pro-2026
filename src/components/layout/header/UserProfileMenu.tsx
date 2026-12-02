@@ -23,12 +23,11 @@ interface UserProfileMenuProps {
   onPrint: () => void;
 }
 
-const THEMES: ThemeStyle[] = ['classic', 'slate', 'midnight'];
+const THEMES: ThemeStyle[] = ['light', 'dark'];
 
 const THEME_LABELS: Record<ThemeStyle, string> = {
-  classic: 'Classic Blue',
-  slate: 'Modern Slate',
-  midnight: 'Midnight Dark',
+  light: 'Light',
+  dark: 'Dark',
 };
 
 export const UserProfileMenu: React.FC<UserProfileMenuProps> = ({

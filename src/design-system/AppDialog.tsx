@@ -305,7 +305,7 @@ export const AppDialogHost: React.FC = () => {
         aria-labelledby={titleId}
         aria-describedby={descId}
         tabIndex={-1}
-        className="modal-themed animate-modal-enter w-full max-w-md overflow-hidden rounded-2xl border border-slate-200/80 bg-[#fcfcfd] shadow-2xl outline-none dark:border-white/[0.08] dark:bg-slate-900"
+        className="modal-themed animate-modal-enter w-full max-w-md overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xl outline-none dark:border-white/[0.08] dark:bg-slate-900"
       >
         <div className="modal-head flex items-start justify-between gap-3 border-b border-slate-200/80 bg-white px-5 py-4 dark:border-white/[0.06] dark:bg-slate-900">
           <div className="flex min-w-0 items-start gap-3">
