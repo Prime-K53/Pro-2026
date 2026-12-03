@@ -7,7 +7,7 @@ import { Button, InlineAlert, LoadingState, PageHeader, PageShell, Panel, Status
 import { FileText, Printer } from 'lucide-react';
 
 export const EstimatesView: React.FC = () => {
-  const { companyProfile, triggerShortcutNotice } = useAccounting();
+  const { companyProfile, triggerShortcutNotice, setCurrentView } = useAccounting();
   const currency = companyProfile.currency || 'K';
 
   const [estimates, setEstimates] = useState<any[]>([]);
@@ -47,6 +47,22 @@ export const EstimatesView: React.FC = () => {
     }
   };
 
+  const convertToSalesOrder = async (id: number) => {
+    setBusyId(id);
+    setError(null);
+    try {
+      const res = await quoteApi.convertToSalesOrder(id);
+      const so = (res as any)?.salesOrder;
+      triggerShortcutNotice(`Estimate #${id} converted to Sales Order ${so?.salesOrderNumber || ''}`);
+      await load();
+      if (so?.id) setCurrentView('sales-orders');
+    } catch (e: any) {
+      setError(e?.message || 'Failed to convert estimate to sales order');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   return (
     <PageShell>
       <PageHeader
@@ -79,11 +95,23 @@ export const EstimatesView: React.FC = () => {
                     <td className="font-mono font-semibold">{e.quote_number || e.quoteNumber || `#${e.id}`}</td>
                     <td>{e.customer_name || e.customerName || '—'}</td>
                     <td className="text-right font-mono tabular-nums">{formatCurrency(Number(e.total ?? 0), currency)}</td>
-                    <td><StatusBadge tone={e.status === 'accepted' ? 'success' : 'neutral'}>{e.status || '—'}</StatusBadge></td>
+                    <td><StatusBadge tone={e.status === 'accepted' ? 'success' : e.status === 'converted_to_sales_order' ? 'info' : 'neutral'}>{e.status === 'converted_to_sales_order' ? 'sales order' : (e.status || '—')}</StatusBadge></td>
                     <td className="text-right">
-                      <Button size="sm" variant="secondary" disabled={busyId === e.id} onClick={() => convert(Number(e.id))} icon={<Printer className="h-3.5 w-3.5" />}>
-                        {busyId === e.id ? 'Converting…' : 'Create Job'}
-                      </Button>
+                      <div className="flex justify-end gap-2">
+                        {e.status === 'accepted' && (
+                          <Button size="sm" variant="primary" disabled={busyId === e.id} onClick={() => convertToSalesOrder(Number(e.id))}>
+                            {busyId === e.id ? 'Converting…' : 'Convert to Sales Order'}
+                          </Button>
+                        )}
+                        {e.status === 'converted_to_sales_order' && (
+                          <Button size="sm" variant="secondary" onClick={() => setCurrentView('sales-orders')}>Open Sales Orders</Button>
+                        )}
+                        {e.status === 'accepted' && (
+                          <Button size="sm" variant="secondary" disabled={busyId === e.id} onClick={() => convert(Number(e.id))} icon={<Printer className="h-3.5 w-3.5" />}>
+                            Create Job
+                          </Button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}

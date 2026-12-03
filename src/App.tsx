@@ -6,6 +6,7 @@ import { AppHeader } from './components/layout/AppHeader';
 import { SidebarNavigator } from './components/layout/SidebarNavigator';
 import { StatusBar } from './components/layout/StatusBar';
 import { AppDialogHost } from './design-system';
+import { InstallAppPrompt } from './pwa/InstallAppPrompt';
 import { AlertTriangle, CheckCircle2, Info, Loader2, X } from 'lucide-react';
 
 // Views
@@ -28,6 +29,8 @@ import { SubscriptionManager } from './components/admin/SubscriptionManager';
 import { VehicleManagement, DriverManagement } from './components/delivery/VehicleManagement';
 import { DeliveryScheduling } from './components/delivery/DeliveryScheduling';
 import { DeliveryNotesView } from './components/delivery/DeliveryNotesView';
+import { SalesOrdersView } from './components/views/SalesOrdersView';
+import { WorkOrdersView } from './components/views/WorkOrdersView';
 import { LeaveManagementView } from './components/payroll/LeaveManagementView';
 import { ConsentManagement } from './components/communications/ConsentManagement';
 import { InboxView } from './components/communications/InboxView';
@@ -299,6 +302,10 @@ const AppContent: React.FC = () => {
         return <SubscriptionManager />;
       case 'delivery-notes':
         return <DeliveryNotesView />;
+      case 'sales-orders':
+        return <SalesOrdersView />;
+      case 'work-orders':
+        return <WorkOrdersView />;
       case 'leave-management':
         return <LeaveManagementView />;
       case 'delivery-fleet':
@@ -457,6 +464,7 @@ export default function App() {
       <AuthProvider>
         <AuthenticatedWorkspace />
       </AuthProvider>
+      <InstallAppPrompt />
       <AppDialogHost />
     </AppErrorBoundary>
   );

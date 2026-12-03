@@ -1,16 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useAccounting } from '../../context/AccountingContext';
 import { formatCurrency } from '../../utils/currency';
-import { PageHeader, PageShell } from '../common/ui';
+import { Button, PageHeader, PageShell } from '../common/ui';
 import { taxApi, ApiTaxCode } from '../../services/taxApi';
-import { Loader2, Percent, AlertTriangle } from 'lucide-react';
+import { Loader2, Percent, AlertTriangle, Settings } from 'lucide-react';
 
 /**
  * Tax codes & rates: manage the per-company tax code registry (rate +
  * jurisdiction) and review the tax collected by jurisdiction for a period.
  */
 export const TaxCodesView: React.FC = () => {
-  const { companyProfile, triggerShortcutNotice } = useAccounting();
+  const { companyProfile, triggerShortcutNotice, openSettingsDestination } = useAccounting();
   const currency = companyProfile.currency || 'K';
 
   const [codes, setCodes] = useState<ApiTaxCode[]>([]);
@@ -69,6 +69,16 @@ export const TaxCodesView: React.FC = () => {
         title="Tax Codes & Rates"
         subtitle="Define tax codes (rate + jurisdiction) and review tax collected by jurisdiction."
         icon={<Percent className="h-5 w-5" />}
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => openSettingsDestination('discount_pricing_rules')}
+            icon={<Settings className="h-3.5 w-3.5" />}
+          >
+            Configure Tax &amp; Discount Rules
+          </Button>
+        }
       />
 
       {error && (

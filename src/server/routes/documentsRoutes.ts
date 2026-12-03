@@ -40,6 +40,7 @@ const VALID_KINDS: UnifiedDocumentKind[] = [
   'invoice',
   'sales_receipt',
   'estimate',
+  'quote',
   'credit_memo',
   'payment_receipt',
   'bill',

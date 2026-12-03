@@ -62,7 +62,7 @@ const emptyCampaignForm: CampaignFormState = {
 };
 
 export const ReferralsTab: React.FC<ReferralsTabProps> = ({ onDataChanged }) => {
-  const { accounts, customers, companyProfile, triggerShortcutNotice } = useAccounting();
+  const { accounts, customers, companyProfile, triggerShortcutNotice, openSettingsDestination } = useAccounting();
   const currency = companyProfile.currency || 'K';
 
   const [workspace, setWorkspace] = useState<ApiReferralWorkspace | null>(null);
@@ -77,10 +77,6 @@ export const ReferralsTab: React.FC<ReferralsTabProps> = ({ onDataChanged }) => 
   const [showProgramForm, setShowProgramForm] = useState(false);
   const [progName, setProgName] = useState('');
   const [progDesc, setProgDesc] = useState('');
-  const [rewardType, setRewardType] = useState<'fixed_credit' | 'percent_commission' | 'cash_payout'>('percent_commission');
-  const [rewardVal, setRewardVal] = useState('5');
-  const [refereeType, setRefereeType] = useState<'percent' | 'fixed_amount'>('percent');
-  const [refereeVal, setRefereeVal] = useState('5');
   const [minSpend, setMinSpend] = useState('100');
 
   // Campaign (creation) Form
@@ -170,10 +166,10 @@ export const ReferralsTab: React.FC<ReferralsTabProps> = ({ onDataChanged }) => 
       await smartOpsApi.createReferralProgram({
         name: progName.trim(),
         description: progDesc.trim(),
-        referrerRewardType: rewardType,
-        referrerRewardValue: Number(rewardVal) || 0,
-        refereeDiscountType: refereeType,
-        refereeDiscountValue: Number(refereeVal) || 0,
+        referrerRewardType: 'percent_commission',
+        referrerRewardValue: 5,
+        refereeDiscountType: 'percent',
+        refereeDiscountValue: 5,
         minQualifyingSpend: Number(minSpend) || 0,
       });
       setProgName('');
@@ -605,6 +601,23 @@ export const ReferralsTab: React.FC<ReferralsTabProps> = ({ onDataChanged }) => 
           {error}
         </InlineAlert>
       )}
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/80 px-4 py-3 text-xs dark:border-white/10 dark:bg-white/[0.03]">
+        <div className="text-slate-600 dark:text-slate-300">
+          <span className="font-semibold text-slate-900 dark:text-white">Authoritative Referral Commercial Rule:</span>{' '}
+          Fixed <span className="font-semibold">5% referee discount</span> ·{' '}
+          <span className="font-semibold">5% referrer reward</span> ·{' '}
+          <span className="font-semibold">Spend-only non-withdrawable wallet (GL 2310)</span>. Managed centrally in Master Settings (#23–#24).
+        </div>
+        <button
+          type="button"
+          onClick={() => openSettingsDestination('referral_configuration')}
+          className="btn btn-secondary shrink-0 py-1.5 text-xs"
+        >
+          <Settings2 className="h-3.5 w-3.5" />
+          Referral Settings (#23)
+        </button>
+      </div>
 
       {/* Referral Analytics KPI Strip */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

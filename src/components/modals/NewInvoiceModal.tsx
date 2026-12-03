@@ -26,6 +26,9 @@ type Line = {
    * saved, so the two can never disagree.
    */
   quickPrint?: QuickPrintJobDraft;
+  printSpec?: { paper?: string; substrate?: string; dimensions?: string; sidesOrColors?: string; finishing?: string; artworkProofStatus?: string; notes?: string } | null;
+  depositPercent?: number;
+  preDeliveryInvoiceAllowed?: boolean;
 };
 
 type SearchItem = {
@@ -306,8 +309,6 @@ export const NewInvoiceModal: React.FC<{
     setAiPreview([]);
     setAiError(null);
     setAiApplyConfirm(false);
-    setAssistInput('');
-    setAssistAnswer(null);
     setQuickPrintOpen(false);
     idemKeyRef.current = newIdempotencyKey();
     setLoading(true);
@@ -386,25 +387,6 @@ export const NewInvoiceModal: React.FC<{
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiApplyConfirm, setAiApplyConfirm] = useState(false);
   const [mode, setMode] = useState<'manual' | 'ai'>('manual');
-  const [assistInput, setAssistInput] = useState('');
-  const [assistAnswer, setAssistAnswer] = useState<string | null>(null);
-  const [assistBusy, setAssistBusy] = useState(false);
-
-  const askAssist = async () => {
-    const q = assistInput.trim();
-    if (!q || assistBusy) return;
-    setAssistBusy(true);
-    setAssistAnswer(null);
-    try {
-      const res = await aiApi.chat({ message: q });
-      setAssistAnswer(res.response.content);
-      setAssistInput('');
-    } catch (e: any) {
-      setAssistAnswer(e?.message || 'AI request failed');
-    } finally {
-      setAssistBusy(false);
-    }
-  };
 
   if (!open) return null;
 
@@ -621,6 +603,9 @@ export const NewInvoiceModal: React.FC<{
           quantity: String(l.quantity),
           rate: String(l.rate),
           taxable: !isExempt,
+          printSpec: l.printSpec || null,
+          depositPercent: l.depositPercent ?? 0,
+          preDeliveryInvoiceAllowed: Boolean(l.preDeliveryInvoiceAllowed) || Number(l.depositPercent ?? 0) > 0,
         }));
       if (otherChargesValue > 0) {
         payloadLines.push({ itemId: null, description: 'Other charges', quantity: '1', rate: String(otherChargesValue), taxable: !isExempt });
@@ -880,9 +865,9 @@ export const NewInvoiceModal: React.FC<{
         </button>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-auto lg:flex-row">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
         {/* Sidebar */}
-        <aside className="space-y-5 border-b border-slate-200 bg-slate-50/70 p-5 text-body dark:border-white/[0.08] dark:bg-slate-900/50 lg:w-[290px] lg:shrink-0 lg:border-b-0 lg:border-r">
+        <aside className="space-y-5 border-b border-slate-200 bg-slate-50/70 p-5 text-body dark:border-white/[0.08] dark:bg-slate-900/50 lg:min-h-0 lg:w-[290px] lg:shrink-0 lg:overflow-y-auto lg:border-b-0 lg:border-r">
           <div className="space-y-2.5">
             <div className="flex items-center gap-2 text-2xs font-bold uppercase tracking-[0.1em] text-brand-600 dark:text-brand-400">
               <span>Customer</span>
@@ -1050,36 +1035,11 @@ export const NewInvoiceModal: React.FC<{
         </aside>
 
         {/* Line items */}
-        <section className="min-w-0 space-y-4 p-5 sm:p-6 lg:flex-1">
+        <section className="min-w-0 space-y-4 p-5 sm:p-6 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
           <div className="flex items-center gap-2 text-2xs font-bold uppercase tracking-[0.1em] text-brand-600 dark:text-brand-400">
             <span>Line items</span>
             <span className="h-px flex-1 bg-slate-200 dark:bg-white/[0.08]" />
           </div>
-
-          <div className="flex items-center gap-2.5 rounded-[12px] border border-amber-500 bg-[linear-gradient(90deg,#fbf1d9_0%,#e3f1ef_100%)] p-2 pl-3.5 dark:bg-[linear-gradient(90deg,rgba(232,177,60,0.15)_0%,rgba(42,163,155,0.15)_100%)]">
-            <Sparkles className="h-4 w-4 shrink-0 text-amber-700" />
-            <input
-              value={assistInput}
-              aria-label="AI assist"
-              onChange={e => setAssistInput(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); askAssist(); } }}
-              placeholder={'AI assist — e.g. “50 A4 flyers, full colour”'}
-              className="min-w-0 flex-1 border-0 bg-transparent text-[13.5px] text-slate-900 placeholder:text-slate-600 focus:outline-none dark:text-white"
-            />
-            <button
-              type="button"
-              onClick={askAssist}
-              disabled={assistBusy}
-              className="inline-flex h-8 items-center rounded-[11px] border border-amber-500 bg-[linear-gradient(180deg,#f1c35a,#d99a1c)] px-3.5 text-body font-semibold text-amber-800 shadow-[0_2px_0_#b9810f] transition-transform active:translate-y-px disabled:opacity-45 disabled:shadow-none"
-            >
-              {assistBusy ? '…' : 'Ask'}
-            </button>
-          </div>
-          {assistAnswer && (
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-caption text-slate-600 whitespace-pre-wrap dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-slate-300">
-              {assistAnswer}
-            </div>
-          )}
 
           <div className="flex flex-wrap gap-2">
             <button

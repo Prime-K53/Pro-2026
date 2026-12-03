@@ -127,6 +127,33 @@ export const PosModal: React.FC = () => {
       const data = await smartOpsApi.getPosCatalog();
       setCatalog(data);
       setTaxRate(String(data.company.defaultTaxRate ?? 16));
+      if (data.posSettings?.defaultWalkInName) {
+        setWalkInName(prev =>
+          prev === 'Walk-In Cash Customer' || !prev.trim()
+            ? data.posSettings!.defaultWalkInName
+            : prev
+        );
+      }
+      if (typeof data.posSettings?.defaultSendWhatsAppReceipt === 'boolean') {
+        setSendWhatsAppReceipt(data.posSettings.defaultSendWhatsAppReceipt);
+      }
+      if (data.acceptedMethods) {
+        const am = data.acceptedMethods;
+        const allowSplit = data.posSettings?.allowSplitPayments ?? true;
+        const allowedMap: Record<TenderMode, boolean> = {
+          cash: am.cash !== false,
+          mobile_money: am.mobile_money !== false,
+          card: am.card !== false,
+          bank_transfer: am.bank_transfer !== false,
+          on_account: am.on_account !== false,
+          split: allowSplit,
+        };
+        setTenderMode(prev => {
+          if (allowedMap[prev]) return prev;
+          const fallback = (Object.keys(allowedMap) as TenderMode[]).find(k => allowedMap[k]);
+          return fallback || 'cash';
+        });
+      }
       if (data.depositAccounts.length > 0 && !depositAccountId) {
         const cashAcct =
           data.depositAccounts.find(a => a.code === '1050') ||
@@ -1190,14 +1217,28 @@ export const PosModal: React.FC = () => {
                   ).map(m => {
                     const Icon = m.icon;
                     const active = tenderMode === m.id;
+                    const isAllowed =
+                      m.id === 'split'
+                        ? catalog?.posSettings?.allowSplitPayments ?? true
+                        : catalog?.acceptedMethods
+                        ? catalog.acceptedMethods[m.id] !== false
+                        : true;
                     return (
                       <button
                         key={m.id}
                         type="button"
-                        onClick={() =>
-                          m.id === 'split' ? initSplitMode() : setTenderMode(m.id)
+                        disabled={!isAllowed}
+                        title={
+                          !isAllowed
+                            ? 'Disabled in Master Settings Centre → Payment Details / Sales & POS'
+                            : undefined
                         }
-                        className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-2xs font-semibold transition-colors ${
+                        onClick={() => {
+                          if (!isAllowed) return;
+                          if (m.id === 'split') initSplitMode();
+                          else setTenderMode(m.id);
+                        }}
+                        className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-2xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
                           active
                             ? 'border-emerald-600 bg-emerald-600 text-white'
                             : 'border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/[0.06]'

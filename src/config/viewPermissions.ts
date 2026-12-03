@@ -46,6 +46,8 @@ export const VIEW_REQUIRED_PERMISSION: Record<string, string | null> = {
   'finance-controls': 'approvals:read',
   'delivery-fleet': 'delivery:read',
   'delivery-notes': 'delivery:read',
+  'sales-orders': 'sales_orders:read',
+  'work-orders': 'work_orders:read',
   'leave-management': 'payroll:read',
   health: 'admin:read',
   'system-admin': 'admin:write',

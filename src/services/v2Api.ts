@@ -391,7 +391,7 @@ export const deliveryApi = {
     deliveryCost?: number;
     invoiceId?: number;
     idempotencyKey?: string;
-    lines?: Array<{ description: string; quantityDispatched: number; printingJobId?: number; examPaperId?: number }>;
+    lines?: Array<{ description: string; quantityDispatched: number; printingJobId?: number; examPaperId?: number; salesOrderLineId?: number; workOrderId?: number; stockReservationId?: number }>;
   }) =>
     requestJson<{ deliveryNote: any }>('/api/delivery/notes', {
       method: 'POST',
@@ -747,6 +747,9 @@ export interface AiConfig {
   provider: string | null;
   modelName: string | null;
   hasApiKey: boolean;
+  fallbackProvider?: string | null;
+  fallbackModel?: string | null;
+  hasFallbackApiKey?: boolean;
 }
 
 export interface AiConversation {

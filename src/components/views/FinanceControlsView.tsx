@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useAccounting } from '../../context/AccountingContext';
 import { appDialog } from '../../design-system';
 import {
   AlertTriangle,
@@ -15,6 +16,7 @@ import {
   Play,
   Plus,
   RefreshCw,
+  Settings,
   ShieldCheck,
   Trash2,
   XCircle,
@@ -77,9 +79,9 @@ function panelClass(): string {
 
 export const FinanceControlsView: React.FC = () => {
   const { hasPermission } = useAuth();
+  const { openSettingsDestination } = useAccounting();
   const canReadApprovals = hasPermission('approvals:read');
   const canDecideApprovals = hasPermission('approvals:decide');
-  const canConfigureApprovals = hasPermission('approvals:configure');
   const canClosePeriods = hasPermission('periods:close');
   const canScheduleReports = hasPermission('reports:schedule');
   const canReadReports = hasPermission('reports:read');
@@ -190,18 +192,6 @@ export const FinanceControlsView: React.FC = () => {
     }
   }, [activeTab, run]);
 
-  const savePolicy = async (policy: ApprovalPolicy, threshold: string, enabled: boolean) => {
-    await run(async () => {
-      const updated = await financeControlsApi.updatePolicy({
-        actionType: policy.action_type,
-        thresholdAmount: threshold,
-        isEnabled: enabled,
-      });
-      setPolicies(prev => prev.map(p => (p.id === updated.id ? updated : p)));
-      setNotice(`Approval policy for ${policy.action_type} saved.`);
-    });
-  };
-
   const decide = async (request: ApprovalRequest, action: 'approve' | 'reject') => {
     const note = await appDialog.prompt({
       title: action === 'reject' ? `Reject Request #${request.id}` : `Approve Request #${request.id}`,
@@ -295,13 +285,21 @@ export const FinanceControlsView: React.FC = () => {
   const renderApprovals = () => (
     <div className="space-y-4">
       <div className={panelClass()}>
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">Maker-checker policies</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Transactions at or above the threshold return 202 and require a different user to approve.
+              Transactions at or above the threshold return 202 and require a different user to approve. Thresholds are configured in Master Settings.
             </p>
           </div>
+          <button
+            type="button"
+            onClick={() => openSettingsDestination('approvals_workflows')}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <Settings size={13} />
+            Edit Thresholds in Master Settings (#30)
+          </button>
         </div>
         <div className="overflow-x-auto">
           <table className="min-w-full text-left text-xs">
@@ -309,46 +307,28 @@ export const FinanceControlsView: React.FC = () => {
               <tr>
                 <th className="px-2 py-2">Action</th>
                 <th className="px-2 py-2">Threshold</th>
-                <th className="px-2 py-2">Enabled</th>
-                <th className="px-2 py-2" />
+                <th className="px-2 py-2">Status</th>
               </tr>
             </thead>
             <tbody>
-              {policies.map(p => {
-                const threshold = p.threshold_amount;
-                const enabled = p.is_enabled;
-                return (
-                  <tr key={p.id} className="border-t border-slate-100 dark:border-slate-800">
-                    <td className="px-2 py-2 font-medium capitalize text-slate-700 dark:text-slate-200">
-                      {p.action_type.replace(/_/g, ' ')}
-                    </td>
-                    <td className="px-2 py-2">
-                      <input
-                        className="w-32 rounded border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-950"
-                        defaultValue={threshold}
-                        id={`policy-${p.id}`}
-                      />
-                    </td>
-                    <td className="px-2 py-2">
-                      <input type="checkbox" defaultChecked={enabled} id={`policy-enabled-${p.id}`} />
-                    </td>
-                    <td className="px-2 py-2 text-right">
-                      {canConfigureApprovals && (
-                        <button
-                        className="rounded bg-slate-900 px-3 py-1 text-xs font-semibold text-white hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900"
-                        onClick={() => {
-                          const input = document.getElementById(`policy-${p.id}`) as HTMLInputElement | null;
-                          const check = document.getElementById(`policy-enabled-${p.id}`) as HTMLInputElement | null;
-                          void savePolicy(p, input?.value || '0', Boolean(check?.checked));
-                        }}
-                      >
-                        Save
-                      </button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
+              {policies.map(p => (
+                <tr key={p.id} className="border-t border-slate-100 dark:border-slate-800">
+                  <td className="px-2 py-2 font-medium capitalize text-slate-700 dark:text-slate-200">
+                    {p.action_type.replace(/_/g, ' ')}
+                  </td>
+                  <td className="px-2 py-2 font-mono tabular-nums text-slate-700 dark:text-slate-200">
+                    {Number(p.threshold_amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </td>
+                  <td className="px-2 py-2">
+                    <StatusBadge status={p.is_enabled ? 'approved' : 'disabled'} />
+                  </td>
+                </tr>
+              ))}
+              {policies.length === 0 && (
+                <tr>
+                  <td className="px-2 py-3 text-slate-500" colSpan={3}>No approval policies loaded.</td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -485,23 +465,19 @@ export const FinanceControlsView: React.FC = () => {
               <span className={checklist.allRequiredComplete ? 'text-emerald-600' : 'text-amber-600'}>
                 {checklist.allRequiredComplete ? 'All required tasks complete' : 'Required tasks incomplete'}
               </span>
-              <label className="inline-flex items-center gap-1">
-                <input
-                  type="checkbox"
-                  checked={checklist.enforced}
-                  disabled={!canClosePeriods}
-                  onChange={e => {
-                    if (!canClosePeriods) return;
-                    const enabled = e.target.checked;
-                    void run(async () => {
-                      await financeControlsApi.setChecklistPolicy(enabled);
-                      setChecklist({ ...checklist, enforced: enabled });
-                      setNotice(`Close enforcement ${enabled ? 'enabled' : 'disabled'}.`);
-                    });
-                  }}
-                />
-                Enforce before close
-              </label>
+              <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                Close gate:
+                <StatusBadge status={checklist.enforced ? 'complete' : 'waived'} />
+                <span>{checklist.enforced ? 'Checklist enforced before close' : 'Checklist advisory only'}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => openSettingsDestination('financial_years')}
+                className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-0.5 text-2xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                <Settings size={11} />
+                Configure Period Rules (#04)
+              </button>
             </div>
             <div className="divide-y divide-slate-100 dark:divide-slate-800">
               {checklist.tasks.map(task => (
@@ -861,6 +837,14 @@ export const FinanceControlsView: React.FC = () => {
         <div className="flex items-center gap-2">
           {loading && <RefreshCw className="animate-spin text-slate-400" size={16} />}
           <span className="text-2xs text-slate-500">Company-scoped · server-enforced</span>
+          <button
+            type="button"
+            onClick={() => openSettingsDestination('approvals_workflows')}
+            className="btn btn-secondary btn-sm whitespace-nowrap shrink-0"
+          >
+            <Settings className="h-3.5 w-3.5" />
+            Configure in Master Settings Centre
+          </button>
         </div>
       </div>
 

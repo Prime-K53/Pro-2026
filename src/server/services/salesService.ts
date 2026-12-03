@@ -37,6 +37,7 @@ import {
 } from '../lib/decimal.ts';
 import { recordReferralAttribution } from './referralAttributionService.ts';
 import { resolveTaxRatePct } from './taxService.ts';
+import { getConfiguredPaymentTermsDays, readMasterSettingsBundle } from './settingsService.ts';
 
 // ============================================================================
 // CUSTOMERS & RESELLER PERMITS & PAYMENT TERMS
@@ -768,6 +769,9 @@ export interface InvoiceLineInput {
   taxable?: boolean;
   incomeAccountId?: number | null;
   classId?: number | null;
+  salesOrderLineId?: number | null;
+  workOrderId?: number | null;
+  deliveryNoteId?: number | null;
 }
 
 export interface CreateInvoiceInput {
@@ -1196,11 +1200,12 @@ export async function createInvoiceOrSalesReceipt(
   }
 
   const invoiceDate = input.invoiceDate ? assertIsoDate(input.invoiceDate, 'invoiceDate') : todayIsoDate();
+  const defaultTermsDays = isSalesReceipt ? 0 : await getConfiguredPaymentTermsDays(tx, companyId, 30);
   const dueDate = input.dueDate
     ? assertIsoDate(input.dueDate, 'dueDate')
     : isSalesReceipt
     ? invoiceDate
-    : addDaysToIso(invoiceDate, 30);
+    : addDaysToIso(invoiceDate, defaultTermsDays);
   if (dueDate < invoiceDate) {
     throw new AccountingError(400, 'dueDate must be on or after invoiceDate', 'INVALID_DUE_DATE');
   }
@@ -1296,6 +1301,9 @@ export async function createInvoiceOrSalesReceipt(
     taxable: boolean;
     incomeAccountId: number;
     classId: number | null;
+    salesOrderLineId: number | null;
+    workOrderId: number | null;
+    deliveryNoteId: number | null;
   }> = [];
 
   for (let i = 0; i < input.lines.length; i++) {
@@ -1309,6 +1317,38 @@ export async function createInvoiceOrSalesReceipt(
     const foreignAmount4 = multiplyQty6ByRate4(qty6, rate4, ctx.roundingMode);
     const baseAmount4 = convertForeign4ToBase4(foreignAmount4, fx.rate6, ctx.roundingMode);
     const taxable = Boolean(raw.taxable) && !isTaxExempt;
+
+    const salesOrderLineId = raw.salesOrderLineId ? Number(raw.salesOrderLineId) : null;
+    const workOrderId = raw.workOrderId ? Number(raw.workOrderId) : null;
+    const deliveryNoteId = raw.deliveryNoteId ? Number(raw.deliveryNoteId) : null;
+    if (salesOrderLineId != null) {
+      const solRes = await tx.query<any>(
+        `SELECT id, quantity::text, qty_delivered::text, qty_invoiced::text, pre_delivery_invoice_allowed, deposit_percent::text
+           FROM sales_order_lines WHERE company_id = $1 AND id = $2 FOR UPDATE`,
+        [companyId, salesOrderLineId]
+      );
+      if (solRes.rows.length === 0) throw new AccountingError(404, `Sales order line ${salesOrderLineId} not found`, 'SO_LINE_NOT_FOUND');
+      const sol = solRes.rows[0];
+      const solQty = Number(sol.quantity);
+      const solDelivered = Number(sol.qty_delivered);
+      const solInvoiced = Number(sol.qty_invoiced);
+      const reqQty = Number(formatDecimal6(qty6));
+      const depositPercent = Number(sol.deposit_percent || 0);
+      const allowedPreDelivery = Boolean(sol.pre_delivery_invoice_allowed) && hasPermission(actor.role, 'invoices:override_delivery_guard');
+      const preDeliveryRequested = solInvoiced + reqQty > solDelivered + 1e-9;
+      if (preDeliveryRequested && !allowedPreDelivery) {
+        throw new AccountingError(409, `Cannot invoice undelivered quantity for sales order line ${salesOrderLineId}. Delivered ${solDelivered}, invoiced ${solInvoiced}, requested ${reqQty}.`, 'PRE_DELIVERY_INVOICE_BLOCKED');
+      }
+      if (preDeliveryRequested && allowedPreDelivery && depositPercent > 0) {
+        const depositCapQty = solQty * (depositPercent / 100);
+        if (solInvoiced + reqQty > depositCapQty + 1e-9) {
+          throw new AccountingError(409, `Pre-delivery invoice exceeds deposit cap for sales order line ${salesOrderLineId}. Deposit cap ${depositPercent}% (${depositCapQty.toFixed(6)}), already invoiced ${solInvoiced}, requested ${reqQty}.`, 'DEPOSIT_CAP_EXCEEDED');
+        }
+      }
+      if (solInvoiced + reqQty > solQty + 1e-9) {
+        throw new AccountingError(409, `Over-invoicing sales order line ${salesOrderLineId}`, 'OVER_INVOICING');
+      }
+    }
 
     foreignSubtotal4 += foreignAmount4;
     if (taxable) foreignTaxable4 += foreignAmount4;
@@ -1326,6 +1366,9 @@ export async function createInvoiceOrSalesReceipt(
       taxable,
       incomeAccountId: raw.incomeAccountId ? Number(raw.incomeAccountId) : ctx.revenue4000,
       classId: raw.classId ? Number(raw.classId) : null,
+      salesOrderLineId,
+      workOrderId,
+      deliveryNoteId,
     });
   }
 
@@ -1461,10 +1504,12 @@ export async function createInvoiceOrSalesReceipt(
     await tx.query(
       `INSERT INTO invoice_lines (
          company_id, invoice_id, line_order, item_id, variant_id, variant_name, description,
-         quantity, rate, amount, unit_cost, total_cost, taxable, class_id
+         quantity, rate, amount, unit_cost, total_cost, taxable, class_id,
+         sales_order_line_id, work_order_id, delivery_note_id
        ) VALUES (
          $1, $2, $3, $4, $5, $6, $7,
-         $8::NUMERIC(19,6), $9::NUMERIC(19,4), $10::NUMERIC(19,4), $11::NUMERIC(19,6), $12::NUMERIC(19,4), $13, $14
+         $8::NUMERIC(19,6), $9::NUMERIC(19,4), $10::NUMERIC(19,4), $11::NUMERIC(19,6), $12::NUMERIC(19,4), $13, $14,
+         $15, $16, $17
        )`,
       [
         companyId,
@@ -1481,8 +1526,19 @@ export async function createInvoiceOrSalesReceipt(
         formatDecimal4(lineTotalCost4),
         l.taxable,
         l.classId,
+        l.salesOrderLineId,
+        l.workOrderId,
+        l.deliveryNoteId,
       ]
     );
+    if (l.salesOrderLineId != null) {
+      await tx.query(
+        `UPDATE sales_order_lines
+            SET qty_invoiced = qty_invoiced + $3::NUMERIC(19,6), updated_at = NOW()
+          WHERE company_id = $1 AND id = $2`,
+        [companyId, l.salesOrderLineId, formatDecimal6(l.quantity6)]
+      );
+    }
   }
 
   await tx.query(
@@ -3002,7 +3058,18 @@ export async function createEstimate(
   if (cust.rows.length === 0) throw new AccountingError(404, 'Customer not found');
 
   const estimateDate = input.estimateDate ? assertIsoDate(input.estimateDate, 'estimateDate') : todayIsoDate();
-  const expiryDate = input.expiryDate ? assertIsoDate(input.expiryDate, 'expiryDate') : addDaysToIso(estimateDate, 30);
+  let quoteValidityDays = 30;
+  if (!input.expiryDate) {
+    try {
+      const { settings } = await readMasterSettingsBundle(tx, companyId);
+      quoteValidityDays = settings.documentNumbering.quoteValidityDays || 30;
+    } catch {
+      quoteValidityDays = 30;
+    }
+  }
+  const expiryDate = input.expiryDate
+    ? assertIsoDate(input.expiryDate, 'expiryDate')
+    : addDaysToIso(estimateDate, quoteValidityDays);
   if (!Array.isArray(input.lines) || input.lines.length === 0) {
     throw new AccountingError(400, 'At least one estimate line is required');
   }
@@ -3186,8 +3253,17 @@ export async function convertEstimateToInvoice(
   tx: Transaction,
   companyId: number,
   actor: ActorContext,
-  estimateId: number
+  estimateId: number,
+  options: { allowLegacy?: boolean } = {}
 ) {
+  const allowLegacy = options.allowLegacy === true || process.env.LEGACY_ESTIMATE_INVOICE_CONVERSION === 'true';
+  if (!allowLegacy) {
+    throw new AccountingError(
+      409,
+      'Direct estimate-to-invoice conversion is disabled. Convert the estimate to a Sales Order instead.',
+      'ESTIMATE_CONVERSION_REQUIRES_SALES_ORDER'
+    );
+  }
   const estRes = await tx.query<{
     id: number;
     estimate_number: string;
@@ -3238,6 +3314,243 @@ export async function convertEstimateToInvoice(
       taxable: l.taxable,
     })),
   });
+}
+
+export async function convertEstimateToSalesOrder(
+  tx: Transaction,
+  companyId: number,
+  actor: ActorContext,
+  estimateId: number,
+  options: { idempotencyKey?: string | null } = {}
+) {
+  const idem = await checkRouteIdempotency<{ salesOrder: any }>(
+    tx,
+    companyId,
+    'estimate_convert_sales_order',
+    options.idempotencyKey,
+    { estimateId }
+  );
+  if (idem.hit) return { ...idem.response, idempotentReplay: true };
+
+  // Support both legacy estimates table and canonical quotes table.
+  let sourceTable: 'estimates' | 'quotes' = 'estimates';
+  let estRes = await tx.query<any>(
+    `SELECT id, estimate_number, customer_id, status, estimate_date::text, expiry_date::text,
+            subtotal::text, tax_rate::text, tax_amount::text, total::text, notes, sales_order_id
+       FROM estimates WHERE company_id = $1 AND id = $2 FOR UPDATE`,
+    [companyId, estimateId]
+  );
+  if (estRes.rows.length === 0) {
+    estRes = await tx.query<any>(
+      `SELECT id, quote_number AS estimate_number, customer_id, status, created_at::date::text AS estimate_date,
+              valid_until::text AS expiry_date, '0'::text AS subtotal, tax_rate::text, '0'::text AS tax_amount, total::text, notes, sales_order_id,
+              current_version
+         FROM quotes WHERE company_id = $1 AND id = $2 FOR UPDATE`,
+      [companyId, estimateId]
+    );
+    if (estRes.rows.length > 0) sourceTable = 'quotes';
+  }
+  if (estRes.rows.length === 0) throw new AccountingError(404, 'Estimate/Quote not found');
+  const est = estRes.rows[0];
+  if (est.status === 'converted_to_sales_order' && est.sales_order_id) {
+    const existing = await tx.query<any>(`SELECT id, sales_order_number FROM sales_orders WHERE company_id = $1 AND id = $2`, [companyId, Number(est.sales_order_id)]);
+    if (existing.rows.length > 0) {
+      const response = { salesOrder: { id: Number(existing.rows[0].id), salesOrderNumber: existing.rows[0].sales_order_number, estimateId, status: 'draft' }, idempotentReplay: true };
+      return response;
+    }
+  }
+  if (est.status === 'invoiced' || est.status === 'converted_to_sales_order' || est.status === 'converted') {
+    throw new AccountingError(409, `Estimate ${est.estimate_number} has already been converted`);
+  }
+  if (est.status !== 'accepted') {
+    throw new AccountingError(409, 'Only an accepted estimate/quote can be converted to a Sales Order', 'ESTIMATE_NOT_ACCEPTED');
+  }
+
+  let normalizedLines: any[] = [];
+  if (sourceTable === 'estimates') {
+    const linesRes = await tx.query<any>(
+      `SELECT id, line_order, item_id, variant_id, description, quantity::text, unit_cost::text, rate::text, amount::text, taxable
+         FROM estimate_lines WHERE company_id = $1 AND estimate_id = $2 ORDER BY line_order ASC, id ASC`,
+      [companyId, estimateId]
+    );
+    normalizedLines = linesRes.rows.map((l: any) => ({ ...l, sourceLineId: Number(l.id) }));
+  } else {
+    const verRes = await tx.query<any>(
+      `SELECT lines, subtotal::text, tax_rate::text, tax_amount::text, total::text
+         FROM quote_versions WHERE company_id = $1 AND quote_id = $2 AND version_no = $3`,
+      [companyId, estimateId, Number(est.current_version || 1)]
+    );
+    if (verRes.rows.length === 0) throw new AccountingError(409, 'Quote version not found', 'ESTIMATE_NO_LINES');
+    const ver = verRes.rows[0];
+    // Use current version totals for SO when available
+    est.subtotal = ver.subtotal ?? est.subtotal;
+    est.tax_rate = ver.tax_rate ?? est.tax_rate;
+    est.tax_amount = ver.tax_amount ?? est.tax_amount;
+    est.total = ver.total ?? est.total;
+    const rawLines = Array.isArray(ver.lines) ? ver.lines : (typeof ver.lines === 'string' ? JSON.parse(ver.lines) : []);
+    normalizedLines = rawLines.map((l: any, idx: number) => {
+      const qty = Number(l.quantity ?? 0);
+      const rate = Number(l.rate ?? 0);
+      const amount = Number(l.amount ?? qty * rate);
+      const dep = Number(l.depositPercent ?? l.deposit_percent ?? 0);
+      return {
+        id: null,
+        sourceLineId: null,
+        line_order: idx + 1,
+        item_id: l.itemId ?? l.item_id ?? null,
+        variant_id: l.variantId ?? l.variant_id ?? null,
+        description: String(l.description || 'Line'),
+        quantity: String(qty),
+        unit_cost: String(l.unitCost ?? l.unit_cost ?? 0),
+        rate: String(rate),
+        amount: String(amount),
+        taxable: Boolean(l.taxable),
+        printSpec: l.printSpec ?? l.print_spec ?? null,
+        depositPercent: Number.isFinite(dep) ? dep : 0,
+        preDeliveryInvoiceAllowed: Boolean(l.preDeliveryInvoiceAllowed ?? l.pre_delivery_invoice_allowed) || (Number.isFinite(dep) && dep > 0),
+      };
+    });
+  }
+  if (normalizedLines.length === 0) throw new AccountingError(409, 'Estimate/Quote has no lines', 'ESTIMATE_NO_LINES');
+
+  const itemIds = Array.from(new Set(normalizedLines.map((l: any) => l.item_id).filter((v: any) => v != null).map((v: any) => Number(v))));
+  const itemsById = new Map<number, any>();
+  if (itemIds.length > 0) {
+    const itemRes = await tx.query<any>(
+      `SELECT id, item_type, name FROM inventory_items WHERE company_id = $1 AND id = ANY($2::BIGINT[])`,
+      [companyId, itemIds]
+    );
+    for (const r of itemRes.rows) itemsById.set(Number(r.id), r);
+  }
+
+  const bomByItem = new Map<string, any[]>();
+  for (const l of normalizedLines) {
+    if (l.item_id == null) continue;
+    const item = itemsById.get(Number(l.item_id));
+    if (!item) continue;
+    if (item.item_type === 'printed_product' || item.item_type === 'printing_service') {
+      const key = `${Number(l.item_id)}:${l.variant_id == null ? 'null' : Number(l.variant_id)}`;
+      if (!bomByItem.has(key)) {
+        const bomRes = await tx.query<any>(
+          `SELECT raw_material_item_id, quantity_per_unit::text, notes
+             FROM item_bom_components
+            WHERE company_id = $1 AND parent_item_id = $2
+              AND (($3::BIGINT IS NULL AND parent_variant_id IS NULL) OR parent_variant_id = $3::BIGINT)
+            ORDER BY id ASC`,
+          [companyId, Number(l.item_id), l.variant_id == null ? null : Number(l.variant_id)]
+        );
+        bomByItem.set(key, bomRes.rows.map((b: any) => ({
+          rawMaterialItemId: Number(b.raw_material_item_id),
+          quantityPerUnit: b.quantity_per_unit,
+          notes: b.notes || null,
+        })));
+      }
+    }
+  }
+
+  const salesOrderNumber = await generateNextDocNumber(tx, companyId, 'sales_orders', 'sales_order_number', 'SO');
+  const orderDate = todayIsoDate();
+  const soIns = await tx.query<any>(
+    `INSERT INTO sales_orders (
+       company_id, sales_order_number, customer_id, estimate_id, order_date, due_date, status,
+       currency_code, exchange_rate, subtotal, tax_rate, tax_amount, total, notes, created_by
+     ) VALUES ($1,$2,$3,$4,$5::DATE,$6::DATE,'draft',$7,$8,$9::NUMERIC(19,4),$10::NUMERIC(9,6),$11::NUMERIC(19,4),$12::NUMERIC(19,4),$13,$14)
+     RETURNING *`,
+    [
+      companyId, salesOrderNumber, Number(est.customer_id), estimateId, orderDate, est.expiry_date || null,
+      'MWK', 1, est.subtotal || 0, est.tax_rate || 0, est.tax_amount || 0, est.total || 0,
+      est.notes || `Converted from Estimate ${est.estimate_number}`, actor.userId
+    ]
+  );
+  const so = soIns.rows[0];
+  const salesOrderId = Number(so.id);
+
+  const createdLines: any[] = [];
+  for (const l of normalizedLines) {
+    const itemId = l.item_id == null ? null : Number(l.item_id);
+    const item = itemId == null ? null : itemsById.get(itemId);
+    if (itemId != null && !item) throw new AccountingError(404, `Inventory item ${itemId} not found for line ${l.line_order}`);
+    if (item?.item_type === 'raw_material') {
+      throw new AccountingError(400, `Raw material "${item.name}" cannot be sold on a Sales Order`, 'RAW_MATERIAL_NOT_SELLABLE');
+    }
+    let fulfillmentType: 'stock' | 'custom_print';
+    let bomSnapshot: any = null;
+    if (!item) {
+      fulfillmentType = 'custom_print';
+    } else if (item.item_type === 'stationery') {
+      fulfillmentType = 'stock';
+    } else if (item.item_type === 'printed_product' || item.item_type === 'printing_service') {
+      fulfillmentType = 'custom_print';
+      const key = `${itemId}:${l.variant_id == null ? 'null' : Number(l.variant_id)}`;
+      bomSnapshot = bomByItem.get(key) || [];
+    } else {
+      throw new AccountingError(400, `Unsupported item type ${item.item_type} for Sales Order conversion`);
+    }
+
+    const preDeliveryInvoiceAllowed = Boolean((l as any).preDeliveryInvoiceAllowed) || Number((l as any).depositPercent || 0) > 0;
+    const specJson = (l as any).printSpec ?? null;
+    const depositPercent = Number((l as any).depositPercent || 0);
+    const lineIns = await tx.query<any>(
+      `INSERT INTO sales_order_lines (
+         company_id, sales_order_id, estimate_line_id, line_order, item_id, variant_id, description,
+         quantity, unit_cost, rate, amount, taxable, fulfillment_type, bom_snapshot_json, spec_json, deposit_percent, pre_delivery_invoice_allowed, status
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::NUMERIC(19,6),$9::NUMERIC(19,6),$10::NUMERIC(19,4),$11::NUMERIC(19,4),$12,$13,$14::JSONB,$15::JSONB,$16::NUMERIC(9,6),$17,'pending')
+       RETURNING *`,
+      [
+        companyId, salesOrderId, l.sourceLineId == null ? null : Number(l.sourceLineId), Number(l.line_order), itemId, l.variant_id == null ? null : Number(l.variant_id),
+        l.description, l.quantity, l.unit_cost || 0, l.rate || 0, l.amount || 0, Boolean(l.taxable), fulfillmentType,
+        bomSnapshot == null ? null : JSON.stringify(bomSnapshot),
+        specJson == null ? null : JSON.stringify(specJson),
+        depositPercent,
+        preDeliveryInvoiceAllowed
+      ]
+    );
+    createdLines.push(lineIns.rows[0]);
+  }
+
+  if (sourceTable === 'quotes') {
+    await tx.query(
+      `UPDATE quotes SET status = 'converted_to_sales_order', sales_order_id = $3, decided_at = COALESCE(decided_at, NOW()), updated_at = NOW()
+        WHERE company_id = $1 AND id = $2`,
+      [companyId, estimateId, salesOrderId]
+    );
+  } else {
+    await tx.query(
+      `UPDATE estimates SET status = 'converted_to_sales_order', sales_order_id = $3, decided_at = COALESCE(decided_at, NOW()), updated_at = NOW()
+        WHERE company_id = $1 AND id = $2`,
+      [companyId, estimateId, salesOrderId]
+    );
+  }
+
+  await writeAuditLog(tx, {
+    companyId,
+    actorUserId: actor.userId,
+    actorUsername: actor.username,
+    action: 'ESTIMATE_CONVERTED_TO_SALES_ORDER',
+    tableName: 'sales_orders',
+    recordId: salesOrderId,
+    newValues: { estimateId, estimateNumber: est.estimate_number, salesOrderNumber, lineCount: createdLines.length },
+  });
+
+  const response = {
+    salesOrder: {
+      id: salesOrderId,
+      salesOrderNumber,
+      estimateId,
+      status: 'draft',
+      customerId: Number(est.customer_id),
+      total: Number(est.total),
+      lines: createdLines.map((r: any) => ({
+        id: Number(r.id),
+        itemId: r.item_id == null ? null : Number(r.item_id),
+        fulfillmentType: r.fulfillment_type,
+        quantity: Number(r.quantity),
+        bomSnapshot: r.bom_snapshot_json ?? null,
+      })),
+    },
+  };
+  await saveRouteIdempotency(tx, companyId, 'estimate_convert_sales_order', options.idempotencyKey, idem.payloadHash, 201, response, actor.userId ?? 0);
+  return response;
 }
 
 // ============================================================================
@@ -4651,4 +4964,116 @@ export async function toggleInvoiceDispute(
   };
   await saveRouteIdempotency(tx, companyId, route, options.idempotencyKey, idem.payloadHash, 200, result, actor.userId);
   return result;
+}
+
+export async function createInvoiceFromFulfillment(
+  tx: Transaction,
+  companyId: number,
+  actor: ActorContext,
+  input: {
+    customerId?: number | null;
+    salesOrderLineIds?: number[];
+    deliveryNoteId?: number | null;
+    invoiceDate?: string | null;
+    dueDate?: string | null;
+    notes?: string | null;
+    idempotencyKey?: string | null;
+    allowPreDeliveryOverride?: boolean;
+  }
+) {
+  const route = 'invoice_from_fulfillment';
+  const idem = await checkRouteIdempotency<{ invoice: any }>(tx, companyId, route, input.idempotencyKey, input);
+  if (idem.hit) return { ...idem.response, idempotentReplay: true };
+
+  const lineIds = Array.from(new Set((input.salesOrderLineIds || []).map(Number).filter((n) => Number.isInteger(n) && n > 0)));
+  let candidateLines: any[] = [];
+  if (input.deliveryNoteId) {
+    const dnRes = await tx.query<any>(
+      `SELECT dnl.sales_order_line_id, dnl.work_order_id, dnl.quantity_dispatched::text, dn.customer_id
+         FROM delivery_note_lines dnl
+         JOIN delivery_notes dn ON dn.company_id = dnl.company_id AND dn.id = dnl.delivery_note_id
+        WHERE dnl.company_id = $1 AND dnl.delivery_note_id = $2`,
+      [companyId, Number(input.deliveryNoteId)]
+    );
+    if (dnRes.rows.length === 0) throw new AccountingError(404, 'Delivery note not found or has no lines', 'DELIVERY_NOTE_NOT_FOUND');
+    if (input.customerId && Number(dnRes.rows[0].customer_id) !== Number(input.customerId)) {
+      throw new AccountingError(409, 'Delivery note customer does not match requested customer', 'CUSTOMER_MISMATCH');
+    }
+    input.customerId = Number(dnRes.rows[0].customer_id);
+    candidateLines = dnRes.rows.filter((r: any) => r.sales_order_line_id != null).map((r: any) => ({
+      salesOrderLineId: Number(r.sales_order_line_id),
+      workOrderId: r.work_order_id == null ? null : Number(r.work_order_id),
+      deliveryNoteId: Number(input.deliveryNoteId),
+      qtyHint: Number(r.quantity_dispatched),
+    }));
+  }
+
+  if (lineIds.length > 0) {
+    for (const id of lineIds) candidateLines.push({ salesOrderLineId: id, workOrderId: null, deliveryNoteId: input.deliveryNoteId ? Number(input.deliveryNoteId) : null, qtyHint: null });
+  }
+  if (candidateLines.length === 0) throw new AccountingError(400, 'No sales order lines provided for fulfillment invoicing', 'NO_FULFILLMENT_LINES');
+
+  // Deduplicate by salesOrderLineId
+  const bySol = new Map<number, any>();
+  for (const c of candidateLines) if (!bySol.has(c.salesOrderLineId)) bySol.set(c.salesOrderLineId, c);
+  const solIds = Array.from(bySol.keys());
+
+  const solRes = await tx.query<any>(
+    `SELECT sol.*, so.customer_id, so.sales_order_number
+       FROM sales_order_lines sol
+       JOIN sales_orders so ON so.company_id = sol.company_id AND so.id = sol.sales_order_id
+      WHERE sol.company_id = $1 AND sol.id = ANY($2::BIGINT[])
+      FOR UPDATE`,
+    [companyId, solIds]
+  );
+  if (solRes.rows.length !== solIds.length) throw new AccountingError(404, 'One or more sales order lines not found', 'SO_LINE_NOT_FOUND');
+
+  const customerId = Number(input.customerId || solRes.rows[0].customer_id);
+  for (const r of solRes.rows) {
+    if (Number(r.customer_id) !== customerId) throw new AccountingError(409, 'Consolidated invoicing requires lines from the same customer', 'CUSTOMER_MISMATCH');
+  }
+
+  const invoiceLines: InvoiceLineInput[] = [];
+  for (const sol of solRes.rows) {
+    const qtyDelivered = Number(sol.qty_delivered);
+    const qtyInvoiced = Number(sol.qty_invoiced);
+    const qtyOrdered = Number(sol.quantity);
+    const depositPercent = Number(sol.deposit_percent || 0);
+    const preAllowed = Boolean(sol.pre_delivery_invoice_allowed) && Boolean(input.allowPreDeliveryOverride) && hasPermission(actor.role, 'invoices:override_delivery_guard');
+    const depositCapQty = depositPercent > 0 ? qtyOrdered * (depositPercent / 100) : qtyOrdered;
+    const maxInvoicable = preAllowed ? Math.min(qtyOrdered, depositCapQty) : qtyDelivered;
+    const preDeliveryRequested = maxInvoicable > qtyDelivered + 1e-9;
+    if (preDeliveryRequested && depositPercent > 0 && qtyInvoiced >= depositCapQty - 1e-9) {
+      throw new AccountingError(409, `Pre-delivery invoice exceeds deposit cap for sales order line ${sol.id}. Deposit cap ${depositPercent}% (${depositCapQty.toFixed(6)}), already invoiced ${qtyInvoiced}.`, 'DEPOSIT_CAP_EXCEEDED');
+    }
+    const billableQty = Math.max(0, Math.min(maxInvoicable, qtyOrdered) - qtyInvoiced);
+    if (billableQty <= 1e-9) continue;
+    const hint = bySol.get(Number(sol.id));
+    invoiceLines.push({
+      itemId: sol.item_id == null ? null : Number(sol.item_id),
+      variantId: sol.variant_id == null ? null : Number(sol.variant_id),
+      description: sol.description,
+      quantity: billableQty,
+      rate: Number(sol.rate),
+      unitCost: Number(sol.unit_cost),
+      taxable: Boolean(sol.taxable),
+      salesOrderLineId: Number(sol.id),
+      workOrderId: hint?.workOrderId ?? null,
+      deliveryNoteId: hint?.deliveryNoteId ?? null,
+    });
+  }
+  if (invoiceLines.length === 0) throw new AccountingError(409, 'No delivered, uninvoiced quantity available for the selected lines', 'NOTHING_TO_INVOICE');
+
+  const inv = await createInvoiceOrSalesReceipt(tx, companyId, actor, {
+    customerId,
+    invoiceDate: input.invoiceDate || todayIsoDate(),
+    dueDate: input.dueDate || undefined,
+    notes: input.notes || 'Invoice created from fulfillment',
+    lines: invoiceLines,
+    idempotencyKey: input.idempotencyKey ? `${input.idempotencyKey}:inner` : undefined,
+  } as any);
+
+  const response = { invoice: inv.invoice, consolidatedLineCount: invoiceLines.length };
+  await saveRouteIdempotency(tx, companyId, route, input.idempotencyKey, idem.payloadHash, 201, response, actor.userId ?? 0);
+  return response;
 }

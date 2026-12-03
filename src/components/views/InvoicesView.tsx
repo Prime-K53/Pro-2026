@@ -5,6 +5,7 @@ import { ACCOUNTING_UPDATED_EVENT, accountingApi, ApiAccount } from '../../servi
 import { ApiCustomer, ApiInvoice, commercialApi } from '../../services/commercialApi';
 import { deliveryApi } from '../../services/v2Api';
 import { requestJson } from '../../services/http';
+import { OPEN_INVOICE_EVENT, consumePendingInvoice } from '../../services/recordNavigation';
 import { useFxRates } from '../../hooks/useFxRates';
 import { Pagination, pageSlice } from '../common/Pagination';
 import { FinancialDataNotice } from '../common/FinancialDataNotice';
@@ -78,6 +79,7 @@ import { downloadPrimeDocument } from '../../pdf/generatePrimeDocumentBlob';
 import { getStoredCompanyConfig } from '../../pdf/templateSettings';
 import { ApplyCustomerDepositModal } from '../modals/ApplyCustomerDepositModal';
 import { WriteOffBalanceModal } from '../modals/WriteOffBalanceModal';
+import { InvoiceDetailsWorkspace } from './InvoiceDetailsWorkspace';
 
 type SalesTab = 'invoices' | 'payments' | 'creditMemos' | 'estimates' | 'recurring' | 'collections';
 
@@ -741,6 +743,9 @@ export const InvoicesView: React.FC = () => {
   const [pendingActionId, setPendingActionId] = useState<string | null>(null);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<number | null>(null);
   const [detailInvoice, setDetailInvoice] = useState<ApiInvoice | null>(null);
+  const [workspaceData, setWorkspaceData] = useState<any | null>(null);
+  const [workspaceLoading, setWorkspaceLoading] = useState(false);
+  const openingRef = React.useRef(false);
   const [selectedEstimateId, setSelectedEstimateId] = useState<number | null>(null);
   const [rowContextMenu, setRowContextMenu] = useState<{ x: number; y: number; type: 'invoice' | 'estimate'; record: any } | null>(null);
 
@@ -781,6 +786,26 @@ export const InvoicesView: React.FC = () => {
       setErrorMsg(err?.message || 'Unable to load document preview');
     }
   };
+
+  // Cross-view record open (e.g. a quotation linking to its converted invoice).
+  // Covers the already-mounted case (event) and the not-yet-mounted case
+  // (pending id consumed once the invoice list has loaded).
+  useEffect(() => {
+    const applyOpen = (invoiceId: number) => {
+      const inv = invoices.find(i => i.id === invoiceId);
+      if (inv) {
+        setSelectedInvoiceId(inv.id);
+        void openWorkspace(inv.id);
+      }
+    };
+    const onOpen = (e: Event) => applyOpen(Number((e as CustomEvent).detail?.invoiceId));
+    window.addEventListener(OPEN_INVOICE_EVENT, onOpen);
+    if (invoices.length > 0) {
+      const pending = consumePendingInvoice();
+      if (pending != null) applyOpen(pending);
+    }
+    return () => window.removeEventListener(OPEN_INVOICE_EVENT, onOpen);
+  }, [invoices]);
 
   // Modals
   const [depositModalInvoice, setDepositModalInvoice] = useState<ApiInvoice | null>(null);
@@ -876,6 +901,34 @@ export const InvoicesView: React.FC = () => {
       setLoading(false);
     }
   }, [activeCompany?.id, docCustomerId, docDepositAcctId]);
+
+  const openWorkspace = useCallback(async (id: number) => {
+    if (openingRef.current) return;
+    if (workspaceData?.invoice?.id === id) return;
+    openingRef.current = true;
+    setWorkspaceLoading(true);
+    setErrorMsg(null);
+    try {
+      const ws = await commercialApi.getInvoiceWorkspace(id, {
+        includeCosts: true,
+        includeProduction: true,
+        includeAudit: true,
+        includeDelivery: true,
+      });
+      setWorkspaceData(ws);
+      setSelectedInvoiceId(id);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Failed to load invoice workspace');
+      setWorkspaceData(null);
+    } finally {
+      setWorkspaceLoading(false);
+      openingRef.current = false;
+    }
+  }, [workspaceData]);
+
+  const handleWorkspaceBack = useCallback(() => {
+    setWorkspaceData(null);
+  }, []);
 
   useEffect(() => {
     loadData();
@@ -1698,7 +1751,8 @@ export const InvoicesView: React.FC = () => {
   const buildEstimateActionDefinitions = (est: any): AdvancedActionDefinition<any>[] => {
     const canDecide = est.status === 'pending' || est.status === 'submitted' || est.status === 'draft';
     const isPending = est.status === 'pending';
-    const canConvert = est.status !== 'invoiced';
+    const canConvertToSO = est.status === 'accepted';
+    const canConvertLegacy = est.status === 'accepted';
     return [
       {
         id: 'estimate.view',
@@ -1751,32 +1805,24 @@ export const InvoicesView: React.FC = () => {
         },
       },
       {
-        id: 'estimate.convert',
-        label: est.status === 'invoiced' ? 'Already Invoiced' : 'Convert to Invoice',
+        id: 'estimate.convert-so',
+        label: est.status === 'converted_to_sales_order' ? 'Converted to Sales Order' : 'Convert to Sales Order',
         icon: <ArrowRight className="w-3.5 h-3.5 text-blue-600" />,
         group: 'process',
         groupLabel: 'Estimate actions',
-        requiredPermission: 'invoices:write',
-        isEnabled: () => (canConvert ? true : { enabled: false, reason: 'Estimate is already invoiced' }),
+        requiredPermission: 'estimates:write',
+        isEnabled: () => (canConvertToSO ? true : { enabled: false, reason: est.status === 'converted_to_sales_order' ? 'Estimate already converted to Sales Order' : 'Only accepted estimates can be converted to Sales Orders' }),
         confirmation: {
-          title: `Convert ${est.estimateNumber}`,
-          message: 'Convert this estimate to an invoice using the existing authorized workflow. If approval is required, the backend will return approval-required status.',
-          confirmLabel: 'Convert to Invoice',
+          title: `Convert ${est.estimateNumber} to Sales Order`,
+          message: 'Convert this accepted estimate into a Sales Order. No invoice or AR journal entry will be created at this stage.',
+          confirmLabel: 'Convert to Sales Order',
         },
         idempotency: 'recommended',
         execute: async () => {
           try {
-            const res = await commercialApi.convertEstimate(est.id);
-            if (res?.approvalRequired) {
-              triggerShortcutNotice('Estimate conversion requires approval before invoicing', 'warning');
-              await loadData();
-              return { status: 'approval_required' as const, message: res?.message || 'Approval required' };
-            }
-            triggerShortcutNotice(`Converted ${est.estimateNumber} -> ${res.invoice?.invoiceNumber || 'invoice'}`);
+            const res = await requestJson<any>(`/api/estimates/${est.id}/convert-to-sales-order`, { method: 'POST', body: JSON.stringify({}) });
+            triggerShortcutNotice(`Converted ${est.estimateNumber} -> ${res.salesOrder?.salesOrderNumber || 'Sales Order'}`);
             await loadData();
-            if (res.invoice?.id) {
-              await handleOpenPreview('invoice', res.invoice.id);
-            }
             return { status: 'success' as const };
           } catch (err: any) { setErrorMsg(err?.message); throw err; }
         },
@@ -1875,6 +1921,24 @@ export const InvoicesView: React.FC = () => {
       />
     );
   };
+
+  if (workspaceLoading) {
+    return (
+      <PageShell>
+        <div className="surface py-12 flex items-center justify-center gap-2 text-xs text-slate-500">
+          <Loader2 className="w-4 h-4 animate-spin text-brand-600" /> Loading invoice workspace...
+        </div>
+      </PageShell>
+    );
+  }
+
+  if (workspaceData) {
+    return (
+      <PageShell>
+        <InvoiceDetailsWorkspace workspace={workspaceData} onBack={handleWorkspaceBack} />
+      </PageShell>
+    );
+  }
 
   return (
     <PageShell>
@@ -2000,7 +2064,7 @@ export const InvoicesView: React.FC = () => {
                 notify={(m, t) => triggerShortcutNotice(m, t)}
                 onRowClick={(inv) => {
                   setSelectedInvoiceId(inv.id);
-                  setDetailInvoice(inv);
+                  void openWorkspace(inv.id);
                 }}
                 onRowContextMenu={(inv, pt) => {
                   setSelectedInvoiceId(inv.id);

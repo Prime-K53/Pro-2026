@@ -1,17 +1,20 @@
 import QRCode from 'qrcode';
 
 const getCompanyNameFromStorage = (): string => {
-  if (typeof window === 'undefined' || typeof localStorage === 'undefined') return 'Printing System';
+  if (typeof window === 'undefined' || typeof localStorage === 'undefined') return 'Prime Printing System';
 
-  const saved = localStorage.getItem('company_config');
-  if (!saved) return 'Printing System';
-
-  try {
-    const parsed = JSON.parse(saved);
-    return String(parsed?.companyName || '').trim() || 'Printing System';
-  } catch {
-    return 'Printing System';
+  for (const key of ['nexus_company_config', 'company_config']) {
+    const saved = localStorage.getItem(key);
+    if (!saved) continue;
+    try {
+      const parsed = JSON.parse(saved);
+      const name = String(parsed?.companyName || '').trim();
+      if (name) return name;
+    } catch {
+      // ignore corrupted cache entry
+    }
   }
+  return 'Prime Printing System';
 };
 
 const formatSecurityTimestamp = (value?: string) => {

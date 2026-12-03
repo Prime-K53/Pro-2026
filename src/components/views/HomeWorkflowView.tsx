@@ -11,6 +11,7 @@ import { QuickActionsPanel } from '../dashboard/QuickActionsPanel';
 import { WorkflowStepper, type WorkflowStage } from '../dashboard/WorkflowStepper';
 import { SalesOverviewChart } from '../charts/SalesOverviewChart';
 import {
+  ArrowUpRight,
   Banknote,
   BarChart3,
   BookOpen,

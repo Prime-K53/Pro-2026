@@ -13,6 +13,8 @@ export interface AiChatMessage {
   content: string;
   /** Optional base64 data URLs (image/png, image/jpeg) for vision-capable models. */
   images?: string[];
+  /** Optional base64 data URLs (e.g. application/pdf) for document-capable models. */
+  files?: string[];
 }
 
 export interface AiChatResponse {
@@ -137,6 +139,12 @@ export async function chatCompletion(
               parts.push({ inlineData: { mimeType: match[1], data: match[2] } });
             }
           }
+          for (const file of m.files || []) {
+            const match = /^data:([^;]+);base64,(.*)$/s.exec(file);
+            if (match) {
+              parts.push({ inlineData: { mimeType: match[1], data: match[2] } });
+            }
+          }
           return {
             role: m.role === 'assistant' ? 'model' : 'user',
             parts: parts.length > 0 ? parts : [{ text: '' }],
@@ -191,14 +199,18 @@ export async function chatCompletion(
       body: JSON.stringify({
         model: modelName,
         messages: messages.map((m) => {
-          if (m.images && m.images.length > 0) {
-            return {
-              role: m.role,
-              content: [
-                { type: 'text', text: m.content },
-                ...m.images.map((img) => ({ type: 'image_url', image_url: { url: img, detail: 'high' } })),
-              ],
-            };
+          const hasImages = !!(m.images && m.images.length > 0);
+          const hasFiles = !!(m.files && m.files.length > 0);
+          if (hasImages || hasFiles) {
+            const parts: any[] = [];
+            if (m.content) parts.push({ type: 'text', text: m.content });
+            for (const img of m.images || []) {
+              parts.push({ type: 'image_url', image_url: { url: img, detail: 'high' } });
+            }
+            for (const file of m.files || []) {
+              parts.push({ type: 'file', file: { file_data: file } });
+            }
+            return { role: m.role, content: parts };
           }
           return { role: m.role, content: m.content };
         }),

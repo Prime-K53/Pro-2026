@@ -3,6 +3,7 @@ import {
   Building2,
   ChevronDown,
   CircleHelp,
+  Download,
   LogOut,
   Palette,
   Printer,
@@ -16,6 +17,8 @@ import { useAuth } from '../../../context/AuthContext';
 import type { ThemeStyle } from '../../../types/accounting';
 import { DropdownPanel } from './DropdownPanel';
 import { HeaderHelpContent } from './HeaderMenuItems';
+import { settingsApi } from '../../../services/settingsApi';
+import { requestInstall, useInstaller } from '../../../pwa/installer';
 
 interface UserProfileMenuProps {
   open: boolean;
@@ -38,6 +41,7 @@ export const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
   const { user, activeCompany, companies, switchCompany, logout } = useAuth();
   const { companyProfile, updateCompanyProfile, setCurrentView, setIsCommandPaletteOpen } =
     useAccounting();
+  const { installed: appInstalled } = useInstaller();
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   const userDisplayName = user?.displayName || user?.username || 'User';
@@ -165,7 +169,10 @@ export const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
                   title={THEME_LABELS[theme]}
                   data-menu-item
                   className={`hdr-theme-option${isActive ? ' is-active' : ''}`}
-                  onClick={() => updateCompanyProfile({ theme })}
+                  onClick={() => {
+                    updateCompanyProfile({ theme });
+                    void settingsApi.updateSection('appearance', { theme }).catch(() => {});
+                  }}
                 >
                   <span className="hdr-theme-dot" data-theme-dot={theme} aria-hidden="true" />
                   <span className="hdr-theme-label">{THEME_LABELS[theme]}</span>
@@ -194,8 +201,20 @@ export const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
             onClick={() => navigateTo('settings')}
           >
             <Settings aria-hidden="true" className="hdr-menu-item-icon" />
-            <span className="hdr-menu-item-label">Company Settings</span>
+            <span className="hdr-menu-item-label">Master Settings Centre</span>
           </button>
+          {!appInstalled && (
+            <button
+              type="button"
+              role="menuitem"
+              data-menu-item
+              className="hdr-menu-item"
+              onClick={() => closeAndRun(() => void requestInstall())}
+            >
+              <Download aria-hidden="true" className="hdr-menu-item-icon" />
+              <span className="hdr-menu-item-label">Install App on This Device</span>
+            </button>
+          )}
           <button
             type="button"
             role="menuitem"

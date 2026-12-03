@@ -282,10 +282,24 @@ export function createCompanyRouter(db: ServerDatabase): Router {
         rounding_mode: string;
         decimal_places: number;
         theme: string;
+        timezone: string;
+        locale: string;
+        date_format: string;
+        postal_address: string;
+        registration_number: string;
+        tagline: string;
+        accent_color: string;
       }>(
         `SELECT id, slug, name, legal_name, tax_id_ein, address, city_state_zip, phone, email, website,
                 currency_symbol, base_currency, fiscal_year_start_month, accounting_method,
-                sales_tax_rate::text, rounding_mode, decimal_places, theme
+                sales_tax_rate::text, rounding_mode, decimal_places, theme,
+                COALESCE(timezone, 'Africa/Blantyre') AS timezone,
+                COALESCE(locale, 'en-MW') AS locale,
+                COALESCE(date_format, 'YYYY-MM-DD') AS date_format,
+                COALESCE(postal_address, '') AS postal_address,
+                COALESCE(registration_number, '') AS registration_number,
+                COALESCE(tagline, '') AS tagline,
+                COALESCE(accent_color, '#146b60') AS accent_color
            FROM companies WHERE id = $1`,
         [auth.companyId]
       );
@@ -306,10 +320,17 @@ export function createCompanyRouter(db: ServerDatabase): Router {
       legalName: company.legal_name,
       ein: company.tax_id_ein,
       address: company.address ?? '',
+      postalAddress: company.postal_address ?? '',
       cityStateZip: company.city_state_zip ?? '',
       phone: company.phone ?? '',
       email: company.email ?? '',
       website: company.website ?? '',
+      timezone: company.timezone ?? 'Africa/Blantyre',
+      locale: company.locale ?? 'en-MW',
+      dateFormat: company.date_format ?? 'YYYY-MM-DD',
+      registrationNumber: company.registration_number ?? '',
+      tagline: company.tagline ?? '',
+      accentColor: company.accent_color ?? '#146b60',
       currencySymbol: company.currency_symbol,
       baseCurrency: company.base_currency,
       fiscalYearStartMonth: Number(company.fiscal_year_start_month),
@@ -365,8 +386,8 @@ export function createCompanyRouter(db: ServerDatabase): Router {
       if (allowedRounding !== null && !['HALF_EVEN', 'HALF_UP'].includes(allowedRounding)) {
         return res.status(400).json({ error: 'roundingMode must be HALF_EVEN or HALF_UP' });
       }
-      if (allowedTheme !== null && !['classic', 'slate', 'midnight'].includes(allowedTheme)) {
-        return res.status(400).json({ error: 'theme must be classic, slate, or midnight' });
+      if (allowedTheme !== null && !['light', 'dark', 'classic', 'slate', 'midnight'].includes(allowedTheme)) {
+        return res.status(400).json({ error: 'theme must be light, dark, classic, slate, or midnight' });
       }
 
       const parsePricing = (raw: unknown): number | undefined | null => {

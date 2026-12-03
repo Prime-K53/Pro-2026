@@ -157,7 +157,7 @@ export const resolvePrimeTemplateSettings = (companyConfig?: CompanyConfig | nul
     ),
     bodyFontSize: clampNumber(
       templateConfig.bodyFontSize,
-      10,
+      9,
       16,
       DEFAULT_PRIME_TEMPLATE_SETTINGS.bodyFontSize
     ),

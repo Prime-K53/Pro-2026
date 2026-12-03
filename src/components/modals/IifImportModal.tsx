@@ -347,7 +347,7 @@ export const IifImportModal: React.FC<IifImportModalProps> = (props) => {
               className="btn modal-btn-primary"
             >
               <Upload className="h-3.5 w-3.5" />
-              <span>{importing ? 'Importing…' : 'Import Records'}</span>
+              <span>{importing ? 'Importing…' : 'Import Records into System'}</span>
             </button>
           </div>
         </div>

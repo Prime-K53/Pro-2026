@@ -1,0 +1,30 @@
+export async function listQuotes(tx: Transaction, companyId: number, includeCosts = true) {
+  await expireOverdueQuotes(tx, companyId);
+  const res = await tx.query(
+    `SELECT q.id, q.quote_number, q.customer_id, c.company_name AS customer_name, q.title, q.status,
+            q.current_version, q.total::text AS total, q.total_cost::text AS total_cost,
+            q.tax_rate::text AS tax_rate, q.valid_until::text AS valid_until, q.created_at::text AS created_at,
+            q.sales_order_id,
+            COALESCE(v.has_stock, false) AS has_stock,
+            COALESCE(v.has_custom_print, false) AS has_custom_print,
+            COALESCE(v.has_deposit, false) AS has_deposit
+       FROM quotes q
+       JOIN customers c ON c.company_id = q.company_id AND c.id = q.customer_id
+       LEFT JOIN LATERAL (
+         SELECT
+           bool_or(COALESCE((l->>'fulfillmentType') = 'stock', false)) AS has_stock,
+           bool_or(COALESCE((l->>'fulfillmentType') = 'custom_print', false)) AS has_custom_print,
+           bool_or(COALESCE((l->>'depositPercent')::numeric, 0) > 0 OR COALESCE((l->>'preDeliveryInvoiceAllowed')::boolean, false)) AS has_deposit
+         FROM quote_versions qv, jsonb_array_elements(COALESCE(qv.lines, '[]'::jsonb)) l
+         WHERE qv.company_id = q.company_id AND qv.quote_id = q.id AND qv.version_no = q.current_version
+       ) v ON TRUE
+      WHERE q.company_id = $1
+      ORDER BY q.created_at DESC`,
+    [companyId]
+  );
+  return res.rows.map(r => {
+    if (includeCosts) return r;
+    const { total_cost, ...rest } = r as any;
+    return rest;
+  });
+}

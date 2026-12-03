@@ -7,6 +7,7 @@ import {
   getCompanyAccountingPrefs,
 } from './accountingEngine.ts';
 import { formatDecimal4, parseDecimal4, RoundingMode } from '../lib/decimal.ts';
+import { readMasterSettingsBundle } from './settingsService.ts';
 
 export interface ControlAccountMap {
   bank1010: number;
@@ -438,6 +439,36 @@ export function advanceRecurringDate(
   return dt.toISOString().slice(0, 10);
 }
 
+async function resolveDocNumberPolicy(
+  tx: Transaction,
+  companyId: number,
+  fallbackPrefix: string
+): Promise<{ prefix: string; zeroPadding: number }> {
+  try {
+    const { settings } = await readMasterSettingsBundle(tx, companyId);
+    const dn = settings.documentNumbering;
+    const map: Record<string, string> = {
+      INV: dn.invoicePrefix,
+      SR: dn.salesReceiptPrefix,
+      EST: dn.quotePrefix,
+      CM: dn.creditNotePrefix,
+      PMT: dn.receiptPrefix,
+      DN: dn.deliveryNotePrefix,
+      PO: dn.purchaseOrderPrefix,
+      BILL: dn.billPrefix,
+      JOB: dn.jobPrefix,
+      POS: dn.posPrefix,
+    };
+    const configured = map[fallbackPrefix.toUpperCase()];
+    return {
+      prefix: (configured || fallbackPrefix).trim().toUpperCase(),
+      zeroPadding: dn.zeroPadding || 4,
+    };
+  } catch {
+    return { prefix: fallbackPrefix, zeroPadding: 4 };
+  }
+}
+
 export async function generateNextDocNumber(
   tx: Transaction,
   companyId: number,
@@ -446,6 +477,7 @@ export async function generateNextDocNumber(
   prefix: string
 ): Promise<string> {
   await tx.query(`SELECT id FROM companies WHERE id = $1 FOR UPDATE`, [companyId]);
+  const policy = await resolveDocNumberPolicy(tx, companyId, prefix);
   // Use MAX(id) (monotonic) rather than COUNT(*) so deleting rows can never
   // lower the sequence and cause a document number to be reused.
   const res = await tx.query<{ cnt: string }>(
@@ -454,14 +486,15 @@ export async function generateNextDocNumber(
   );
   let seq = Number(res.rows[0].cnt) + 1000;
   for (let i = 0; i < 40; i++) {
-    const candidate = `${prefix}-${seq + i}`;
+    const numStr = policy.zeroPadding > 4 ? String(seq + i).padStart(policy.zeroPadding, '0') : String(seq + i);
+    const candidate = `${policy.prefix}-${numStr}`;
     const exists = await tx.query<{ id: number }>(
       `SELECT id FROM ${tableName} WHERE company_id = $1 AND ${columnName} = $2 LIMIT 1`,
       [companyId, candidate]
     );
     if (exists.rows.length === 0) return candidate;
   }
-  return `${prefix}-${Date.now()}`;
+  return `${policy.prefix}-${Date.now()}`;
 }
 
 /**
@@ -478,12 +511,14 @@ export async function previewNextDocNumber(
   prefix: string
 ): Promise<string> {
   void columnName;
+  const policy = await resolveDocNumberPolicy(tx, companyId, prefix);
   const res = await tx.query<{ cnt: string | null }>(
     `SELECT (MAX(id) + 1)::text AS cnt FROM ${tableName} WHERE company_id = $1`,
     [companyId]
   );
   const seq = Number(res.rows[0]?.cnt ?? 0) + 1000;
-  return `${prefix}-${seq}`;
+  const numStr = policy.zeroPadding > 4 ? String(seq).padStart(policy.zeroPadding, '0') : String(seq);
+  return `${policy.prefix}-${numStr}`;
 }
 
 export type SkuItemType =

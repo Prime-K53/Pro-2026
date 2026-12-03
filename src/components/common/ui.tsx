@@ -1,11 +1,15 @@
-import React, { useEffect, useId, useRef } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
+  ChevronDown,
   Inbox,
   Info,
   Loader2,
+  Plus,
   RefreshCw,
+  Search,
   X,
   XCircle,
   type LucideIcon,
@@ -216,6 +220,216 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
   )
 );
 Select.displayName = 'Select';
+
+export interface SearchableSelectOption {
+  value: string;
+  label?: string;
+  hint?: string;
+}
+
+export interface SearchableSelectProps {
+  options: ReadonlyArray<SearchableSelectOption>;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  disabled?: boolean;
+  className?: string;
+  id?: string;
+  ariaLabel?: string;
+  /** Accept typed values that are not present in `options` (combobox behaviour). */
+  allowCustom?: boolean;
+  /** Text shown when a search yields no options and no custom value applies. */
+  emptyLabel?: string;
+  /** Render the trigger and option values with the monospace treatment. */
+  mono?: boolean;
+}
+
+/**
+ * SearchableSelect — searchable dropdown (combobox) primitive.
+ * A trigger button opens a popover with a search field and a filtered option
+ * list. Supports keyboard navigation (↑/↓/Enter/Escape), outside-click close,
+ * and optional free-form values via `allowCustom`.
+ */
+export const SearchableSelect: React.FC<SearchableSelectProps> = ({
+  options,
+  value,
+  onChange,
+  placeholder = 'Select…',
+  disabled = false,
+  className = '',
+  id,
+  ariaLabel,
+  allowCustom = false,
+  emptyLabel = 'No matches',
+  mono = false,
+}) => {
+  const generatedId = useId();
+  const triggerId = id ?? generatedId;
+  const listId = `${triggerId}-list`;
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  const selected = options.find(o => o.value === value) ?? null;
+  const displayLabel = selected ? selected.label ?? selected.value : value;
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return options;
+    return options.filter(
+      o =>
+        o.value.toLowerCase().includes(q) ||
+        (o.label ?? '').toLowerCase().includes(q) ||
+        (o.hint ?? '').toLowerCase().includes(q),
+    );
+  }, [options, query]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, [open]);
+
+  useEffect(() => {
+    if (open) searchRef.current?.focus();
+  }, [open]);
+
+  const choose = (next: string) => {
+    onChange(next);
+    setOpen(false);
+    setQuery('');
+    setActiveIndex(-1);
+  };
+
+  const customValue = query.trim();
+  const showCustom =
+    allowCustom &&
+    customValue.length > 0 &&
+    !options.some(o => o.value.toLowerCase() === customValue.toLowerCase());
+
+  const onSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIndex(i => (filtered.length ? (i + 1) % filtered.length : -1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIndex(i => (filtered.length ? (i - 1 + filtered.length) % filtered.length : -1));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (activeIndex >= 0 && filtered[activeIndex]) {
+        choose(filtered[activeIndex].value);
+      } else if (showCustom) {
+        choose(customValue);
+      } else if (filtered.length === 1) {
+        choose(filtered[0].value);
+      }
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      setOpen(false);
+    }
+  };
+
+  return (
+    <div ref={containerRef} className={`relative ${className}`}>
+      <button
+        type="button"
+        id={triggerId}
+        role="combobox"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-haspopup="listbox"
+        aria-label={ariaLabel}
+        disabled={disabled}
+        onClick={() => {
+          setOpen(o => !o);
+          setQuery('');
+          setActiveIndex(-1);
+        }}
+        className={`app-input flex w-full items-center justify-between gap-2 text-left ${mono ? 'font-mono text-xs' : ''}`}
+      >
+        <span className={`min-w-0 flex-1 truncate ${displayLabel ? '' : 'text-slate-400 dark:text-slate-500'}`}>
+          {displayLabel || placeholder}
+        </span>
+        <ChevronDown
+          className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`}
+          strokeWidth={1.75}
+          aria-hidden="true"
+        />
+      </button>
+
+      {open && (
+        <div className="absolute z-50 mt-1 w-full overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-white/10 dark:bg-slate-900">
+          <div className="flex items-center gap-2 border-b border-slate-100 px-2.5 py-2 dark:border-white/[0.06]">
+            <Search className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.75} aria-hidden="true" />
+            <input
+              ref={searchRef}
+              type="text"
+              value={query}
+              onChange={e => {
+                setQuery(e.target.value);
+                setActiveIndex(-1);
+              }}
+              onKeyDown={onSearchKeyDown}
+              placeholder="Search…"
+              aria-label="Search options"
+              className="w-full bg-transparent text-xs text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100"
+            />
+          </div>
+          <ul role="listbox" id={listId} className="max-h-56 overflow-y-auto py-1">
+            {filtered.map((o, i) => {
+              const isSelected = o.value === value;
+              return (
+                <li key={o.value}>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    onMouseEnter={() => setActiveIndex(i)}
+                    onClick={() => choose(o.value)}
+                    className={`flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left text-xs ${
+                      i === activeIndex ? 'bg-brand-50 dark:bg-brand-500/15' : ''
+                    } ${
+                      isSelected
+                        ? 'font-semibold text-brand-700 dark:text-brand-300'
+                        : 'text-slate-700 dark:text-slate-200'
+                    }`}
+                  >
+                    <span className="min-w-0 truncate">
+                      <span className={mono ? 'font-mono' : ''}>{o.label ?? o.value}</span>
+                      {o.hint && <span className="ml-1.5 text-2xs text-slate-400">{o.hint}</span>}
+                    </span>
+                    {isSelected && <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />}
+                  </button>
+                </li>
+              );
+            })}
+            {filtered.length === 0 && !showCustom && (
+              <li className="px-2.5 py-2 text-2xs text-slate-400">{emptyLabel}</li>
+            )}
+          </ul>
+          {showCustom && (
+            <button
+              type="button"
+              onClick={() => choose(customValue)}
+              className="flex w-full items-center gap-2 border-t border-slate-100 px-2.5 py-2 text-left text-xs text-brand-700 hover:bg-brand-50 dark:border-white/[0.06] dark:text-brand-300 dark:hover:bg-brand-500/15"
+            >
+              <Plus className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span className="min-w-0 truncate">Use “{customValue}”</span>
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+SearchableSelect.displayName = 'SearchableSelect';
 
 export interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
   invalid?: boolean;

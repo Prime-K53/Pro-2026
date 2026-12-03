@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAccounting } from '../../context/AccountingContext';
 import { formatCurrency } from '../../utils/currency';
 import { commercialApi } from '../../services/commercialApi';
-import { Loader2, Package } from 'lucide-react';
+import { Loader2, Package, Settings } from 'lucide-react';
 import { Button, InlineAlert, PageHeader, PageShell, Tabs } from '../common/ui';
 
 type Tab = 'movements' | 'ledger' | 'bom' | 'consumption' | 'suppliers' | 'actions';
@@ -23,7 +23,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
  * headless. Also shows company-wide reorder levels.
  */
 export const InventoryOperationsView: React.FC = () => {
-  const { inventoryItems, companyProfile, triggerShortcutNotice } = useAccounting();
+  const { inventoryItems, companyProfile, triggerShortcutNotice, openSettingsDestination } = useAccounting();
   const currency = companyProfile.currency || 'K';
 
   const [selectedId, setSelectedId] = useState<string>(() => (inventoryItems[0] ? String(inventoryItems[0].id) : ''));
@@ -132,6 +132,16 @@ export const InventoryOperationsView: React.FC = () => {
         title="Inventory Operations"
         subtitle="Movement audit, stock ledger, BOM, consumption and write actions for every stocked item."
         icon={<Package className="w-5 h-5" strokeWidth={1.75} />}
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => openSettingsDestination('locations_warehouses')}
+            icon={<Settings className="h-3.5 w-3.5" />}
+          >
+            Configure Warehouses &amp; Inventory
+          </Button>
+        }
       />
 
       {error && (

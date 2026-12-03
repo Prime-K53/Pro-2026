@@ -17,6 +17,7 @@ import {
 } from './services/printingRecordsService.ts';
 import { recordWalletDeposit } from './services/customerWalletService.ts';
 import { seedDefaultMalawiConfig } from './services/malawiPayroll.ts';
+import { seedCompanySettingsDefaults } from './services/settingsService.ts';
 
 /**
  * Driver-neutral transaction surface.
@@ -198,6 +199,8 @@ export async function createCompanyInTx(
       [companyId, accountsByCode['2050']]
     );
   }
+
+  await seedCompanySettingsDefaults(tx, companyId);
 
   await writeAuditLog(tx, {
     companyId,

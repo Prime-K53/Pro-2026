@@ -3,6 +3,7 @@ import { AccountingError, postJournalEntry, reverseJournalEntry, type ActorConte
 import { formatDecimal4, parseDecimal4 } from '../lib/decimal.ts';
 import { writeAuditLog } from '../audit.ts';
 import { resolveCounterAccountId } from './inventoryService.ts';
+import { getConfiguredDefaultLocation } from './settingsService.ts';
 
 /**
  * Server-side advanced inventory operations: damage write-offs, internal
@@ -262,7 +263,8 @@ export async function recordStockDamage(
     [companyId, item.id, formatDecimal4(nextOnHand4)]
   );
 
-  const dmgLocation = normaliseLocation((item as any).location, DEFAULT_LOCATION);
+  const defaultLoc = await getConfiguredDefaultLocation(tx, companyId);
+  const dmgLocation = normaliseLocation((item as any).location, defaultLoc);
   const balRes = await tx.query<{ id: number; qty: string }>(
     `SELECT id, qty::text AS qty FROM stock_balances
       WHERE company_id = $1 AND item_id = $2 AND COALESCE(variant_id, 0) = 0 AND lower(location) = lower($3)
@@ -396,7 +398,8 @@ export async function transferStock(
     throw new AccountingError(400, 'A transfer requires at least one line', 'NO_TRANSFER_LINES');
   }
 
-  const fromLocation = normaliseLocation(input.fromLocation, DEFAULT_LOCATION);
+  const defaultLoc = await getConfiguredDefaultLocation(tx, companyId);
+  const fromLocation = normaliseLocation(input.fromLocation, defaultLoc);
   const toLocation = normaliseLocation(input.toLocation, 'Secondary');
   if (fromLocation.toLowerCase() === toLocation.toLowerCase()) {
     throw new AccountingError(400, 'Source and destination locations must differ', 'SAME_LOCATION');
@@ -753,6 +756,7 @@ export async function postStockCount(
   // items that post to different asset accounts, so one journal entry is raised
   // per affected asset account rather than mis-posting everything to one.
   const byAsset = new Map<number, { assetAccountId: number; net4: bigint }>();
+  const defaultLoc = await getConfiguredDefaultLocation(tx, companyId);
 
   for (const row of lineRes.rows as Array<Record<string, any>>) {
     const item = await requireStockedItem(tx, companyId, row.item_id);
@@ -794,7 +798,7 @@ export async function postStockCount(
 
     // Keep the per-location balance in sync with the counted on_hand (G1).
     {
-      const loc = item.location || DEFAULT_LOCATION;
+      const loc = item.location || defaultLoc;
       const balRes = await tx.query<{ id: number; qty: string }>(
         `SELECT id, qty::text FROM stock_balances
           WHERE company_id = $1 AND item_id = $2 AND variant_id IS NULL AND lower(location) = lower($3)
@@ -831,7 +835,7 @@ export async function postStockCount(
         formatDecimal4(nextOnHand4),
         formatDecimal4(unitCost4),
         id,
-        item.location || DEFAULT_LOCATION,
+        item.location || defaultLoc,
       ]
     );
 
@@ -1250,11 +1254,12 @@ export async function receiveStockTransfer(
     newValues: { status: nextStatus, dispatchJournalTxnId, receiveJournalTxnId, lines: applied, partial: !fullyReceived },
   });
 
+  const defaultLoc = await getConfiguredDefaultLocation(tx, companyId);
   return {
     transferId: Number(tr.id),
     transferNumber: tr.transfer_number,
     status: nextStatus,
-    fromLocation: normaliseLocation(tr.from_location, DEFAULT_LOCATION),
+    fromLocation: normaliseLocation(tr.from_location, defaultLoc),
     toLocation,
     lines: applied,
     dispatchJournalTxnId,

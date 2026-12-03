@@ -22,8 +22,9 @@ import {
   CheckCircle2,
   Keyboard,
   Eye,
+  Settings,
 } from 'lucide-react';
-import { PageHeader } from '../common/ui';
+import { Button, PageHeader } from '../common/ui';
 import { computeQuickPrintEstimate } from '../../utils/quickPrintCalc';
 
 const JOB_TYPE_LABELS: Record<QuickPrintJobType, string> = {
@@ -46,6 +47,7 @@ export const QuickPrintView: React.FC = () => {
     linkQuickPrintInvoice,
     getInvoiceById,
     triggerShortcutNotice,
+    openSettingsDestination,
   } = useAccounting();
   const { activeCompany, hasPermission, authenticated, permissions } = useAuth();
   const canInvoice = hasPermission('invoices:write');
@@ -422,8 +424,18 @@ export const QuickPrintView: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <PageHeader
           title="Quick Photocopy, Type & Printing Desk"
-          subtitle="Paper and toner costs are automatically driven from Raw Material unit conversions. Selling price per sheet and the typing rate come from Settings → Print Desk Pricing Defaults."
+          subtitle="Paper and toner costs are automatically driven from Raw Material unit conversions. Selling price per sheet and the typing rate come from Master Settings Centre → Production & Manufacturing."
           icon={<Printer className="h-5 w-5" />}
+          actions={
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => openSettingsDestination('production_manufacturing')}
+              icon={<Settings className="h-3.5 w-3.5" />}
+            >
+              Configure Desk Pricing &amp; Production
+            </Button>
+          }
         />
       </div>
 

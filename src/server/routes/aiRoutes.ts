@@ -50,10 +50,10 @@ export function createAiRoutes(db: ServerDatabase): Router {
 
       const apiKeyEncrypted = apiKey ? encryptSecret(apiKey) : '';
       const fallback =
-        fallbackProvider && fallbackModel && fallbackApiKey
+        fallbackProvider && fallbackModel
           ? {
               provider: String(fallbackProvider),
-              apiKeyEncrypted: encryptSecret(String(fallbackApiKey)),
+              apiKeyEncrypted: fallbackApiKey ? encryptSecret(String(fallbackApiKey)) : '',
               modelName: String(fallbackModel),
             }
           : null;

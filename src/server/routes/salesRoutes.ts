@@ -5,6 +5,7 @@ import { createAuthMiddleware } from '../middleware/auth.ts';
 import { csrfProtection } from '../middleware/csrf.ts';
 import { hasPermission } from '../permissions.ts';
 import { AccountingError, ActorContext } from '../services/accountingEngine.ts';
+import { getInvoiceWorkspace } from '../services/invoiceDetailService.ts';
 import { computeTax4, parseDecimal6, checkRouteIdempotency, saveRouteIdempotency } from '../services/commercialHelpers.ts';
 import { parseDecimal4 } from '../lib/decimal.ts';
 import type { Transaction } from '@electric-sql/pglite';
@@ -13,14 +14,18 @@ import {
   evaluateApprovalGate,
   sumLineAmounts4,
 } from '../services/approvalService.ts';
+import { cancelSalesOrder, confirmSalesOrder, getSalesOrderById, listFulfillmentInvoiceCandidates, listSalesOrders, setSalesOrderLinePreDeliveryAllowed } from '../services/salesOrderService.ts';
+import { listWorkOrders, updateWorkOrderStatus } from '../services/workOrderService.ts';
 import {
   applyCreditMemoToInvoice,
   applyUnappliedPaymentToInvoice,
   approveEstimate,
   convertEstimateToInvoice,
+  convertEstimateToSalesOrder,
   createCreditMemo,
   createCustomer,
   createEstimate,
+  createInvoiceFromFulfillment,
   createInvoiceOrSalesReceipt,
   createRecurringInvoice,
   createResellerPermit,
@@ -338,6 +343,30 @@ export function createSalesRouter(db: ServerDatabase): Router {
       // Include snake_case alias invoice_number for security test backwards compatibility
       const invoices = raw.map(inv => ({ ...inv, invoice_number: inv.invoiceNumber }));
       return res.json({ companyId: req.auth!.companyId, invoices });
+    } catch (err) {
+      return handleSalesError(res, err);
+    }
+  });
+
+  router.get('/invoices/:id/workspace', requirePermission('invoices:read'), async (req: Request, res: Response) => {
+    try {
+      const invoiceId = Number(req.params.id);
+      if (!Number.isInteger(invoiceId) || invoiceId <= 0) {
+        return res.status(400).json({ error: 'Invalid invoice id' });
+      }
+      const includeCosts = req.query.includeCosts === 'true' || req.query.includeCosts === '1';
+      const includeProduction = req.query.includeProduction === 'true' || req.query.includeProduction === '1';
+      const includeAudit = req.query.includeAudit === 'true' || req.query.includeAudit === '1';
+      const includeDelivery = req.query.includeDelivery === 'true' || req.query.includeDelivery === '1';
+      const workspace = await db.withCompanyDb(req.auth!.companyId, tx =>
+        getInvoiceWorkspace(tx, req.auth!.companyId, invoiceId, {
+          includeCosts,
+          includeProduction,
+          includeAudit,
+          includeDelivery,
+        })
+      );
+      return res.json({ workspace });
     } catch (err) {
       return handleSalesError(res, err);
     }
@@ -906,6 +935,104 @@ export function createSalesRouter(db: ServerDatabase): Router {
     } catch (err) {
       return handleSalesError(res, err);
     }
+  });
+
+  router.post('/estimates/:id/convert-to-sales-order', requirePermission('estimates:write'), async (req: Request, res: Response) => {
+    try {
+      const estimateId = Number(req.params.id);
+      if (!Number.isInteger(estimateId) || estimateId <= 0) return res.status(400).json({ error: 'Invalid estimate id' });
+      const idempotencyKey = (req.headers['idempotency-key'] as string | undefined) || req.body?.idempotencyKey;
+      const result = await db.withCompanyDb(req.auth!.companyId, (tx: Transaction) =>
+        convertEstimateToSalesOrder(tx, req.auth!.companyId, toActor(req), estimateId, { idempotencyKey })
+      );
+      return res.status((result as any).idempotentReplay ? 200 : 201).json(result);
+    } catch (err) {
+      return handleSalesError(res, err);
+    }
+  });
+
+  router.get('/sales-orders', requirePermission('estimates:read'), async (req: Request, res: Response) => {
+    try {
+      const salesOrders = await db.withCompanyDb(req.auth!.companyId, (tx: Transaction) => listSalesOrders(tx, req.auth!.companyId));
+      return res.json({ salesOrders });
+    } catch (err) { return handleSalesError(res, err); }
+  });
+
+  router.get('/sales-orders/:id', requirePermission('estimates:read'), async (req: Request, res: Response) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid sales order id' });
+      const salesOrder = await db.withCompanyDb(req.auth!.companyId, (tx: Transaction) => getSalesOrderById(tx, req.auth!.companyId, id));
+      return res.json({ salesOrder });
+    } catch (err) { return handleSalesError(res, err); }
+  });
+
+  router.post('/sales-orders/:id/confirm', requirePermission('estimates:write'), async (req: Request, res: Response) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid sales order id' });
+      const idempotencyKey = (req.headers['idempotency-key'] as string | undefined) || req.body?.idempotencyKey;
+      const result = await db.withCompanyDb(req.auth!.companyId, (tx: Transaction) =>
+        confirmSalesOrder(tx, req.auth!.companyId, toActor(req), id, { idempotencyKey })
+      );
+      return res.json(result);
+    } catch (err) { return handleSalesError(res, err); }
+  });
+
+  router.post('/sales-orders/:id/cancel', requirePermission('estimates:write'), async (req: Request, res: Response) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid sales order id' });
+      const result = await db.withCompanyDb(req.auth!.companyId, (tx: Transaction) =>
+        cancelSalesOrder(tx, req.auth!.companyId, toActor(req), id, req.body?.reason || null)
+      );
+      return res.json(result);
+    } catch (err) { return handleSalesError(res, err); }
+  });
+
+  router.post('/sales-order-lines/:id/pre-delivery-override', requirePermission('invoices:override_delivery_guard'), async (req: Request, res: Response) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid sales order line id' });
+      const allowed = Boolean(req.body?.allowed);
+      const result = await db.withCompanyDb(req.auth!.companyId, (tx: Transaction) => setSalesOrderLinePreDeliveryAllowed(tx, req.auth!.companyId, toActor(req), id, allowed));
+      return res.json(result);
+    } catch (err) { return handleSalesError(res, err); }
+  });
+
+  router.get('/fulfillment/invoice-candidates', requirePermission('invoices:read'), async (req: Request, res: Response) => {
+    try {
+      const customerId = req.query.customerId ? Number(req.query.customerId) : undefined;
+      const candidates = await db.withCompanyDb(req.auth!.companyId, (tx: Transaction) => listFulfillmentInvoiceCandidates(tx, req.auth!.companyId, customerId));
+      return res.json({ candidates });
+    } catch (err) { return handleSalesError(res, err); }
+  });
+
+  router.post('/invoices/from-fulfillment', requirePermission('invoices:write'), async (req: Request, res: Response) => {
+    try {
+      const idempotencyKey = (req.headers['idempotency-key'] as string | undefined) || req.body?.idempotencyKey;
+      const result = await db.withCompanyDb(req.auth!.companyId, (tx: Transaction) =>
+        createInvoiceFromFulfillment(tx, req.auth!.companyId, toActor(req), { ...req.body, idempotencyKey })
+      );
+      return res.status((result as any).idempotentReplay ? 200 : 201).json(result);
+    } catch (err) { return handleSalesError(res, err); }
+  });
+
+  router.get('/work-orders', requirePermission('work_orders:read'), async (req: Request, res: Response) => {
+    try {
+      const workOrders = await db.withCompanyDb(req.auth!.companyId, (tx: Transaction) => listWorkOrders(tx, req.auth!.companyId));
+      return res.json({ workOrders });
+    } catch (err) { return handleSalesError(res, err); }
+  });
+
+  router.post('/work-orders/:id/status', requirePermission('work_orders:write'), async (req: Request, res: Response) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid work order id' });
+      const status = String(req.body?.status || '');
+      const result = await db.withCompanyDb(req.auth!.companyId, (tx: Transaction) => updateWorkOrderStatus(tx, req.auth!.companyId, toActor(req), id, status));
+      return res.json(result);
+    } catch (err) { return handleSalesError(res, err); }
   });
 
   return router;

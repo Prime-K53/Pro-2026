@@ -5,11 +5,13 @@ import {
   Banknote,
   BookOpen,
   CheckCircle2,
+  FileText,
   Gift,
   Image as ImageIcon,
   Megaphone,
   Percent,
   RefreshCw,
+  Settings,
   ShoppingCart,
   Sparkles,
   Zap,
@@ -22,17 +24,30 @@ import { MarketingMessagesTab } from './smart-ops/MarketingMessagesTab';
 import { PriceCardsTab } from './smart-ops/PriceCardsTab';
 import { ReferralsTab } from './smart-ops/ReferralsTab';
 import { PromotionsTab } from './smart-ops/PromotionsTab';
+import { TranscriptionRedesignTab } from './smart-ops/TranscriptionRedesignTab';
 import { ShiftManager } from '../pos/ShiftManager';
 import { SuspendedSalesView } from '../pos/SuspendedSalesView';
 import { RefundPanel } from '../pos/RefundPanel';
 import { BarcodeScanner } from '../pos/BarcodeScanner';
 import { OnlineStatusBanner } from '../pos/OnlineStatusBanner';
 
-type SmartOpsTab = 'hub' | 'marketing' | 'price-cards' | 'referrals' | 'promotions' | 'shift';
+type SmartOpsTab =
+  | 'hub'
+  | 'marketing'
+  | 'price-cards'
+  | 'referrals'
+  | 'promotions'
+  | 'shift'
+  | 'transcription';
 
 export const SmartOperationsView: React.FC = () => {
-  const { setIsPosModalOpen, setCurrentView, companyProfile, triggerShortcutNotice } =
-    useAccounting();
+  const {
+    setIsPosModalOpen,
+    setCurrentView,
+    openSettingsDestination,
+    companyProfile,
+    triggerShortcutNotice,
+  } = useAccounting();
   const currency = companyProfile.currency || 'K';
 
   const [activeTab, setActiveTab] = useState<SmartOpsTab>('hub');
@@ -137,6 +152,16 @@ export const SmartOperationsView: React.FC = () => {
       icon: Percent,
       accentClass:
         'bg-purple-50 text-purple-700 ring-purple-200/80 dark:bg-purple-500/10 dark:text-purple-300 dark:ring-purple-500/20',
+    },
+    {
+      id: 'transcription',
+      title: 'Transcription & Redesign',
+      subtitle:
+        'Transcribe stored uploads (PDF/PNG/JPEG) into text & blocks, then redesign them into print-ready exam papers',
+      metric: 'Text + Blocks · Needs Review · Print / Export',
+      icon: FileText,
+      accentClass:
+        'bg-sky-50 text-sky-700 ring-sky-200/80 dark:bg-sky-500/10 dark:text-sky-300 dark:ring-sky-500/20',
     },
   ];
 
@@ -377,7 +402,28 @@ export const SmartOperationsView: React.FC = () => {
 
       {activeTab === 'marketing' && <MarketingMessagesTab onDataChanged={loadOverview} />}
       {activeTab === 'price-cards' && <PriceCardsTab onDataChanged={loadOverview} />}
-      {activeTab === 'referrals' && <ReferralsTab onDataChanged={loadOverview} />}
+      {activeTab === 'referrals' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50/80 px-4 py-2.5 dark:border-white/10 dark:bg-white/[0.03]">
+            <span className="text-xs text-slate-600 dark:text-slate-300">
+              Authoritative 5% discount / 5% reward &amp; spend-only wallet rules are governed in{' '}
+              <strong className="text-slate-900 dark:text-white">
+                Master Settings Centre (07 · Referral Program)
+              </strong>
+              .
+            </span>
+            <button
+              type="button"
+              onClick={() => openSettingsDestination('referral_configuration')}
+              className="btn btn-secondary btn-sm whitespace-nowrap shrink-0"
+            >
+              <Settings className="h-3.5 w-3.5" />
+              Configure in Master Settings Centre
+            </button>
+          </div>
+          <ReferralsTab onDataChanged={loadOverview} />
+        </div>
+      )}
       {activeTab === 'shift' && (
         <div className="space-y-6">
           <OnlineStatusBanner />
@@ -392,6 +438,7 @@ export const SmartOperationsView: React.FC = () => {
         </div>
       )}
       {activeTab === 'promotions' && <PromotionsTab onDataChanged={loadOverview} />}
+      {activeTab === 'transcription' && <TranscriptionRedesignTab onDataChanged={loadOverview} />}
     </PageShell>
   );
 };

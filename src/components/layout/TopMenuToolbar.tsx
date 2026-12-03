@@ -280,7 +280,7 @@ export const TopMenuToolbar: React.FC = () => {
                   }}
                   className="menu-item"
                 >
-                  Company Preferences & EIN
+                  Master Settings Centre
                 </button>
                 <button
                   onClick={() => {

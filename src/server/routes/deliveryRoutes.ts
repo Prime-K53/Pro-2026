@@ -111,7 +111,8 @@ export function createDeliveryRoutes(db: ServerDatabase): Router {
       const auth = req.auth!;
       const id = Number(req.params.id);
       if (!id) return res.status(400).json({ error: 'Invalid id' });
-      return res.json({ deliveryNote: await db.withCompanyDb(auth.companyId, (tx: Transaction) => deliveryService.markDelivered(tx, auth.companyId, id, req.body || {})) });
+      const actor = { userId: auth.userId, username: auth.username, role: auth.role };
+      return res.json({ deliveryNote: await db.withCompanyDb(auth.companyId, (tx: Transaction) => deliveryService.markDelivered(tx, auth.companyId, id, req.body || {}, actor)) });
     } catch (err) { return handleError(res, err); }
   });
 

@@ -8,10 +8,11 @@ import { reserveAttempt, settleAttempt } from './aiService.ts';
 import { resolveOcrModel, ocrImageTokens, conservativeTextTokens } from './ocrEligibility.ts';
 import { decodeOcrImage } from './ocrImage.ts';
 import { writeAuditLog } from '../audit.ts';
+import { getConfiguredOcrThreshold } from './settingsService.ts';
 
 const OCR_PROMPT_VERSION = 'v2';
 
-/** Overall confidence below this blocks auto-fill and forces manual review. */
+/** Fallback confidence below this blocks auto-fill and forces manual review. */
 export const OCR_CONFIDENCE_THRESHOLD = 0.6;
 
 function buildOcrSystemPrompt(kind: string): string {
@@ -254,7 +255,8 @@ export async function finalizeOcrExtraction(
 
   // Confidence gate: low-confidence extractions never auto-fill; they are stored
   // as needs_review and must be confirmed by a human.
-  const needsReview = Number(extraction.confidence ?? 0) < OCR_CONFIDENCE_THRESHOLD;
+  const confidenceThreshold = await getConfiguredOcrThreshold(tx, companyId);
+  const needsReview = Number(extraction.confidence ?? 0) < confidenceThreshold;
   const status = needsReview ? 'needs_review' : 'extracted';
 
   // Business-document dedup (distinct from image-hash dedup): flag a prior

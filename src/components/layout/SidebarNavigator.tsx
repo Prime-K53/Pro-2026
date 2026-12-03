@@ -31,6 +31,7 @@ import {
   Zap,
   TrendingUp,
   Truck,
+  Wrench,
   Calendar,
   Activity,
   Megaphone,
@@ -196,6 +197,7 @@ export const SidebarNavigator: React.FC = () => {
         },
         { id: 'customers', label: 'Customer Center', icon: Users },
         { id: 'quotes', label: 'Quotations', icon: FileText },
+        { id: 'sales-orders', label: 'Sales Orders', icon: FileText },
         { id: 'customer-statement', label: 'Customer Statements', icon: FileText },
         { id: 'smart-operations', label: 'Smart Operations', icon: Zap },
       ],
@@ -237,6 +239,7 @@ export const SidebarNavigator: React.FC = () => {
           label: 'Production Schedule',
           icon: LayoutGrid,
         },
+        { id: 'work-orders', label: 'Work Orders', icon: Wrench },
         {
           id: 'examinations',
           label: 'Examination Module',
@@ -293,7 +296,7 @@ export const SidebarNavigator: React.FC = () => {
         { id: 'system-admin', label: 'System Administration', icon: Settings },
         { id: 'ai-agent', label: 'AI Assistant', icon: Sparkles },
         { id: 'access-control', label: 'Users & Multi-Company', icon: ShieldCheck },
-        { id: 'settings', label: 'Company Settings', icon: Settings },
+        { id: 'settings', label: 'Master Settings Centre', icon: Settings },
       ],
     },
   ];

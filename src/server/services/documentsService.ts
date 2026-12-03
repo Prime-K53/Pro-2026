@@ -1028,6 +1028,9 @@ export async function getDocumentPreviewPayload(
         totalCost: options.includeCosts ? totalCostNum : undefined,
         grossProfit: options.includeCosts ? Math.round((subtotalNum - totalCostNum) * 100) / 100 : undefined,
       },
+      // Customer-facing commercial terms only; internal notes never leave
+      // this endpoint (they are not selected here at all).
+      terms: [q.payment_terms, q.delivery_terms].filter(Boolean).join(' · ') || undefined,
       notes: q.notes || '',
       attachments: await fetchAttachmentsFor(['quote', 'estimate'], id),
     };

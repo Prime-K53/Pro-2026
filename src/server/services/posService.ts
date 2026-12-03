@@ -35,6 +35,7 @@ import {
 import { releaseReservation } from './referralBudgetService.ts';
 import { reverseReferralReward } from './referralReversalService.ts';
 import { serializeTerms } from './referralConfigService.ts';
+import { listDomainTables, readMasterSettingsBundle } from './settingsService.ts';
 
 export interface PosLineInput {
   itemId?: number | null;
@@ -77,8 +78,18 @@ export interface PosCheckoutInput {
 }
 
 export async function getPosCatalogAndOrders(tx: Transaction, companyId: number) {
-  const [compRes, itemsRes, variantsRes, customersRes, accountsRes, promosRes, refCodesRes, ordersRes] =
-    await Promise.all([
+  const [
+    compRes,
+    itemsRes,
+    variantsRes,
+    customersRes,
+    accountsRes,
+    promosRes,
+    refCodesRes,
+    ordersRes,
+    masterBundle,
+    domainTables,
+  ] = await Promise.all([
       tx.query<{
         name: string;
         phone: string | null;
@@ -152,6 +163,8 @@ export async function getPosCatalogAndOrders(tx: Transaction, companyId: number)
           LIMIT 50`,
         [companyId]
       ),
+      readMasterSettingsBundle(tx, companyId),
+      listDomainTables(tx, companyId),
     ]);
 
   const variantsByItem = new Map<number, any[]>();
@@ -204,6 +217,9 @@ export async function getPosCatalogAndOrders(tx: Transaction, companyId: number)
       baseCurrency: comp?.base_currency || 'MWK',
       defaultTaxRate: Number(comp?.sales_tax_rate ?? 0),
     },
+    posSettings: masterBundle.settings.salesPos,
+    acceptedMethods: masterBundle.settings.paymentDetails.acceptedMethods,
+    paymentAccounts: domainTables.paymentAccounts.filter(p => p.isActive),
     items: itemsRes.rows.map(it => ({
       id: Number(it.id),
       sku: it.sku,
@@ -543,6 +559,22 @@ export async function checkoutPosOrder(
   const orderDate = input.orderDate ? assertIsoDate(input.orderDate, 'orderDate') : todayIsoDate();
   await assertPeriodOpenForDate(tx, companyId, orderDate);
 
+  const { settings: masterSettings } = await readMasterSettingsBundle(tx, companyId);
+  const acceptedMethods = masterSettings.paymentDetails.acceptedMethods;
+  if (input.tenderMode === 'split' && !masterSettings.salesPos.allowSplitPayments) {
+    throw new AccountingError(403, 'Split tender payments are disabled in Master Settings', 'SPLIT_TENDER_DISABLED');
+  }
+  const tenderModeAllowed =
+    input.tenderMode === 'split' ||
+    (input.tenderMode === 'cash' && acceptedMethods.cash) ||
+    (input.tenderMode === 'mobile_money' && acceptedMethods.mobile_money) ||
+    (input.tenderMode === 'card' && acceptedMethods.card) ||
+    (input.tenderMode === 'bank_transfer' && acceptedMethods.bank_transfer) ||
+    (input.tenderMode === 'on_account' && acceptedMethods.on_account && masterSettings.transactionPolicies.allowCreditSales);
+  if (!tenderModeAllowed) {
+    throw new AccountingError(403, `Tender mode '${input.tenderMode}' is disabled in Master Settings`, 'TENDER_MODE_DISABLED');
+  }
+
   // Resolve customer
   let customer: {
     id: number;
@@ -566,7 +598,7 @@ export async function checkoutPosOrder(
       tx,
       companyId,
       actor,
-      input.walkInCustomerName,
+      input.walkInCustomerName?.trim() || masterSettings.salesPos.defaultWalkInName,
       input.walkInCustomerPhone
     );
   }

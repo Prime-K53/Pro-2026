@@ -27,7 +27,7 @@
  */
 
 export interface OcrModelPolicy {
-  provider: 'openai';
+  provider: 'openai' | 'gemini';
   model: string;
   baseImageTokens: number;
   tileTokens: number;
@@ -39,12 +39,35 @@ const OCR_ALLOWLIST: Record<string, OcrModelPolicy> = {
   'openai/gpt-4o': { provider: 'openai', model: 'gpt-4o', baseImageTokens: 85, tileTokens: 170, maxOutputTokens: 16_384 },
   'openai/gpt-4o-mini': { provider: 'openai', model: 'gpt-4o-mini', baseImageTokens: 2833, tileTokens: 5667, maxOutputTokens: 16_384 },
   'openai/gpt-4.1': { provider: 'openai', model: 'gpt-4.1', baseImageTokens: 85, tileTokens: 170, maxOutputTokens: 32_768 },
+  // Gemini vision/document models. Token accounting is a conservative fixed
+  // allowance (Gemini docs give only a rough formula), not a tight bound.
+  'gemini/gemini-2.0-flash': { provider: 'gemini', model: 'gemini-2.0-flash', baseImageTokens: 1_024, tileTokens: 258, maxOutputTokens: 8_192 },
+  'gemini/gemini-2.5-flash': { provider: 'gemini', model: 'gemini-2.5-flash', baseImageTokens: 1_024, tileTokens: 258, maxOutputTokens: 16_384 },
+  'gemini/gemini-2.5-pro': { provider: 'gemini', model: 'gemini-2.5-pro', baseImageTokens: 1_024, tileTokens: 258, maxOutputTokens: 32_768 },
+  'gemini/gemini-4-carbon': { provider: 'gemini', model: 'gemini-4-carbon', baseImageTokens: 1_024, tileTokens: 258, maxOutputTokens: 16_384 },
 };
 
-/** Exact-match resolution. No substring / provider-name inference. */
+/** Case/prefix normalization: trims, lowercases, strips a leading provider prefix. */
+function normalizeModel(model: string): string {
+  return model
+    .trim()
+    .toLowerCase()
+    .replace(/^(?:models\/|google\/|gemini\/)/, '');
+}
+
+function normalizeProvider(provider: string): string {
+  return provider.trim().toLowerCase();
+}
+
+/**
+ * Resolve a provider/model to a verified policy. Exact match after
+ * normalization; no substring inference. Text-only/unknown models return null.
+ */
 export function resolveOcrModel(provider: string, model: string): OcrModelPolicy | null {
   if (!provider || !model) return null;
-  return OCR_ALLOWLIST[`${provider}/${model}`] ?? null;
+  const p = normalizeProvider(provider);
+  const m = normalizeModel(model);
+  return OCR_ALLOWLIST[`${p}/${m}`] ?? null;
 }
 
 /**

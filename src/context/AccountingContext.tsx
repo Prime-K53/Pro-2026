@@ -63,6 +63,8 @@ import { documentsApi } from '../services/documentsApi';
 import { commercialApi, type ApiInvoice, type ApiVendor, type ApiBill, type ApiBankTransaction } from '../services/commercialApi';
 import { printingApi } from '../services/printingApi';
 import { payrollApi, type ApiEmployee } from '../services/payrollApi';
+import { settingsApi, type MasterSettingsPayload } from '../services/settingsApi';
+import type { MasterSettingsBundle, SettingsDestinationId } from '../shared/settingsSchema';
 
 /** Payslip row nested inside a `GET /api/payroll/runs` entry. */
 interface ApiPayslip {
@@ -436,6 +438,8 @@ interface AccountingContextType {
   companyProfile: CompanyProfile;
   setCompanyProfile: React.Dispatch<React.SetStateAction<CompanyProfile>>;
   updateCompanyProfile: (updates: Partial<CompanyProfile>) => void;
+  masterSettings: MasterSettingsBundle | null;
+  refreshMasterSettings: () => Promise<MasterSettingsPayload | null>;
 
   accounts: Account[];
   setAccounts: React.Dispatch<React.SetStateAction<Account[]>>;
@@ -697,6 +701,9 @@ interface AccountingContextType {
   // Navigation
   currentView: string;
   setCurrentView: (view: string) => void;
+  requestedSettingsDestination: SettingsDestinationId | null;
+  openSettingsDestination: (dest: SettingsDestinationId) => void;
+  clearRequestedSettingsDestination: () => void;
 
   // Modals
   isNewInvoiceOpen: boolean;
@@ -900,6 +907,40 @@ export const AccountingProvider: React.FC<{ children: ReactNode }> = ({ children
       defaultBankAccountId: prefs.defaultBankAccountId ?? base.defaultBankAccountId,
     };
   });
+  const [masterSettings, setMasterSettings] = useState<MasterSettingsBundle | null>(null);
+
+  const applyMasterSettingsToProfile = React.useCallback((s: MasterSettingsBundle) => {
+    setMasterSettings(s);
+    setCompanyProfile(prev => ({
+      ...prev,
+      name: s.organization.name || prev.name,
+      legalName: s.organization.legalName || prev.legalName,
+      ein: s.organization.ein || '',
+      address: s.organization.address || '',
+      cityStateZip: s.organization.cityStateZip || '',
+      phone: s.organization.phone || '',
+      email: s.organization.email || '',
+      website: s.organization.website || '',
+      fiscalYearStartMonth: Number(s.financialYears.fiscalYearStartMonth || 1),
+      accountingMethod: s.currencies.accountingMethod === 'cash' ? 'cash' : 'accrual',
+      currency: s.currencies.baseCurrency || prev.currency,
+      defaultBankAccountId: s.chartOfAccounts.defaultDepositAccountId || prev.defaultBankAccountId,
+      salesTaxRate: Number(s.discountsTax.salesTaxRate ?? 0) / 100,
+      extraTypingFinishingPerPage: Number(s.production.extraTypingFinishingPerPage ?? 0),
+      manualSellingPricePerSheet: Number(s.production.manualSellingPricePerSheet ?? 0),
+      theme: normalizeTheme(s.appearance.theme),
+    }));
+  }, []);
+
+  const refreshMasterSettings = React.useCallback(async (): Promise<MasterSettingsPayload | null> => {
+    try {
+      const payload = await settingsApi.getAll();
+      applyMasterSettingsToProfile(payload.settings);
+      return payload;
+    } catch {
+      return null;
+    }
+  }, [applyMasterSettingsToProfile]);
 
   /**
    * The chart of accounts is server-owned. It starts empty and is filled only by
@@ -1396,6 +1437,7 @@ export const AccountingProvider: React.FC<{ children: ReactNode }> = ({ children
   useEffect(() => {
     const refreshAll = () => {
       refreshFinancialData();
+      void refreshMasterSettings();
     };
     refreshAll();
     window.addEventListener(ACCOUNTING_UPDATED_EVENT, refreshAll);
@@ -1413,12 +1455,24 @@ export const AccountingProvider: React.FC<{ children: ReactNode }> = ({ children
     return raw || 'workflow';
   };
   const [currentView, setCurrentViewState] = useState<string>(readViewFromHash);
+  const [requestedSettingsDestination, setRequestedSettingsDestination] =
+    useState<SettingsDestinationId | null>(null);
   const setCurrentView = React.useCallback((view: string) => {
     setCurrentViewState(view);
     const target = `#/${view}`;
     if (window.location.hash !== target) {
       window.location.hash = target;
     }
+  }, []);
+  const openSettingsDestination = React.useCallback(
+    (dest: SettingsDestinationId) => {
+      setRequestedSettingsDestination(dest);
+      setCurrentView('settings');
+    },
+    [setCurrentView]
+  );
+  const clearRequestedSettingsDestination = React.useCallback(() => {
+    setRequestedSettingsDestination(null);
   }, []);
   useEffect(() => {
     const onHashChange = () => setCurrentViewState(readViewFromHash());
@@ -4389,6 +4443,8 @@ export const AccountingProvider: React.FC<{ children: ReactNode }> = ({ children
         companyProfile,
         setCompanyProfile,
         updateCompanyProfile,
+        masterSettings,
+        refreshMasterSettings,
         accounts,
         setAccounts,
         addAccount,
@@ -4484,6 +4540,9 @@ export const AccountingProvider: React.FC<{ children: ReactNode }> = ({ children
         logAuditAction,
         currentView,
         setCurrentView,
+        requestedSettingsDestination,
+        openSettingsDestination,
+        clearRequestedSettingsDestination,
         isNewInvoiceOpen,
         setIsNewInvoiceOpen,
         isReceivePaymentOpen,

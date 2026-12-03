@@ -71,10 +71,19 @@ async function main() {
         assert.ok(p, `${m} must be allowlisted`);
       }
       assert.equal(resolveOcrModel('openai', 'gpt-9'), null, 'unknown model rejected');
+      // Gemini vision/document models are allowed (with normalization).
+      for (const m of ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-4-carbon']) {
+        assert.ok(resolveOcrModel('gemini', m), `${m} allowed`);
+      }
+      assert.equal(resolveOcrModel('gemini', 'gemini-4-carbon').provider, 'gemini');
+      // Case / prefix normalization.
+      assert.ok(resolveOcrModel('Gemini', 'models/gemini-4-carbon'), 'case+prefix normalized');
+      // Clearly text-only / unknown Gemini models still rejected.
+      assert.equal(resolveOcrModel('gemini', 'gemini-ultra-text-only'), null, 'unknown gemini rejected');
     });
     await test('openrouter/anthropic/other rejected for OCR (fail closed)', async () => {
       for (const prov of ['openrouter', 'anthropic', 'other']) assert.equal(resolveOcrModel(prov, 'gpt-4o'), null, `${prov} rejected`);
-      assert.equal(resolveOcrModel('gemini', 'gemini-2.0-flash'), null, 'gemini rejected (no defensible bound)');
+      assert.ok(resolveOcrModel('gemini', 'gemini-2.0-flash'), 'gemini vision allowed');
     });
     await test('unsupported provider/model prevents provider invocation', async () => {
       await setConfig('openrouter', 'gpt-4o');

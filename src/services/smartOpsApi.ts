@@ -361,6 +361,41 @@ export interface ApiPosCatalog {
     baseCurrency: string;
     defaultTaxRate: number;
   };
+  posSettings?: {
+    defaultWalkInName: string;
+    defaultReceiptCopies: number;
+    autoPrintReceipt: boolean;
+    defaultSendWhatsAppReceipt: boolean;
+    allowDiscountOverrideInPos: boolean;
+    allowPriceOverrideInPos: boolean;
+    requireShiftOpenForPos: boolean;
+    barcodeScanAutoAdd: boolean;
+    allowSplitPayments: boolean;
+    allowCreditSalesInPos?: boolean;
+  };
+  acceptedMethods?: {
+    cash: boolean;
+    mobile_money: boolean;
+    card: boolean;
+    bank_transfer: boolean;
+    wallet: boolean;
+    on_account: boolean;
+  };
+  paymentAccounts?: Array<{
+    id: number;
+    accountKind: 'bank' | 'mobile_money' | 'cash_desk' | 'card_merchant';
+    providerName: string;
+    accountName: string;
+    accountNumber: string;
+    branchOrCode: string | null;
+    currencyCode: string;
+    referencePrefix: string | null;
+    paymentInstructions: string | null;
+    glAccountId: number | null;
+    showOnInvoices: boolean;
+    isDefault: boolean;
+    isActive: boolean;
+  }>;
   items: Array<{
     id: number;
     sku: string;

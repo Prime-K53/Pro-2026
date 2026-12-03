@@ -190,6 +190,15 @@ const ChatTab: React.FC<{
     e.preventDefault();
     const text = input.trim();
     if (!text || sending) return;
+    if (!ready) {
+      // The question stays in the box so it is not lost while the provider is
+      // being configured; explain why nothing was sent instead of failing silently.
+      const message =
+        'AI is not configured yet. Add a provider, model and API key in Configuration to get answers.';
+      setError(message);
+      onNotice(message, 'error');
+      return;
+    }
     setSending(true);
     setError(null);
     setInput('');
@@ -221,7 +230,7 @@ const ChatTab: React.FC<{
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span>
               No AI provider is configured yet. Set an API key, provider and model to enable
-              record-grounded answers.
+              record-grounded answers — you can still type your question below.
             </span>
             <button type="button" onClick={onConfigure} className="btn btn-secondary py-1.5 text-xs">
               <Settings className="h-3.5 w-3.5" />
@@ -341,15 +350,15 @@ const ChatTab: React.FC<{
                 }
               }}
               rows={2}
-              disabled={!ready || sending}
+              disabled={sending}
               placeholder={
-                ready ? 'Ask a question…' : 'Configure an AI provider to start chatting'
+                ready ? 'Ask a question…' : 'Ask a question (configure an AI provider to get answers)'
               }
               className="min-h-[52px] flex-1 resize-none rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900"
             />
             <button
               type="submit"
-              disabled={!ready || sending || !input.trim()}
+              disabled={sending || !input.trim()}
               className="btn btn-primary h-[52px]"
             >
               <Send className="h-4 w-4" />
@@ -716,34 +725,11 @@ const ZapIcon: React.FC = () => <Sparkles className="h-3.5 w-3.5" />;
 
 // ─── Settings ──────────────────────────────────────────────────────────────
 
-const PROVIDERS = [
-  { id: 'openrouter', label: 'OpenRouter' },
-  { id: 'gemini', label: 'Google Gemini' },
-  { id: 'openai', label: 'OpenAI' },
-  { id: 'anthropic', label: 'Anthropic' },
-];
-
 const SettingsTab: React.FC<{ onNotice: (m: string, t?: any) => void }> = ({ onNotice }) => {
+  const { openSettingsDestination } = useAccounting();
   const [config, setConfig] = useState<AiConfig | null>(null);
   const [budget, setBudget] = useState<AiBudget | null>(null);
   const [logs, setLogs] = useState<any[]>([]);
-
-  const [provider, setProvider] = useState('openrouter');
-  const [modelName, setModelName] = useState('');
-  const [apiKey, setApiKey] = useState('');
-  const [enabled, setEnabled] = useState(true);
-  const [fallbackProvider, setFallbackProvider] = useState('');
-  const [fallbackModel, setFallbackModel] = useState('');
-  const [fallbackApiKey, setFallbackApiKey] = useState('');
-
-  const [models, setModels] = useState<Array<{ id: string; name?: string }>>([]);
-  const [discovering, setDiscovering] = useState(false);
-  const [saving, setSaving] = useState(false);
-
-  const [tokenLimit, setTokenLimit] = useState('');
-  const [costLimit, setCostLimit] = useState('');
-  const [purgeDays, setPurgeDays] = useState('90');
-  const [reindexing, setReindexing] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -753,17 +739,10 @@ const SettingsTab: React.FC<{ onNotice: (m: string, t?: any) => void }> = ({ onN
         aiApi.audit(25),
       ]);
       setConfig(cfg.config ?? null);
-      if (cfg.config) {
-        setProvider(cfg.config.provider || 'openrouter');
-        setModelName(cfg.config.modelName || '');
-        setEnabled(cfg.config.enabled);
-      }
       setBudget(bud.budget ?? null);
-      setTokenLimit(String(bud.budget?.monthlyTokenLimit ?? ''));
-      setCostLimit(String(bud.budget?.monthlyCostLimit ?? ''));
       setLogs(audit.logs || []);
     } catch (err: any) {
-      onNotice(err?.message || 'Failed to load AI settings', 'error');
+      onNotice(err?.message || 'Failed to load AI status', 'error');
     }
   }, [onNotice]);
 
@@ -771,322 +750,79 @@ const SettingsTab: React.FC<{ onNotice: (m: string, t?: any) => void }> = ({ onN
     load();
   }, [load]);
 
-  const discover = async () => {
-    if (!apiKey.trim()) {
-      onNotice('Enter an API key first', 'error');
-      return;
-    }
-    setDiscovering(true);
-    try {
-      const res = await aiApi.models(provider, apiKey.trim());
-      setModels(res.models || []);
-      onNotice(`Discovered ${res.models?.length || 0} models`);
-    } catch (err: any) {
-      onNotice(err?.message || 'Model discovery failed', 'error');
-    } finally {
-      setDiscovering(false);
-    }
-  };
-
-  const save = async () => {
-    setSaving(true);
-    try {
-      await aiApi.saveConfig({
-        provider,
-        modelName: modelName.trim(),
-        apiKey: apiKey.trim() || undefined,
-        enabled,
-        fallbackProvider: fallbackProvider || undefined,
-        fallbackModel: fallbackModel.trim() || undefined,
-        fallbackApiKey: fallbackApiKey.trim() || undefined,
-      });
-      setApiKey('');
-      setFallbackApiKey('');
-      await load();
-      onNotice('AI configuration saved');
-    } catch (err: any) {
-      onNotice(err?.message || 'Failed to save configuration', 'error');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const saveBudget = async () => {
-    try {
-      await aiApi.saveBudget({
-        monthlyTokenLimit: tokenLimit ? Number(tokenLimit) : undefined,
-        monthlyCostLimit: costLimit ? Number(costLimit) : undefined,
-      });
-      onNotice('Budget updated');
-    } catch (err: any) {
-      onNotice(err?.message || 'Failed to save budget', 'error');
-    }
-  };
-
-  const purge = async () => {
-    const confirmed = await appDialog.confirm({
-      title: 'Purge Old Conversations',
-      message: `Permanently delete AI conversations older than ${purgeDays} days?`,
-      confirmLabel: 'Purge Conversations',
-      destructive: true,
-    });
-    if (!confirmed) return;
-    try {
-      const res = await aiApi.purge(Number(purgeDays));
-      onNotice(`Purged ${res.purged} conversation(s)`);
-      await load();
-    } catch (err: any) {
-      onNotice(err?.message || 'Purge failed', 'error');
-    }
-  };
-
-  const reindex = async () => {
-    setReindexing(true);
-    try {
-      const res = await aiApi.reindexMemory();
-      onNotice(`Memory reindexed · ${res.upserted} chunks, ${res.pruned} pruned`);
-    } catch (err: any) {
-      onNotice(err?.message || 'Memory reindex failed', 'error');
-    } finally {
-      setReindexing(false);
-    }
-  };
-
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50/80 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
+        <div className="text-xs text-slate-600 dark:text-slate-300">
+          All AI provider credentials, token/cost caps, OCR thresholds, and memory/retention policies are managed centrally in{' '}
+          <span className="font-semibold text-slate-900 dark:text-white">
+            Master Settings Centre (08 · AI &amp; Intelligence)
+          </span>
+          .
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => openSettingsDestination('ai_providers_models')}
+            icon={<Settings className="h-3.5 w-3.5" />}
+          >
+            Providers &amp; Keys (#25)
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => openSettingsDestination('ai_budgets_permissions')}
+            icon={<Wallet className="h-3.5 w-3.5" />}
+          >
+            Budgets &amp; Guardrails (#26)
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => openSettingsDestination('ocr_document_intelligence')}
+            icon={<Receipt className="h-3.5 w-3.5" />}
+          >
+            OCR &amp; Docs (#27)
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => openSettingsDestination('ai_memory_automation')}
+            icon={<Cpu className="h-3.5 w-3.5" />}
+          >
+            Memory &amp; Retention (#28)
+          </Button>
+        </div>
+      </div>
+
       <div className="grid gap-4 lg:grid-cols-3">
         <StatCard
-          label="Provider"
+          label="Primary Provider"
           value={config?.provider || 'Not set'}
-          hint={config?.modelName || 'No model selected'}
+          hint={
+            config?.modelName
+              ? `${config.modelName}${config.fallbackProvider ? ` · Fallback: ${config.fallbackProvider}` : ''}`
+              : 'Configure in Master Settings (#25)'
+          }
           icon={<Cpu className="h-4 w-4" />}
           tone="blue"
         />
         <StatCard
-          label="API key"
+          label="API Credentials"
           value={config?.hasApiKey ? 'Configured' : 'Missing'}
-          hint="Stored encrypted (AES-256-GCM); never returned by the API"
+          hint={`Encrypted AES-256-GCM at rest${config?.hasFallbackApiKey ? ' · Fallback key set' : ''}`}
           icon={<KeyRound className="h-4 w-4" />}
           tone={config?.hasApiKey ? 'emerald' : 'rose'}
         />
         <StatCard
-          label="Monthly token limit"
+          label="Monthly Token Limit"
           value={budget ? budget.monthlyTokenLimit.toLocaleString() : '—'}
-          hint={budget ? `Cost cap ${budget.monthlyCostLimit}` : ''}
+          hint={budget ? `Cost cap ${budget.monthlyCostLimit} · Fail-closed` : 'Configure in Master Settings (#26)'}
           icon={<Wallet className="h-4 w-4" />}
           tone="amber"
         />
       </div>
-
-      <Panel
-        title="Provider configuration"
-        description="The key is encrypted at rest and only decrypted server-side to call the provider. Leave the key blank to keep the existing one."
-        icon={<Settings className="h-4 w-4 text-brand-600" />}
-      >
-        <div className="grid gap-4 md:grid-cols-2">
-          <label className="block text-xs">
-            <span className="font-semibold text-slate-700 dark:text-slate-300">Provider</span>
-            <select
-              value={provider}
-              onChange={e => setProvider(e.target.value)}
-              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
-            >
-              {PROVIDERS.map(p => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="block text-xs">
-            <span className="font-semibold text-slate-700 dark:text-slate-300">
-              Model {models.length > 0 && `(${models.length} available)`}
-            </span>
-            <div className="mt-1 flex gap-2">
-              <input
-                list="ai-model-options"
-                value={modelName}
-                onChange={e => setModelName(e.target.value)}
-                placeholder="e.g. anthropic/claude-3.5-sonnet"
-                className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
-              />
-              <datalist id="ai-model-options">
-                {models.map(m => (
-                  <option key={m.id} value={m.id}>
-                    {m.name || m.id}
-                  </option>
-                ))}
-              </datalist>
-              <button
-                type="button"
-                onClick={discover}
-                disabled={discovering}
-                className="btn btn-secondary shrink-0 py-2 text-xs"
-              >
-                {discovering ? '…' : 'Discover'}
-              </button>
-            </div>
-          </label>
-
-          <label className="block text-xs">
-            <span className="font-semibold text-slate-700 dark:text-slate-300">
-              API key {config?.hasApiKey && <span className="text-slate-400">(unchanged if blank)</span>}
-            </span>
-            <input
-              type="password"
-              value={apiKey}
-              onChange={e => setApiKey(e.target.value)}
-              autoComplete="off"
-              placeholder={config?.hasApiKey ? '•••••••• (saved) — leave blank to keep' : 'Enter API key'}
-              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
-            />
-            {config?.hasApiKey && (
-              <span className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                ✓ API key configured
-              </span>
-            )}
-          </label>
-
-          <label className="flex items-end gap-2 pb-2 text-xs">
-            <input
-              type="checkbox"
-              checked={enabled}
-              onChange={e => setEnabled(e.target.checked)}
-              className="h-4 w-4 rounded border-slate-300"
-            />
-            <span className="font-semibold text-slate-700 dark:text-slate-300">
-              Enable the assistant
-            </span>
-          </label>
-
-          <label className="block text-xs">
-            <span className="font-semibold text-slate-700 dark:text-slate-300">
-              Fallback provider (optional)
-            </span>
-            <input
-              value={fallbackProvider}
-              onChange={e => setFallbackProvider(e.target.value)}
-              placeholder="openrouter"
-              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
-            />
-          </label>
-
-          <label className="block text-xs">
-            <span className="font-semibold text-slate-700 dark:text-slate-300">
-              Fallback model (optional)
-            </span>
-            <input
-              value={fallbackModel}
-              onChange={e => setFallbackModel(e.target.value)}
-              placeholder="google/gemini-2.0-flash"
-              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
-            />
-          </label>
-
-          <label className="block text-xs md:col-span-2">
-            <span className="font-semibold text-slate-700 dark:text-slate-300">
-              Fallback API key (optional, unchanged if blank)
-            </span>
-            <input
-              type="password"
-              value={fallbackApiKey}
-              onChange={e => setFallbackApiKey(e.target.value)}
-              autoComplete="off"
-              placeholder="Leave blank to keep current"
-              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
-            />
-          </label>
-        </div>
-
-        <div className="mt-4 flex justify-end">
-          <button type="button" onClick={save} disabled={saving || !modelName.trim()} className="btn btn-primary">
-            {saving ? 'Saving…' : 'Save configuration'}
-          </button>
-        </div>
-      </Panel>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel
-          title="Token & cost budget"
-          description="Checked before every provider call. Over budget fails closed with no provider request."
-          icon={<Wallet className="h-4 w-4 text-amber-600" />}
-        >
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-xs">
-              <span className="font-semibold text-slate-700 dark:text-slate-300">
-                Monthly token limit
-              </span>
-              <input
-                type="number"
-                min="0"
-                value={tokenLimit}
-                onChange={e => setTokenLimit(e.target.value)}
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm tabular-nums dark:border-slate-700 dark:bg-slate-900"
-              />
-            </label>
-            <label className="block text-xs">
-              <span className="font-semibold text-slate-700 dark:text-slate-300">
-                Monthly cost limit
-              </span>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={costLimit}
-                onChange={e => setCostLimit(e.target.value)}
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm tabular-nums dark:border-slate-700 dark:bg-slate-900"
-              />
-            </label>
-          </div>
-          <div className="mt-4 flex justify-end">
-            <button type="button" onClick={saveBudget} className="btn btn-secondary">
-              Save budget
-            </button>
-          </div>
-        </Panel>
-
-        <Panel
-          title="Retention"
-          description="Conversations and messages are deleted on a TTL you control. A purge is permanent."
-          icon={<Trash2 className="h-4 w-4 text-rose-600" />}
-        >
-          <label className="block text-xs">
-            <span className="font-semibold text-slate-700 dark:text-slate-300">
-              Delete conversations older than (days)
-            </span>
-            <input
-              type="number"
-              min="1"
-              value={purgeDays}
-              onChange={e => setPurgeDays(e.target.value)}
-              className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm tabular-nums dark:border-slate-700 dark:bg-slate-900"
-            />
-          </label>
-          <div className="mt-4 flex justify-end">
-            <button type="button" onClick={purge} className="btn btn-danger">
-              <Trash2 className="h-3.5 w-3.5" />
-              Purge now
-            </button>
-          </div>
-        </Panel>
-      </div>
-
-      <Panel
-        title="Semantic memory"
-        description="Business context (products, customers, pricing content) indexed for semantic recall. Current balances/prices are always read live from authoritative records, never from memory."
-        icon={<Cpu className="h-4 w-4 text-brand-600" />}
-      >
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-xs text-slate-500">
-            Reindex after bulk changes to products, customers or price cards.
-          </span>
-          <button type="button" onClick={reindex} disabled={reindexing} className="btn btn-secondary">
-            <RefreshCw className={`h-3.5 w-3.5 ${reindexing ? 'animate-spin' : ''}`} />
-            {reindexing ? 'Reindexing…' : 'Reindex memory'}
-          </button>
-        </div>
-      </Panel>
 
       <Panel
         title="AI audit trail"

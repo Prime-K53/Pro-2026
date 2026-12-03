@@ -4,6 +4,7 @@ import { chatCompletion, sanitizePrompt, buildSystemPrompt, AiProviderConfig } f
 import { hasPermission } from '../permissions.ts';
 import { buildEvidenceSet, renderEvidenceForPrompt, type EvidenceSet } from './aiFinancialGrounding.ts';
 import { verifyClaims, type FinancialClaim } from './aiClaimVerifier.ts';
+import { getConfiguredWastageThresholdPct } from './settingsService.ts';
 
 export interface AiConversation {
   id: number;
@@ -855,16 +856,28 @@ export interface AiConfig {
   provider: string | null;
   modelName: string | null;
   hasApiKey: boolean;
+  fallbackProvider?: string | null;
+  fallbackModel?: string | null;
+  hasFallbackApiKey?: boolean;
 }
 
 export async function getAiConfig(tx: Transaction, companyId: number): Promise<AiConfig> {
   const res = await tx.query<any>(
-    `SELECT provider, model_name, enabled, api_key_encrypted
+    `SELECT provider, model_name, enabled, api_key_encrypted,
+            fallback_provider, fallback_model, fallback_api_key_encrypted
        FROM ai_config WHERE company_id = $1 ORDER BY id DESC LIMIT 1`,
     [companyId]
   );
   if (res.rows.length === 0) {
-    return { enabled: false, provider: null, modelName: null, hasApiKey: false };
+    return {
+      enabled: false,
+      provider: null,
+      modelName: null,
+      hasApiKey: false,
+      fallbackProvider: null,
+      fallbackModel: null,
+      hasFallbackApiKey: false,
+    };
   }
   const r = res.rows[0];
   return {
@@ -872,6 +885,9 @@ export async function getAiConfig(tx: Transaction, companyId: number): Promise<A
     provider: r.provider,
     modelName: r.model_name,
     hasApiKey: Boolean(r.api_key_encrypted),
+    fallbackProvider: r.fallback_provider || null,
+    fallbackModel: r.fallback_model || null,
+    hasFallbackApiKey: Boolean(r.fallback_api_key_encrypted),
   };
 }
 
@@ -1377,12 +1393,14 @@ export async function detectAnomalies(tx: Transaction, companyId: number): Promi
       WHERE company_id = $1 AND reorder_point > 0 AND on_hand <= reorder_point`,
     [companyId]
   );
-  // Wastage: consumption rows where waste exceeds 10% of issued quantity.
+  // Wastage: consumption rows where waste exceeds configured threshold % of issued quantity.
+  const wasteThresholdPct = await getConfiguredWastageThresholdPct(tx, companyId);
+  const wasteMultiplier = wasteThresholdPct / 100;
   const wastage = await tx.query<{ count: number; wasteQty: string }>(
     `SELECT COUNT(*)::int AS count, COALESCE(SUM(waste_usage_qty), 0)::text AS wasteQty
        FROM job_material_requirements
-      WHERE company_id = $1 AND issued_usage_qty > 0 AND waste_usage_qty > issued_usage_qty * 0.10`,
-    [companyId]
+      WHERE company_id = $1 AND issued_usage_qty > 0 AND waste_usage_qty > issued_usage_qty * $2`,
+    [companyId, wasteMultiplier]
   );
   // Delayed production: exam batches past due and not finished, on unfinished jobs.
   const delayed = await tx.query<{ count: number }>(
@@ -1432,7 +1450,7 @@ export async function detectAnomalies(tx: Transaction, companyId: number): Promi
     candidates.push({
       anomalyType: 'wastage_high',
       severity: 'warning',
-      description: `${wastage.rows[0].count} material line(s) with waste above 10% of issued quantity`,
+      description: `${wastage.rows[0].count} material line(s) with waste above ${wasteThresholdPct}% of issued quantity`,
       evidence: wastage.rows[0],
     });
   }

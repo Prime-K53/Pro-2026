@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useAccounting } from '../../context/AccountingContext';
 import { useAuth } from '../../context/AuthContext';
 import { ACCOUNTING_UPDATED_EVENT } from '../../services/accountingApi';
+import { OPEN_CUSTOMER_EVENT, consumePendingCustomer } from '../../services/recordNavigation';
 import { ApiCustomer, ApiInvoice, commercialApi } from '../../services/commercialApi';
 import { documentsApi } from '../../services/documentsApi';
 import { DocumentPreviewKind, mapApiPreviewToModel } from '../../types/documents';
@@ -119,6 +120,22 @@ export const CustomersView: React.FC = () => {
     window.addEventListener(ACCOUNTING_UPDATED_EVENT, onUpdated);
     return () => window.removeEventListener(ACCOUNTING_UPDATED_EVENT, onUpdated);
   }, [loadData]);
+
+  // Cross-view record open (e.g. a quotation linking to its customer). Covers
+  // both the already-mounted case (event) and the not-yet-mounted case (pending
+  // id consumed once the list has loaded).
+  useEffect(() => {
+    const applyOpen = (customerId: number) => {
+      if (Number.isInteger(customerId) && customerId > 0) setSelectedCustomerId(customerId);
+    };
+    const onOpen = (e: Event) => applyOpen(Number((e as CustomEvent).detail?.customerId));
+    window.addEventListener(OPEN_CUSTOMER_EVENT, onOpen);
+    if (customers.length > 0) {
+      const pending = consumePendingCustomer();
+      if (pending != null) applyOpen(pending);
+    }
+    return () => window.removeEventListener(OPEN_CUSTOMER_EVENT, onOpen);
+  }, [customers]);
 
   const loadCustomerDetail = useCallback(async (customerId: number) => {
     try {

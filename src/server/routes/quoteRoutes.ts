@@ -62,8 +62,10 @@ export function createQuoteRouter(db: ServerDatabase): Router {
   router.get('/quotes/:id', requirePermission('estimates:read'), async (req: Request, res: Response) => {
     try {
       const includeCosts = hasPermission(req.auth!.role, 'estimates:read_costs');
+      // Internal notes are stripped server-side without estimates:write.
+      const includeInternal = hasPermission(req.auth!.role, 'estimates:write');
       const quote = await db.withCompanyDb(req.auth!.companyId, (tx: Transaction) =>
-        quoteService.getQuote(tx, req.auth!.companyId, Number(req.params.id), includeCosts)
+        quoteService.getQuote(tx, req.auth!.companyId, Number(req.params.id), includeCosts, includeInternal)
       );
       return res.json({ ...quote, costDetailsIncluded: includeCosts });
     } catch (err) {
@@ -150,6 +152,71 @@ export function createQuoteRouter(db: ServerDatabase): Router {
         tx => quoteService.convertQuoteToInvoice(tx, req.auth!.companyId, toActor(req), id)
       );
       return res.status(r.status).json(r.body);
+    } catch (err) {
+      return handleError(res, err);
+    }
+  });
+
+  router.post('/quotes/:id/resend', requirePermission('estimates:write'), async (req: Request, res: Response) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid quote id' });
+      const quote = await db.withCompanyDb(req.auth!.companyId, (tx: Transaction) =>
+        quoteService.resendQuote(tx, req.auth!.companyId, toActor(req), id)
+      );
+      return res.json(quote);
+    } catch (err) {
+      return handleError(res, err);
+    }
+  });
+
+  router.post('/quotes/:id/renew', requirePermission('estimates:write'), async (req: Request, res: Response) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid quote id' });
+      const quote = await db.withCompanyDb(req.auth!.companyId, (tx: Transaction) =>
+        quoteService.renewQuote(tx, req.auth!.companyId, toActor(req), id, req.body?.validUntil)
+      );
+      return res.json(quote);
+    } catch (err) {
+      return handleError(res, err);
+    }
+  });
+
+  router.post('/quotes/:id/duplicate', requirePermission('estimates:write'), async (req: Request, res: Response) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid quote id' });
+      const quote = await db.withCompanyDb(req.auth!.companyId, (tx: Transaction) =>
+        quoteService.duplicateQuote(tx, req.auth!.companyId, toActor(req), id)
+      );
+      return res.status(201).json(quote);
+    } catch (err) {
+      return handleError(res, err);
+    }
+  });
+
+  router.patch('/quotes/:id/commercial', requirePermission('estimates:write'), async (req: Request, res: Response) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid quote id' });
+      const quote = await db.withCompanyDb(req.auth!.companyId, (tx: Transaction) =>
+        quoteService.updateQuoteCommercial(tx, req.auth!.companyId, toActor(req), id, req.body || {})
+      );
+      return res.json(quote);
+    } catch (err) {
+      return handleError(res, err);
+    }
+  });
+
+  router.delete('/quotes/:id', requirePermission('estimates:write'), async (req: Request, res: Response) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid quote id' });
+      const result = await db.withCompanyDb(req.auth!.companyId, (tx: Transaction) =>
+        quoteService.deleteQuote(tx, req.auth!.companyId, toActor(req), id)
+      );
+      return res.json(result);
     } catch (err) {
       return handleError(res, err);
     }

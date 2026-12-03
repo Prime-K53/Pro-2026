@@ -36,9 +36,11 @@ import {
   CheckCircle2,
   ExternalLink,
   X,
+  ShieldCheck,
 } from 'lucide-react';
 import { PageHeader } from '../common/ui';
 import { appDialog } from '../../design-system';
+import { SecureUploadModal } from '../modals/SecureUploadModal';
 
 const KIND_LABELS: Record<DocumentPreviewKind, string> = {
   invoice: 'Invoice',
@@ -121,6 +123,9 @@ export const AllDocumentsView: React.FC = () => {
   const [uploadContentType, setUploadContentType] = useState('application/octet-stream');
   const [uploadBase64, setUploadBase64] = useState('');
   const [uploading, setUploading] = useState(false);
+
+  // Secure multi-format upload modal (PDF / PNG / JPEG, server-validated)
+  const [isSecureUploadOpen, setIsSecureUploadOpen] = useState(false);
 
   const loadDocuments = useCallback(async () => {
     setLoading(true);
@@ -843,13 +848,22 @@ export const AllDocumentsView: React.FC = () => {
         />
 
         {canWriteAttachments && (
-          <button
-            onClick={() => setIsUploadOpen(true)}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-xs"
-          >
-            <Upload className="w-4 h-4" />
-            <span>Upload & Attach Document</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setIsSecureUploadOpen(true)}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xs hover:bg-slate-50 dark:hover:bg-slate-700"
+            >
+              <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <span>Secure Upload</span>
+            </button>
+            <button
+              onClick={() => setIsUploadOpen(true)}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-xs"
+            >
+              <Upload className="w-4 h-4" />
+              <span>Upload & Attach Document</span>
+            </button>
+          </div>
         )}
       </div>
 
@@ -1196,6 +1210,15 @@ export const AllDocumentsView: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Secure multi-format upload modal (PDF / PNG / JPEG, server-validated) */}
+      <SecureUploadModal
+        open={isSecureUploadOpen}
+        onClose={() => setIsSecureUploadOpen(false)}
+        onUploaded={async () => {
+          await loadDocuments();
+        }}
+      />
     </div>
   );
 };

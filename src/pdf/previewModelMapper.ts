@@ -13,6 +13,7 @@ export function mapKindToDocType(kind: DocumentPreviewKind): DocType | null {
     case 'sales_receipt':
       return 'RECEIPT';
     case 'estimate':
+    case 'quote':
       return 'QUOTATION';
     case 'credit_memo':
       return 'SALES_EXCHANGE';

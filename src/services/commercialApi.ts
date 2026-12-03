@@ -398,6 +398,15 @@ export const commercialApi = {
     const d = await requestJson<{ invoices: any[] }>(`/api/invoices${buildQuery(params)}`);
     return d.invoices.map(normalizeInvoice);
   },
+  async getInvoiceWorkspace(id: number, params: { includeCosts?: boolean; includeProduction?: boolean; includeAudit?: boolean; includeDelivery?: boolean } = {}): Promise<any> {
+    const d = await requestJson<{ workspace: any }>(`/api/invoices/${id}/workspace${buildQuery({
+      includeCosts: params.includeCosts ? 'true' : undefined,
+      includeProduction: params.includeProduction ? 'true' : undefined,
+      includeAudit: params.includeAudit ? 'true' : undefined,
+      includeDelivery: params.includeDelivery ? 'true' : undefined,
+    })}`);
+    return d.workspace;
+  },
   async getNextNumber(
     scope: 'invoice' | 'sales_receipt' | 'sku',
     opts: { itemType?: string } = {}
@@ -668,9 +677,10 @@ export const commercialApi = {
     const d = await requestJson<{ bills: ApiBill[] }>(`/api/bills${buildQuery({ vendorId })}`);
     return d.bills;
   },
-  async createBill(payload: any): Promise<ApiBill> {
+  async createBill(payload: any, idempotencyKey?: string): Promise<ApiBill> {
     const d = await requestJson<{ bill: ApiBill }>('/api/bills', {
       method: 'POST',
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
       body: JSON.stringify(payload),
     });
     emitAccountingUpdated();

@@ -22,6 +22,7 @@ import {
 } from './productionService.ts';
 import { divRoundBigInt, resolveWorkflowAccounts } from './commercialHelpers.ts';
 import { createInvoiceOrSalesReceipt } from './salesService.ts';
+import { readMasterSettingsBundle } from './settingsService.ts';
 import { hasPermission } from '../permissions.ts';
 import {
   assertTransition,
@@ -1709,6 +1710,8 @@ export async function createExamBatch(
     priority: string;
   }> = [];
   const createdPapers: any[] = [];
+  const { settings: masterSettings } = await readMasterSettingsBundle(tx, companyId);
+  const configuredTeacherCopies = Math.max(0, Math.trunc(Number(masterSettings.production.defaultExamTeacherCopies ?? 2)));
 
   for (const cls of classes) {
     const className = String(cls.className).trim();
@@ -1813,7 +1816,7 @@ export async function createExamBatch(
       const productionDate = assertIsoDate(p.productionDate, today);
       const jobNumber = await nextPrintingNumber(tx, companyId, 'exam_paper', 'EXM-', 4);
 
-      const teacherCopies = 2; // D3: fixed rule — exactly two free teacher copies per paper
+      const teacherCopies = configuredTeacherCopies;
       const plannedQty = p.plannedProductionQuantity ?? (copies + teacherCopies);
       const billableQty = p.billableQuantity ?? copies;
 

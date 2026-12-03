@@ -16,6 +16,7 @@ type Tab = 'integrations' | 'billing' | 'releases';
  * docs/runbooks/deploy.md), not a button.
  */
 export const SubscriptionManager: React.FC = () => {
+  const { openSettingsDestination } = useAccounting();
   const [tab, setTab] = useState<Tab>('integrations');
   const [backup, setBackup] = useState<any>(null);
   const [readiness, setReadiness] = useState<any>(null);
@@ -39,6 +40,27 @@ export const SubscriptionManager: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3 text-xs dark:border-white/10 dark:bg-white/[0.03]">
+        <span className="text-slate-600 dark:text-slate-300">
+          Centralized webhook toggles, backup policies, licensing, and diagnostics live in{' '}
+          <span className="font-semibold text-slate-900 dark:text-white">Master Settings Centre</span>.
+        </span>
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" onClick={() => openSettingsDestination('integrations')} className="btn btn-secondary py-1 text-2xs">
+            Integrations (#22)
+          </button>
+          <button type="button" onClick={() => openSettingsDestination('backup_recovery')} className="btn btn-secondary py-1 text-2xs">
+            Backup &amp; Recovery (#34)
+          </button>
+          <button type="button" onClick={() => openSettingsDestination('about_licensing')} className="btn btn-secondary py-1 text-2xs">
+            Licensing (#35)
+          </button>
+          <button type="button" onClick={() => openSettingsDestination('system_diagnostics')} className="btn btn-secondary py-1 text-2xs">
+            Diagnostics (#36)
+          </button>
+        </div>
+      </div>
+
       <div className="flex w-fit flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1 text-xs font-semibold shadow-xs dark:border-slate-800 dark:bg-slate-900">
         {(
           [

@@ -58,6 +58,7 @@ export interface DeliveryNote {
 export interface DeliveryNoteLine {
   id: number; companyId: number; deliveryNoteId: number;
   printingJobId: number | null; examPaperId: number | null;
+  salesOrderLineId: number | null; workOrderId: number | null; stockReservationId: number | null;
   description: string; quantityDispatched: string;
 }
 
@@ -88,6 +89,9 @@ function mapLine(l: any): DeliveryNoteLine {
     deliveryNoteId: Number(l.delivery_note_id),
     printingJobId: l.printing_job_id != null ? Number(l.printing_job_id) : null,
     examPaperId: l.exam_paper_id != null ? Number(l.exam_paper_id) : null,
+    salesOrderLineId: l.sales_order_line_id != null ? Number(l.sales_order_line_id) : null,
+    workOrderId: l.work_order_id != null ? Number(l.work_order_id) : null,
+    stockReservationId: l.stock_reservation_id != null ? Number(l.stock_reservation_id) : null,
     description: l.description,
     quantityDispatched: l.quantity_dispatched,
   };
@@ -200,9 +204,9 @@ export async function createDeliveryNote(
       if (!description) throw new AccountingError(400, 'Delivery note line description is required', 'INVALID_LINE');
       if (!Number.isFinite(qty) || qty <= 0) throw new AccountingError(400, 'Delivery note line quantityDispatched must be > 0', 'INVALID_LINE');
       const lr = await tx.query<any>(
-        `INSERT INTO delivery_note_lines (company_id, delivery_note_id, printing_job_id, exam_paper_id, description, quantity_dispatched)
-         VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-        [companyId, note.id, line.printingJobId || null, line.examPaperId || null, description, qty]
+        `INSERT INTO delivery_note_lines (company_id, delivery_note_id, printing_job_id, exam_paper_id, description, quantity_dispatched, sales_order_line_id, work_order_id, stock_reservation_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
+        [companyId, note.id, line.printingJobId || null, line.examPaperId || null, description, qty, line.salesOrderLineId || null, line.workOrderId || null, line.stockReservationId || null]
       );
       lines.push(mapLine(lr.rows[0]));
     }
@@ -404,20 +408,187 @@ export async function dispatchDeliveryNote(
   return mapNote(res.rows[0]);
 }
 
+async function applySalesOrderFulfillmentForDelivery(
+  tx: Transaction,
+  companyId: number,
+  deliveryNoteId: number,
+  actor?: { userId?: number | null; username?: string | null }
+) {
+  const linesRes = await tx.query<any>(
+    `SELECT * FROM delivery_note_lines WHERE company_id = $1 AND delivery_note_id = $2 ORDER BY id ASC FOR UPDATE`,
+    [companyId, deliveryNoteId]
+  );
+  const touchedSoIds = new Set<number>();
+  for (const line of linesRes.rows) {
+    const solId = line.sales_order_line_id == null ? null : Number(line.sales_order_line_id);
+    if (solId == null) continue;
+    const qty = Number(line.quantity_dispatched);
+    if (!Number.isFinite(qty) || qty <= 0) continue;
+
+    const solRes = await tx.query<any>(
+      `SELECT sol.*, so.status AS so_status
+         FROM sales_order_lines sol
+         JOIN sales_orders so ON so.company_id = sol.company_id AND so.id = sol.sales_order_id
+        WHERE sol.company_id = $1 AND sol.id = $2
+        FOR UPDATE`,
+      [companyId, solId]
+    );
+    if (solRes.rows.length === 0) throw new AccountingError(404, `Sales order line ${solId} not found`, 'SO_LINE_NOT_FOUND');
+    const sol = solRes.rows[0];
+    touchedSoIds.add(Number(sol.sales_order_id));
+
+    const ordered = Number(sol.quantity);
+    const delivered = Number(sol.qty_delivered);
+    if (delivered + qty > ordered + 1e-9) {
+      throw new AccountingError(409, `Over-delivery on sales order line ${solId}: delivered ${delivered}+${qty} > ordered ${ordered}`, 'OVER_DELIVERY');
+    }
+
+    // Stock consumption on delivery confirmation
+    if (sol.fulfillment_type === 'stock' && sol.item_id != null) {
+      let remainingToConsume = qty;
+      const resRes = await tx.query<any>(
+        `SELECT * FROM stock_reservations
+          WHERE company_id = $1 AND sales_order_line_id = $2 AND status IN ('active','partially_consumed')
+          ORDER BY id ASC FOR UPDATE`,
+        [companyId, solId]
+      );
+      for (const r of resRes.rows) {
+        if (remainingToConsume <= 1e-9) break;
+        const reserved = Number(r.quantity_reserved);
+        const released = Number(r.quantity_released);
+        const consumed = Number(r.quantity_consumed);
+        const availableToConsume = reserved - released - consumed;
+        if (availableToConsume <= 1e-9) continue;
+        const take = Math.min(availableToConsume, remainingToConsume);
+
+        const itemRes = await tx.query<any>(
+          `SELECT id, on_hand::text, COALESCE(reserved_qty,0)::text AS reserved_qty
+             FROM inventory_items WHERE company_id = $1 AND id = $2 FOR UPDATE`,
+          [companyId, Number(r.item_id)]
+        );
+        if (itemRes.rows.length === 0) throw new AccountingError(404, `Inventory item ${r.item_id} not found`, 'ITEM_NOT_FOUND');
+        const item = itemRes.rows[0];
+        const nextOnHand = Number(item.on_hand) - take;
+        const nextReserved = Math.max(0, Number(item.reserved_qty) - take);
+        if (nextOnHand < -1e-9) throw new AccountingError(409, 'Delivery would make stock negative', 'NEGATIVE_STOCK');
+        await tx.query(
+          `UPDATE inventory_items SET on_hand = $3::NUMERIC(19,6), reserved_qty = $4::NUMERIC(19,6) WHERE company_id = $1 AND id = $2`,
+          [companyId, Number(r.item_id), nextOnHand.toFixed(6), nextReserved.toFixed(6)]
+        );
+        if (r.variant_id != null) {
+          const vRes = await tx.query<any>(
+            `SELECT id, on_hand::text, COALESCE(reserved_qty,0)::text AS reserved_qty
+               FROM item_variants WHERE company_id = $1 AND id = $2 AND item_id = $3 FOR UPDATE`,
+            [companyId, Number(r.variant_id), Number(r.item_id)]
+          );
+          if (vRes.rows.length > 0) {
+            const v = vRes.rows[0];
+            const vNextOnHand = Number(v.on_hand) - take;
+            const vNextReserved = Math.max(0, Number(v.reserved_qty) - take);
+            if (vNextOnHand < -1e-9) throw new AccountingError(409, 'Delivery would make variant stock negative', 'NEGATIVE_STOCK');
+            await tx.query(
+              `UPDATE item_variants SET on_hand = $4::NUMERIC(19,6), reserved_qty = $5::NUMERIC(19,6) WHERE company_id = $1 AND item_id = $2 AND id = $3`,
+              [companyId, Number(r.item_id), Number(r.variant_id), vNextOnHand.toFixed(6), vNextReserved.toFixed(6)]
+            );
+          }
+        }
+
+        const newConsumed = consumed + take;
+        const newStatus = (newConsumed + released >= reserved - 1e-9) ? 'consumed' : 'partially_consumed';
+        await tx.query(
+          `UPDATE stock_reservations
+              SET quantity_consumed = $3::NUMERIC(19,6), status = $4, consumed_at = NOW(), updated_at = NOW()
+            WHERE company_id = $1 AND id = $2`,
+          [companyId, Number(r.id), newConsumed.toFixed(6), newStatus]
+        );
+        remainingToConsume -= take;
+      }
+      // If no reservations cover it (legacy/manual line), still decrement on_hand? Be conservative: require reservation or decrement if available.
+      if (remainingToConsume > 1e-9) {
+        const itemRes = await tx.query<any>(
+          `SELECT id, on_hand::text, COALESCE(reserved_qty,0)::text AS reserved_qty FROM inventory_items WHERE company_id = $1 AND id = $2 FOR UPDATE`,
+          [companyId, Number(sol.item_id)]
+        );
+        if (itemRes.rows.length > 0) {
+          const item = itemRes.rows[0];
+          const nextOnHand = Number(item.on_hand) - remainingToConsume;
+          if (nextOnHand < -1e-9) throw new AccountingError(409, 'Insufficient stock to deliver unreserved quantity', 'INSUFFICIENT_STOCK');
+          await tx.query(
+            `UPDATE inventory_items SET on_hand = $3::NUMERIC(19,6) WHERE company_id = $1 AND id = $2`,
+            [companyId, Number(sol.item_id), nextOnHand.toFixed(6)]
+          );
+        }
+      }
+    }
+
+    const newDelivered = delivered + qty;
+    const newStatus = newDelivered >= ordered - 1e-9 ? 'delivered' : 'partially_delivered';
+    await tx.query(
+      `UPDATE sales_order_lines SET qty_delivered = $3::NUMERIC(19,6), status = $4, updated_at = NOW()
+        WHERE company_id = $1 AND id = $2`,
+      [companyId, solId, newDelivered.toFixed(6), newStatus]
+    );
+
+    if (line.work_order_id != null) {
+      const woId = Number(line.work_order_id);
+      const woRes = await tx.query<any>(`SELECT quantity_ordered::text, quantity_delivered::text FROM work_orders WHERE company_id = $1 AND id = $2 FOR UPDATE`, [companyId, woId]);
+      if (woRes.rows.length > 0) {
+        const wo = woRes.rows[0];
+        const woDelivered = Number(wo.quantity_delivered) + qty;
+        const woOrdered = Number(wo.quantity_ordered);
+        if (woDelivered > woOrdered + 1e-9) throw new AccountingError(409, 'Over-delivery on work order', 'OVER_DELIVERY');
+        const woStatus = woDelivered >= woOrdered - 1e-9 ? 'delivered' : 'partially_delivered';
+        await tx.query(
+          `UPDATE work_orders SET quantity_delivered = $3::NUMERIC(19,6), status = $4, updated_at = NOW() WHERE company_id = $1 AND id = $2`,
+          [companyId, woId, woDelivered.toFixed(6), woStatus]
+        );
+      }
+    }
+  }
+
+  for (const soId of touchedSoIds) {
+    const agg = await tx.query<any>(
+      `SELECT COUNT(*)::int AS total,
+              COUNT(*) FILTER (WHERE status = 'delivered')::int AS delivered,
+              COUNT(*) FILTER (WHERE status IN ('partially_delivered','delivered'))::int AS any_delivered
+         FROM sales_order_lines WHERE company_id = $1 AND sales_order_id = $2`,
+      [companyId, soId]
+    );
+    const a = agg.rows[0];
+    const nextStatus = a.delivered === a.total && a.total > 0 ? 'fulfilled' : (a.any_delivered > 0 ? 'partially_fulfilled' : null);
+    if (nextStatus) {
+      await tx.query(`UPDATE sales_orders SET status = $3, updated_at = NOW() WHERE company_id = $1 AND id = $2 AND status NOT IN ('cancelled','closed')`, [companyId, soId, nextStatus]);
+    }
+  }
+
+  await writeAuditLog(tx, {
+    companyId,
+    actorUserId: actor?.userId,
+    actorUsername: actor?.username,
+    action: 'DELIVERY_FULFILLMENT_APPLIED',
+    tableName: 'delivery_notes',
+    recordId: deliveryNoteId,
+    newValues: { salesOrderIds: Array.from(touchedSoIds) },
+  });
+}
+
 export async function markDelivered(
   tx: Transaction,
   companyId: number,
   id: number,
-  input: { recipientName?: string; notes?: string }
+  input: { recipientName?: string; notes?: string },
+  actor?: { userId?: number | null; username?: string | null }
 ): Promise<DeliveryNote> {
   const check = await tx.query<any>(
-    `SELECT status FROM delivery_notes WHERE company_id = $1 AND id = $2`,
+    `SELECT status FROM delivery_notes WHERE company_id = $1 AND id = $2 FOR UPDATE`,
     [companyId, id]
   );
   if (!check.rows.length) throw new AccountingError(404, 'Delivery note not found', 'NOT_FOUND');
   if (check.rows[0].status !== 'in_transit') {
     throw new AccountingError(422, `Cannot mark delivered: delivery note is '${check.rows[0].status}', expected 'in_transit'`, 'INVALID_STATUS');
   }
+
+  await applySalesOrderFulfillmentForDelivery(tx, companyId, id, actor);
 
   const res = await tx.query<any>(
     `UPDATE delivery_notes

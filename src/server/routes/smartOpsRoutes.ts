@@ -181,16 +181,14 @@ export function createSmartOpsRouter(db: ServerDatabase): Router {
         if (Number(existingProgs.rows[0].cnt) === 0) {
           const prog = await createReferralProgram(tx, companyId, toActor(req), {
             name: 'School & Corporate Print Partner Program',
-            description: 'Referrer earns commission reward; referred customer receives a first-order discount.',
+            description: 'Referrer earns 5% spend-only wallet reward; referred customer receives a 5% first-order discount.',
             referrerRewardType: 'percent_commission',
-            referrerRewardValue: 3,
+            referrerRewardValue: 5,
             refereeDiscountType: 'percent',
             refereeDiscountValue: 5,
             minQualifyingSpend: 100,
           });
-          // Demo campaign with EXPLICIT campaign-level terms (D-01-B). These are
-          // illustrative demo values, not engine defaults; production campaigns
-          // must be configured and approved by Finance/Management.
+          // Demo campaign with EXPLICIT campaign-level terms aligned to 5% / 5% policy.
           const start = new Date().toISOString().slice(0, 10);
           const end = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
           const campaign = await createReferralCampaign(tx, companyId, toActor(req), {
@@ -201,7 +199,7 @@ export function createSmartOpsRouter(db: ServerDatabase): Router {
             targetReferrals: 30,
             budgetAmount: 500,
             referrerRewardType: 'percent_commission',
-            referrerRewardValue: 3,
+            referrerRewardValue: 5,
             refereeDiscountType: 'percent',
             refereeDiscountValue: 5,
             maxReferrerRewardPerOrder: 100,
