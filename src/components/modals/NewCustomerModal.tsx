@@ -12,8 +12,9 @@ const TERMS = ['Due on Receipt', 'Net 15', 'Net 30', 'Net 60'] as const;
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-export const NewCustomerModal: React.FC = () => {
+export const NewCustomerModal: React.FC<{ customer?: any | null }> = ({ customer = null }) => {
   const { isNewCustomerOpen, setIsNewCustomerOpen, triggerShortcutNotice } = useAccounting();
+  const [editingId, setEditingId] = useState<number | null>(null);
   const { hasPermission, companies, activeCompany } = useAuth();
   const canWriteCustomers = hasPermission('customers:write');
   const companyCurrency =
@@ -67,6 +68,20 @@ export const NewCustomerModal: React.FC = () => {
   useEffect(() => {
     if (isNewCustomerOpen) {
       reset();
+      if (customer) {
+        setEditingId(Number(customer.id));
+        setCompanyName(customer.companyName || customer.name || '');
+        setName(customer.name || '');
+        setEmail(customer.email || '');
+        setPhone(customer.phone || '');
+        setBillingAddress(customer.billingAddress || '');
+        setNotes(customer.notes || '');
+        setCreditLimit(Number(customer.creditLimit) || 0);
+        setDoNotContact(Boolean(customer.doNotContact));
+        setCurrency(customer.currencyCode || companyCurrency);
+      } else {
+        setEditingId(null);
+      }
       commercialApi
         .listCustomers()
         .then(list => setCustomerOptions(list))
@@ -101,6 +116,23 @@ export const NewCustomerModal: React.FC = () => {
     setSubmitting(true);
     setErrorMsg(null);
     try {
+      if (editingId) {
+        await commercialApi.updateCustomer(editingId, {
+          companyName: companyName.trim() || name.trim(),
+          name: name.trim() || companyName.trim(),
+          email,
+          phone,
+          billingAddress,
+          notes,
+          creditLimit: creditLimit > 0 ? creditLimit : null,
+          do_not_contact: doNotContact,
+          currencyCode: currency,
+        } as any);
+        triggerShortcutNotice('Customer updated');
+        setIsNewCustomerOpen(false);
+        reset();
+        return;
+      }
       const created = await commercialApi.createCustomer({
         companyName: companyName.trim() || name.trim(),
         name: name.trim() || companyName.trim(),

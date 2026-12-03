@@ -129,6 +129,69 @@ async function main() {
       assert.equal(res.json?.deliveryNote?.lines?.length, 2);
       return 'Successfully fetched delivered note with line items';
     });
+
+    let invoiceId = 0;
+    await runTest('7. Invoice Setup', 'Create invoice for delivery-note generation', async () => {
+      const res = await admin.request('POST', '/api/invoices', {
+        body: {
+          customerId: 1,
+          invoiceDate: new Date().toISOString().slice(0, 10),
+          dueDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
+          taxRate: 0,
+          lines: [
+            { description: 'Printed Brochures', quantity: 100, rate: 5, taxable: false },
+            { description: 'Business Cards', quantity: 200, rate: 2, taxable: false },
+          ],
+        },
+      });
+      assert.equal(res.status, 201, `Create invoice failed: ${res.text}`);
+      invoiceId = res.json?.invoice?.id;
+      assert.ok(invoiceId, 'Expected invoice id');
+      assert.notEqual(res.json?.invoice?.status, 'voided');
+      return `Created invoice ${res.json.invoice.invoiceNumber || invoiceId}`;
+    });
+
+    let fromInvoiceDnId = 0;
+    await runTest('8. From Invoice', 'Generate delivery note from invoice', async () => {
+      const res = await admin.request('POST', '/api/delivery/notes/from-invoice', {
+        body: { invoiceId, dispatchDate: new Date().toISOString().slice(0, 10), notes: 'Generated from invoice' },
+      });
+      assert.equal(res.status, 201, `Generate from invoice failed: ${res.text}`);
+      const dn = res.json?.deliveryNote;
+      assert.ok(dn?.id, 'Expected delivery note id');
+      assert.equal(dn.status, 'prepared');
+      assert.equal(dn.invoiceId, invoiceId);
+      assert.equal(dn.lines?.length, 2);
+      fromInvoiceDnId = dn.id;
+      return `Created ${dn.deliveryNumber} from invoice ${invoiceId}`;
+    });
+
+    await runTest('9. Duplicate Guard', 'Block second active delivery note for same invoice', async () => {
+      const res = await admin.request('POST', '/api/delivery/notes/from-invoice', {
+        body: { invoiceId, dispatchDate: new Date().toISOString().slice(0, 10) },
+      });
+      assert.equal(res.status, 409, `Expected 409, got ${res.status}: ${res.text}`);
+      return 'Duplicate active delivery note blocked';
+    });
+
+    await runTest('10. Voided Invoice Guard', 'Block delivery note generation for voided invoice', async () => {
+      const invRes = await admin.request('POST', '/api/invoices', {
+        body: {
+          customerId: 1,
+          invoiceDate: new Date().toISOString().slice(0, 10),
+          dueDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
+          taxRate: 0,
+          lines: [{ description: 'Void Test', quantity: 1, rate: 10, taxable: false }],
+        },
+      });
+      assert.equal(invRes.status, 201, `Create invoice failed: ${invRes.text}`);
+      const voidId = invRes.json.invoice.id;
+      const voidRes = await admin.request('POST', `/api/invoices/${voidId}/void`, { body: { reason: 'test' } });
+      assert.equal(voidRes.status, 200, `Void failed: ${voidRes.text}`);
+      const dnRes = await admin.request('POST', '/api/delivery/notes/from-invoice', { body: { invoiceId: voidId } });
+      assert.equal(dnRes.status, 409, `Expected 409, got ${dnRes.status}: ${dnRes.text}`);
+      return 'Voided invoice rejected';
+    });
   } finally {
     server.close();
     try { fs.rmSync(tmpAttachDir, { recursive: true, force: true }); } catch {}

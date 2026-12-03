@@ -231,10 +231,15 @@ export const AppHeader: React.FC = () => {
             aria-label="Printing Management System home"
           >
             <span className="hdr-brand-mark" aria-hidden="true">
-              PM
+              {(companyIdentity.company?.name || activeCompany?.name || 'PM')
+                .split(/\s+/)
+                .map(w => w[0])
+                .join('')
+                .slice(0, 2)
+                .toUpperCase()}
             </span>
-            <span className="hdr-brand-text">
-              Printing <span className="hdr-brand-text-accent">Management</span> System
+            <span className="hdr-brand-text whitespace-normal break-words">
+              {companyIdentity.company?.name || activeCompany?.name || 'Printing Management System'}
             </span>
           </button>
 
@@ -248,18 +253,6 @@ export const AppHeader: React.FC = () => {
         </div>
 
         <div className="app-topbar-right">
-          <CompanyContext
-            company={companyIdentity.company}
-            loading={companyIdentity.loading}
-            error={companyIdentity.error}
-            fallbackName={activeCompany?.name}
-          />
-          <QuickActionsBar
-            tier={tier}
-            openMenuId={openMenuId}
-            onOpenChange={setOpenMenuId}
-            onAction={runAction}
-          />
           <GlobalSearch
             tier={tier}
             onOpen={() => {

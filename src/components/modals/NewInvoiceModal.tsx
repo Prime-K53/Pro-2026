@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useAccounting } from '../../context/AccountingContext';
+import { quoteApi } from '../../services/quoteApi';
 import { formatCurrency } from '../../utils/currency';
 import { commercialApi, ApiCustomer } from '../../services/commercialApi';
 import { accountingApi, ApiAccount } from '../../services/accountingApi';
@@ -166,16 +167,23 @@ const SearchDropdown: React.FC<{
   );
 };
 
-export const NewInvoiceModal: React.FC = () => {
+export const NewInvoiceModal: React.FC<{
+  initialCustomerId?: number | null;
+  mode?: 'invoice' | 'quote';
+  open?: boolean;
+  onClose?: () => void;
+}> = ({ initialCustomerId = null, mode: docMode = 'invoice', open: openProp, onClose: onCloseProp }) => {
   const {
     isNewInvoiceOpen,
     setIsNewInvoiceOpen,
     setIsNewCustomerOpen,
     newInvoiceMode,
     companyProfile,
+    examPapers,
     triggerShortcutNotice,
   } = useAccounting();
   const { baseCurrency, rateFor, loading: fxLoading } = useFxRates();
+  const open = openProp !== undefined ? openProp : isNewInvoiceOpen;
 
   const [customers, setCustomers] = useState<ApiCustomer[]>([]);
   const [items, setItems] = useState<any[]>([]);
@@ -189,9 +197,9 @@ export const NewInvoiceModal: React.FC = () => {
   const [terms, setTerms] = useState('Net 30');
   const [paymentTerms, setPaymentTerms] = useState<Array<{ name: string; netDays: number }>>([]);
   useEffect(() => {
-    if (!isNewInvoiceOpen) return;
+    if (!open) return;
     commercialApi.listPaymentTerms().then(setPaymentTerms).catch(() => {});
-  }, [isNewInvoiceOpen]);
+  }, [open]);
   const termOptions = paymentTerms.length
     ? paymentTerms.map(t => ({ label: t.name, days: Number(t.netDays ?? 0) }))
     : TERMS_OPTIONS;
@@ -254,6 +262,17 @@ export const NewInvoiceModal: React.FC = () => {
     return svc.length ? svc : catalog;
   }, [catalog]);
 
+  const examCatalog = useMemo(
+    () =>
+      (examPapers || []).map((p: any) => ({
+        id: p.id,
+        name: p.name || p.title || `Exam ${p.id}`,
+        price: Number(p.price ?? p.rate ?? p.unitPrice ?? 0),
+        itemType: 'exam',
+      })),
+    [examPapers]
+  );
+
   const termsDays = (label: string) =>
     paymentTerms.find(t => t.name === label)?.netDays ??
     TERMS_OPTIONS.find(t => t.label === label)?.days ??
@@ -264,7 +283,7 @@ export const NewInvoiceModal: React.FC = () => {
 
   // Deterministic reset whenever the modal opens.
   useEffect(() => {
-    if (!isNewInvoiceOpen) return;
+    if (!open) return;
     setLines([]);
     setInvoiceNumber('');
     setNotes('');
@@ -304,7 +323,8 @@ export const NewInvoiceModal: React.FC = () => {
       .then(([custs, its, accts]) => {
         setCustomers(custs);
         setItems(its);
-        const firstCustomer = custs[0] ?? null;
+        const pre = initialCustomerId ? custs.find(c => Number(c.id) === Number(initialCustomerId)) : null;
+        const firstCustomer = pre ?? custs[0] ?? null;
         setCustomerId(firstCustomer ? String(firstCustomer.id) : '');
         setInvoiceCurrency(firstCustomer?.currencyCode || baseCurrency || '');
         const banks = accts.filter(a => a.account_type === 'Bank' && a.is_active);
@@ -316,11 +336,11 @@ export const NewInvoiceModal: React.FC = () => {
         setLoading(false);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isNewInvoiceOpen]);
+  }, [open]);
 
   // Keep invoice currency aligned with authoritative company/customer currency.
   useEffect(() => {
-    if (!isNewInvoiceOpen) return;
+    if (!open) return;
     const customerCurrency = customers.find(c => String(c.id) === customerId)?.currencyCode;
     const resolved = customerCurrency || baseCurrency || '';
     if (resolved && resolved !== invoiceCurrency) {
@@ -330,7 +350,7 @@ export const NewInvoiceModal: React.FC = () => {
 
   // Load the authoritative credit profile whenever the selected customer changes.
   useEffect(() => {
-    if (!isNewInvoiceOpen || !customerId) {
+    if (!open || !customerId) {
       setCreditProfile(null);
       return;
     }
@@ -386,9 +406,12 @@ export const NewInvoiceModal: React.FC = () => {
     }
   };
 
-  if (!isNewInvoiceOpen) return null;
+  if (!open) return null;
 
-  const close = () => setIsNewInvoiceOpen(false);
+  const close = () => {
+    onCloseProp?.();
+    setIsNewInvoiceOpen(false);
+  };
   const selectedCustomer = customers.find(c => String(c.id) === customerId);
   const currency = invoiceCurrency || companyProfile.currency || 'K';
   const fmt = (n: number) => formatCurrency(Number.isFinite(n) ? n : 0, currency);
@@ -585,6 +608,40 @@ export const NewInvoiceModal: React.FC = () => {
     });
   };
 
+  const submitQuote = async () => {
+    if (!customerId || validLineCount === 0) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const payloadLines = lines
+        .filter(l => l.description.trim().length > 0)
+        .map(l => ({
+          itemId: l.itemId ? Number(l.itemId) : null,
+          description: l.description.trim() || 'Printing Service / Product',
+          quantity: String(l.quantity),
+          rate: String(l.rate),
+          taxable: !isExempt,
+        }));
+      if (otherChargesValue > 0) {
+        payloadLines.push({ itemId: null, description: 'Other charges', quantity: '1', rate: String(otherChargesValue), taxable: !isExempt });
+      }
+      const q: any = await (quoteApi as any).create({
+        customerId: Number(customerId),
+        title: notes?.trim() || 'Quotation',
+        validUntil: date,
+        taxRate: String(Math.max(0, taxPercent)),
+        notes: notes || undefined,
+        lines: payloadLines,
+      });
+      triggerShortcutNotice?.(`Created Quotation ${q?.quote_number || ''}`);
+      close();
+    } catch (e: any) {
+      setError(e?.message || 'Failed to create quotation');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const canSave = Boolean(customerId) && validLineCount > 0 && currencyReady && !loading;
 
   const isEstimate = newInvoiceMode === 'estimate';
@@ -760,7 +817,7 @@ export const NewInvoiceModal: React.FC = () => {
   return (
     <>
     <ModalShell
-      open={isNewInvoiceOpen}
+      open={open}
       onClose={close}
       beforeClose={beforeClose}
       size="4xl"
@@ -801,7 +858,7 @@ export const NewInvoiceModal: React.FC = () => {
               className="truncate text-[17px] leading-tight tracking-[0.01em] text-slate-900 dark:text-white"
               style={{ fontFamily: "'DM Serif Display', serif" }}
             >
-              Create Invoice
+              {docMode === 'quote' ? 'New Quotation' : 'Create Invoice'}
             </h2>
             <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">
               New
@@ -1093,9 +1150,10 @@ export const NewInvoiceModal: React.FC = () => {
             </div>
           )}
 
-          <div className="relative z-20 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="relative z-20 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <SearchDropdown label="Item" placeholder="Search inventory…" items={itemCatalog} onPick={addItem} formatMoney={fmt} />
             <SearchDropdown label="Services" placeholder="Search services…" items={serviceCatalog} onPick={addItem} formatMoney={fmt} />
+            <SearchDropdown label="Exams" placeholder="Search examinations…" items={examCatalog as any} onPick={addItem} formatMoney={fmt} />
           </div>
 
           <div className="flex items-center gap-2.5 text-caption text-slate-500 dark:text-slate-400">
@@ -1370,7 +1428,7 @@ export const NewInvoiceModal: React.FC = () => {
           )}
           <button
             type="button"
-            onClick={() => (isEstimate ? submitEstimate() : handleSave(false))}
+            onClick={() => (docMode === 'quote' ? submitQuote() : isEstimate ? submitEstimate() : handleSave(false))}
             disabled={saveDisabled}
             className="inline-flex h-8 items-center gap-2 rounded-[9px] border border-[var(--teal)] bg-[linear-gradient(180deg,var(--teal2),var(--teal))] px-4 text-body font-semibold text-white shadow-[0_2px_0_rgba(0,0,0,0.25)] transition-transform active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal2)]/50 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
           >
@@ -1381,7 +1439,7 @@ export const NewInvoiceModal: React.FC = () => {
     </ModalShell>
 
     <QuickPrintJobModal
-      open={isNewInvoiceOpen && quickPrintOpen}
+      open={open && quickPrintOpen}
       onClose={() => setQuickPrintOpen(false)}
       onAdd={addQuickPrintJob}
       targetLabel="this invoice"

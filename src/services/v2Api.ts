@@ -389,9 +389,25 @@ export const deliveryApi = {
     vehicleReg?: string;
     notes?: string;
     deliveryCost?: number;
+    invoiceId?: number;
+    idempotencyKey?: string;
     lines?: Array<{ description: string; quantityDispatched: number; printingJobId?: number; examPaperId?: number }>;
   }) =>
     requestJson<{ deliveryNote: any }>('/api/delivery/notes', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  createNoteFromInvoice: (payload: {
+    invoiceId: number;
+    dispatchDate?: string;
+    driverName?: string;
+    vehicleReg?: string;
+    recipientName?: string;
+    notes?: string;
+    deliveryCost?: number;
+    idempotencyKey?: string;
+  }) =>
+    requestJson<{ deliveryNote: any }>('/api/delivery/notes/from-invoice', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

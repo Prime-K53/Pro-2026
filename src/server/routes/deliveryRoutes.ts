@@ -65,7 +65,26 @@ export function createDeliveryRoutes(db: ServerDatabase): Router {
     try {
       const auth = req.auth!;
       if (!req.body?.customerId || !req.body?.dispatchDate) return res.status(400).json({ error: 'customerId and dispatchDate are required' });
-      return res.status(201).json({ deliveryNote: await db.withCompanyDb(auth.companyId, (tx: Transaction) => deliveryService.createDeliveryNote(tx, auth.companyId, req.body)) });
+      const idempotencyKey = (req.headers['idempotency-key'] as string | undefined) || req.body?.idempotencyKey;
+      const actor = { userId: auth.userId, username: auth.username, role: auth.role };
+      const deliveryNote = await db.withCompanyDb(auth.companyId, (tx: Transaction) =>
+        deliveryService.createDeliveryNote(tx, auth.companyId, { ...req.body, idempotencyKey }, actor)
+      );
+      return res.status((deliveryNote as any).idempotentReplay ? 200 : 201).json({ deliveryNote });
+    } catch (err) { return handleError(res, err); }
+  });
+
+  router.post('/delivery/notes/from-invoice', async (req: Request, res: Response) => {
+    try {
+      const auth = req.auth!;
+      const invoiceId = Number(req.body?.invoiceId);
+      if (!Number.isInteger(invoiceId) || invoiceId <= 0) return res.status(400).json({ error: 'Valid invoiceId is required' });
+      const idempotencyKey = (req.headers['idempotency-key'] as string | undefined) || req.body?.idempotencyKey;
+      const actor = { userId: auth.userId, username: auth.username, role: auth.role };
+      const deliveryNote = await db.withCompanyDb(auth.companyId, (tx: Transaction) =>
+        deliveryService.createDeliveryNoteFromInvoice(tx, auth.companyId, invoiceId, req.body || {}, actor, idempotencyKey)
+      );
+      return res.status((deliveryNote as any).idempotentReplay ? 200 : 201).json({ deliveryNote });
     } catch (err) { return handleError(res, err); }
   });
 

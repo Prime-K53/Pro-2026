@@ -195,7 +195,7 @@ export const SidebarNavigator: React.FC = () => {
           countTone: 'text-blue-600 dark:text-blue-400',
         },
         { id: 'customers', label: 'Customer Center', icon: Users },
-        { id: 'quotes', label: 'Quotes', icon: FileText },
+        { id: 'quotes', label: 'Quotations', icon: FileText },
         { id: 'customer-statement', label: 'Customer Statements', icon: FileText },
         { id: 'smart-operations', label: 'Smart Operations', icon: Zap },
       ],
@@ -405,30 +405,6 @@ export const SidebarNavigator: React.FC = () => {
           </div>
         )}
       </div>
-
-      {!collapsed ? (
-        <div className="sidebar-filter">
-          <Search aria-hidden="true" className="sidebar-filter-icon" />
-          <input
-            type="search"
-            value={filter}
-            onChange={event => setFilter(event.target.value)}
-            placeholder="Filter modules…"
-            aria-label="Filter navigation modules"
-            className="sidebar-filter-input"
-          />
-          {filter ? (
-            <button
-              type="button"
-              onClick={() => setFilter('')}
-              aria-label="Clear module filter"
-              className="sidebar-filter-clear"
-            >
-              <X className="h-3 w-3" aria-hidden="true" />
-            </button>
-          ) : null}
-        </div>
-      ) : null}
 
       <nav className="flex-1 space-y-1 overflow-y-auto px-2 py-3" aria-label="Workspace navigation">
         {filteredGroups.map(group => {

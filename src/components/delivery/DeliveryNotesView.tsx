@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { PageHeader } from '../common/ui';
 import { deliveryApi, Driver, Vehicle } from '../../services/v2Api';
+import { commercialApi } from '../../services/commercialApi';
 import { useAccounting } from '../../context/AccountingContext';
 import { useAuth } from '../../context/AuthContext';
 import { formatCurrency } from '../../utils/currency';
@@ -31,6 +32,8 @@ interface DeliveryNote {
   companyId: number;
   deliveryNumber: string;
   customerId: number;
+  invoiceId: number | null;
+  invoiceNumber?: string | null;
   dispatchDate: string;
   deliveredAt: string | null;
   driverName: string | null;
@@ -57,6 +60,9 @@ export const DeliveryNotesView: React.FC = () => {
 
   // Modals
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showFromInvoiceModal, setShowFromInvoiceModal] = useState(false);
+  const [invoiceOptions, setInvoiceOptions] = useState<any[]>([]);
+  const [fromInvoiceForm, setFromInvoiceForm] = useState({ invoiceId: '', dispatchDate: new Date().toISOString().slice(0, 10), notes: '' });
   const [deliverModalNote, setDeliverModalNote] = useState<DeliveryNote | null>(null);
   const [recipientName, setRecipientName] = useState('');
   const [deliveryNotes, setDeliveryNotes] = useState('');
@@ -94,6 +100,40 @@ export const DeliveryNotesView: React.FC = () => {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  const openFromInvoiceModal = async () => {
+    try {
+      const invoices = await commercialApi.listInvoices();
+      const eligible = (Array.isArray(invoices) ? invoices : []).filter((inv: any) => inv.status !== 'voided');
+      setInvoiceOptions(eligible);
+      setFromInvoiceForm({ invoiceId: eligible[0]?.id ? String(eligible[0].id) : '', dispatchDate: new Date().toISOString().slice(0, 10), notes: '' });
+      setShowFromInvoiceModal(true);
+    } catch (err: any) {
+      triggerShortcutNotice(err?.message || 'Failed to load invoices', 'error');
+    }
+  };
+
+  const handleCreateFromInvoice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const invoiceId = Number(fromInvoiceForm.invoiceId);
+    if (!Number.isInteger(invoiceId) || invoiceId <= 0) {
+      triggerShortcutNotice('Select an invoice', 'error');
+      return;
+    }
+    try {
+      const res = await deliveryApi.createNoteFromInvoice({
+        invoiceId,
+        dispatchDate: fromInvoiceForm.dispatchDate || undefined,
+        notes: fromInvoiceForm.notes || undefined,
+        idempotencyKey: `dn-from-invoice-ui-${invoiceId}-${Date.now()}`,
+      });
+      triggerShortcutNotice(`Delivery note ${res.deliveryNote?.deliveryNumber || ''} created from invoice`);
+      setShowFromInvoiceModal(false);
+      await loadData();
+    } catch (err: any) {
+      triggerShortcutNotice(err?.message || 'Failed to generate delivery note from invoice', 'error');
+    }
+  };
 
   const handleCreateNote = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -258,13 +298,22 @@ export const DeliveryNotesView: React.FC = () => {
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
           {canWrite && (
-            <button
-              onClick={() => setShowCreateModal(true)}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-sm transition-all"
-            >
-              <Plus className="w-4 h-4" />
-              <span>New Delivery Note</span>
-            </button>
+            <>
+              <button
+                onClick={openFromInvoiceModal}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xs shadow-sm transition-all"
+              >
+                <FileText className="w-4 h-4" />
+                <span>From Invoice</span>
+              </button>
+              <button
+                onClick={() => setShowCreateModal(true)}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-sm transition-all"
+              >
+                <Plus className="w-4 h-4" />
+                <span>New Delivery Note</span>
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -369,7 +418,10 @@ export const DeliveryNotesView: React.FC = () => {
                 filteredNotes.map(note => (
                   <tr key={note.id} className="hover:bg-slate-50 dark:hover:bg-slate-850/50 transition-colors">
                     <td className="px-4 py-3 font-mono font-bold text-blue-600 dark:text-blue-400">
-                      {note.deliveryNumber}
+                      <div>{note.deliveryNumber}</div>
+                      {note.invoiceNumber ? (
+                        <div className="text-2xs font-medium text-slate-400">Inv {note.invoiceNumber}</div>
+                      ) : null}
                     </td>
                     <td className="px-4 py-3 font-medium text-slate-900 dark:text-slate-100">
                       {getCustomerName(note.customerId)}
@@ -609,6 +661,72 @@ export const DeliveryNotesView: React.FC = () => {
                   >
                     Create Delivery Note
                   </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Create From Invoice Modal */}
+      {showFromInvoiceModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+          <div role="dialog" aria-modal="true" aria-label="Create delivery note from invoice" className="modal-themed flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-slate-900">
+            <div className="modal-head flex items-start justify-between gap-3 border-b border-slate-200 px-[22px] py-4 dark:border-white/10">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
+                  <FileText className="h-5 w-5" strokeWidth={1.8} />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="text-[22px] leading-tight tracking-[0.2px]">Generate Delivery Note</h2>
+                  <p className="mt-0.5 text-caption leading-relaxed opacity-80">Create a prepared delivery note from an existing invoice.</p>
+                </div>
+              </div>
+              <button type="button" onClick={() => setShowFromInvoiceModal(false)} aria-label="Close" className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white transition-colors">
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <form onSubmit={handleCreateFromInvoice} className="space-y-4 p-5 text-body">
+              <div>
+                <label className="block text-slate-600 dark:text-slate-300 font-medium mb-1">Invoice *</label>
+                <select
+                  value={fromInvoiceForm.invoiceId}
+                  onChange={e => setFromInvoiceForm({ ...fromInvoiceForm, invoiceId: e.target.value })}
+                  className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 text-slate-900 dark:text-white"
+                  required
+                >
+                  <option value="">— Select Invoice —</option>
+                  {invoiceOptions.map((inv: any) => (
+                    <option key={inv.id} value={inv.id}>
+                      {inv.invoiceNumber || inv.invoice_number} — {inv.customerName || inv.customer_name || `Customer #${inv.customerId || inv.customer_id}`}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-slate-600 dark:text-slate-300 font-medium mb-1">Dispatch Date</label>
+                <input
+                  type="date"
+                  value={fromInvoiceForm.dispatchDate}
+                  onChange={e => setFromInvoiceForm({ ...fromInvoiceForm, dispatchDate: e.target.value })}
+                  className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 text-slate-900 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-600 dark:text-slate-300 font-medium mb-1">Notes</label>
+                <textarea
+                  rows={2}
+                  value={fromInvoiceForm.notes}
+                  onChange={e => setFromInvoiceForm({ ...fromInvoiceForm, notes: e.target.value })}
+                  className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 text-slate-900 dark:text-white"
+                  placeholder="Optional delivery instructions"
+                />
+              </div>
+              <div className="modal-foot flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3 dark:border-white/10">
+                <span className="modal-status">Invoice lines will be copied to the delivery note</span>
+                <div className="flex items-center gap-2.5">
+                  <button type="button" onClick={() => setShowFromInvoiceModal(false)} className="btn btn-secondary modal-btn-secondary">Cancel</button>
+                  <button type="submit" className="btn modal-btn-primary">Generate Delivery Note</button>
                 </div>
               </div>
             </form>

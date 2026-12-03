@@ -3,6 +3,7 @@ import { useAccounting } from '../../context/AccountingContext';
 import { useAuth } from '../../context/AuthContext';
 import { ACCOUNTING_UPDATED_EVENT, accountingApi, ApiAccount } from '../../services/accountingApi';
 import { ApiCustomer, ApiInvoice, commercialApi } from '../../services/commercialApi';
+import { deliveryApi } from '../../services/v2Api';
 import { requestJson } from '../../services/http';
 import { useFxRates } from '../../hooks/useFxRates';
 import { Pagination, pageSlice } from '../common/Pagination';
@@ -71,6 +72,7 @@ import {
   Download,
   BookOpen,
   Layers,
+  Truck,
 } from 'lucide-react';
 import { downloadPrimeDocument } from '../../pdf/generatePrimeDocumentBlob';
 import { getStoredCompanyConfig } from '../../pdf/templateSettings';
@@ -1268,6 +1270,37 @@ export const InvoicesView: React.FC = () => {
         isVisible: () => canReceivePayment,
         isEnabled: () => canReceivePayment ? true : { enabled: false, reason: 'No open balance to receive' },
         execute: async () => { openReceivePaymentForInvoice(inv); },
+      },
+      {
+        id: 'invoice.generate-delivery-note',
+        label: 'Generate Delivery Note',
+        icon: <Truck className="w-3.5 h-3.5 text-amber-600" />,
+        group: 'process',
+        groupLabel: 'Fulfillment',
+        requiredPermission: 'delivery:write',
+        isVisible: () => inv.status !== 'voided',
+        isEnabled: () => inv.status !== 'voided' ? true : { enabled: false, reason: 'Cannot generate a delivery note for a voided invoice' },
+        confirmation: {
+          title: `Generate Delivery Note for ${inv.invoiceNumber}`,
+          message: 'Create a prepared delivery note from this invoice? The delivery note will include the invoice lines and can be dispatched from Delivery Notes.',
+          confirmLabel: 'Generate Delivery Note',
+        },
+        idempotency: 'recommended',
+        execute: async () => {
+          try {
+            const res = await deliveryApi.createNoteFromInvoice({
+              invoiceId: inv.id,
+              dispatchDate: new Date().toISOString().slice(0, 10),
+              idempotencyKey: `dn-from-invoice-${inv.id}-${Date.now()}`,
+            });
+            triggerShortcutNotice(`Delivery note ${res.deliveryNote?.deliveryNumber || ''} created for ${inv.invoiceNumber}`);
+            await loadData();
+            return { status: 'success' as const };
+          } catch (err: any) {
+            setErrorMsg(err?.message || 'Failed to generate delivery note');
+            throw err;
+          }
+        },
       },
       {
         id: 'invoice.send-reminder',

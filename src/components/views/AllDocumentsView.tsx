@@ -822,7 +822,7 @@ export const AllDocumentsView: React.FC = () => {
   const categoryTabs: Array<{ id: 'all' | UnifiedDocumentCategory; label: string; count: number }> = [
     { id: 'all', label: 'All Documents', count: counts.all },
     { id: 'sales', label: 'Invoices & Receipts', count: counts.sales },
-    { id: 'quotes', label: 'Quotes & Estimates', count: counts.quotes },
+    { id: 'quotes', label: 'Quotations & Estimates', count: counts.quotes },
     { id: 'contracts_exams', label: 'Contracts & Exams', count: counts.contracts_exams },
     ...(canReadBills
       ? [{ id: 'purchasing' as const, label: 'Bills & Purchasing', count: counts.purchasing }]

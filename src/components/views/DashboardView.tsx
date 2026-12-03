@@ -130,53 +130,50 @@ export const DashboardView: React.FC = () => {
   return (
     <PageShell>
       {/* View Header */}
-      <PageHeader
-        title="Executive Financial Dashboard"
-        subtitle={`${activeCompany?.name || companyProfile.name} · Accrual Basis · General Ledger`}
-        icon={<BarChart3 className="w-5 h-5" strokeWidth={1.75} />}
-        actions={
-          <>
-            {lastUpdated && (
-              <span className="hidden sm:inline text-2xs font-medium text-slate-600 dark:text-slate-400 font-mono tabular-nums">
-                Updated {lastUpdated}
-              </span>
-            )}
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={loadDashboard}
-              disabled={loading}
-              aria-label="Refresh dashboard"
-              title="Refresh dashboard"
-              icon={<RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} strokeWidth={1.75} aria-hidden="true" />}
-            >
-              Refresh
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setIsEnterBillOpen(true)}
-            >
-              + Enter Bill
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setIsNewInvoiceOpen(true)}
-            >
-              + Create Invoice
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              className="rounded-full px-4"
-              onClick={() => setCurrentView('reports')}
-            >
-              View Detailed Reports
-            </Button>
-          </>
-        }
-      />
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <BarChart3 className="h-4 w-4 text-brand-600 dark:text-brand-400" aria-hidden="true" />
+            <h1 className="section-title">
+              {`Good ${new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}, Chanda`}
+            </h1>
+          </div>
+          <p className="text-2xs font-medium text-slate-500 dark:text-slate-400">
+            {new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })} ·{' '}
+            {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
+          </p>
+          <p className="text-body text-slate-600 dark:text-slate-400">
+            Live operational exceptions, cash position and printing contract pipeline.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {lastUpdated && (
+            <span className="hidden sm:inline text-2xs font-medium text-slate-600 dark:text-slate-400 font-mono tabular-nums">
+              Updated {lastUpdated}
+            </span>
+          )}
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={loadDashboard}
+            disabled={loading}
+            aria-label="Refresh dashboard"
+            title="Refresh dashboard"
+            icon={<RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} strokeWidth={1.75} aria-hidden="true" />}
+          >
+            Refresh
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => setIsEnterBillOpen(true)}>
+            + Enter Bill
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => setIsNewInvoiceOpen(true)}>
+            + Create Invoice
+          </Button>
+          <Button variant="primary" size="sm" className="rounded-full px-4" onClick={() => setCurrentView('reports')}>
+            View Detailed Reports
+          </Button>
+        </div>
+      </div>
 
       {/* PrimeERP Signature Hero Row: 2x2 Frosted KPI Grid (Left) + Tall Chart Card (Right) */}
       <div className="dashboard-grid dashboard-grid-hero">

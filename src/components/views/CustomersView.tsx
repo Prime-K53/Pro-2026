@@ -66,6 +66,8 @@ export const CustomersView: React.FC = () => {
 
   // Credit exposure, open cash, statements, and FX revaluation
   const [creditProfile, setCreditProfile] = useState<any | null>(null);
+  const [editingCust, setEditingCust] = useState(false);
+  const [editForm, setEditForm] = useState({ name: '', email: '', phone: '', creditLimit: '' });
   const [unappliedPayments, setUnappliedPayments] = useState<any[]>([]);
   const [statements, setStatements] = useState<any[]>([]);
   const [allocation, setAllocation] = useState({ paymentId: '', invoiceId: '', amount: '' });
@@ -417,6 +419,27 @@ export const CustomersView: React.FC = () => {
     }
   };
 
+  async function saveCustomerEdit() {
+    if (!selectedCustomer) return;
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      await commercialApi.updateCustomer(selectedCustomer.id, {
+        name: editForm.name || undefined,
+        email: editForm.email || undefined,
+        phone: editForm.phone || undefined,
+        creditLimit: editForm.creditLimit ? Number(editForm.creditLimit) : undefined,
+      });
+      setEditingCust(false);
+      await loadData();
+      setSelectedCustomerId(selectedCustomer.id);
+    } catch (e: any) {
+      setErrorMsg(e?.message || 'Failed to update customer');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <PageShell>
       <PageHeader
@@ -552,7 +575,31 @@ export const CustomersView: React.FC = () => {
                     </div>
                   </div>
 
+                  {editingCust && (
+                    <div className="grid w-full grid-cols-1 gap-2 rounded-lg border border-slate-200 p-3 dark:border-white/10 sm:grid-cols-2">
+                      <input className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm dark:border-white/10 dark:bg-slate-900" placeholder="Name" value={editForm.name} onChange={e => setEditForm(f => ({ ...f, name: e.target.value }))} />
+                      <input className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm dark:border-white/10 dark:bg-slate-900" placeholder="Email" value={editForm.email} onChange={e => setEditForm(f => ({ ...f, email: e.target.value }))} />
+                      <input className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm dark:border-white/10 dark:bg-slate-900" placeholder="Phone" value={editForm.phone} onChange={e => setEditForm(f => ({ ...f, phone: e.target.value }))} />
+                      <input className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm dark:border-white/10 dark:bg-slate-900" placeholder="Credit limit" value={editForm.creditLimit} onChange={e => setEditForm(f => ({ ...f, creditLimit: e.target.value }))} />
+                      <div className="flex justify-end gap-2 sm:col-span-2">
+                        <button type="button" onClick={() => setEditingCust(false)} className="btn btn-secondary btn-sm">Cancel</button>
+                        <button type="button" onClick={saveCustomerEdit} disabled={busy} className="btn btn-primary btn-sm">Save</button>
+                      </div>
+                    </div>
+                  )}
                   <div className="flex flex-wrap items-center gap-2">
+                    {canWrite && (
+                      <button
+                        onClick={() => {
+                          setEditForm({ name: selectedCustomer.companyName || selectedCustomer.name, email: selectedCustomer.email || '', phone: selectedCustomer.phone || '', creditLimit: selectedCustomer.creditLimit ? String(selectedCustomer.creditLimit) : '' });
+                          setEditingCust(v => !v);
+                        }}
+                        className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold text-xs"
+                      >
+                        Edit
+                      </button>
+                    )}
+                    <button onClick={() => setCurrentView('invoices')} className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold text-xs">New Invoice</button>
                     <button
                       onClick={() => handleOpenStatement(selectedCustomer.id)}
                       className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold text-xs"

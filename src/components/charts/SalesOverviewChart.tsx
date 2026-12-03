@@ -140,6 +140,20 @@ export const SalesOverviewChart: React.FC<SalesOverviewChartProps> = ({
   const yFor = (val: number) => padTop + plotH - (val / niceMax) * plotH;
   const baseY = yFor(0);
 
+  const pts = data.map((d, i) => ({
+    x: startX + i * groupWidth + groupWidth / 2,
+    revY: yFor(d.revenue),
+    costY: yFor(d.cost),
+  }));
+  const revLine = pts.map(p => `${p.x},${p.revY}`).join(' ');
+  const costLine = pts.map(p => `${p.x},${p.costY}`).join(' ');
+  const revArea = pts.length
+    ? `M ${pts[0].x} ${baseY} L ${pts.map(p => `${p.x} ${p.revY}`).join(' L ')} L ${pts[pts.length - 1].x} ${baseY} Z`
+    : '';
+  const costArea = pts.length
+    ? `M ${pts[0].x} ${baseY} L ${pts.map(p => `${p.x} ${p.costY}`).join(' L ')} L ${pts[pts.length - 1].x} ${baseY} Z`
+    : '';
+
   return (
     <section
       className={`surface dashboard-panel sales-overview-panel ${className}`.trim()}
@@ -208,44 +222,6 @@ export const SalesOverviewChart: React.FC<SalesOverviewChartProps> = ({
 
         {!loading && !error && data.length > 0 && (
           <>
-            <div className="chart-summary-strip">
-              <div className="chart-summary-stat">
-                <span className="chart-summary-label">
-                  <span className="breakdown-dot bg-brand-600 dark:bg-brand-400" aria-hidden="true" />
-                  Posted Revenue
-                </span>
-                <span className="chart-summary-value">{formatCurrency(totalRevenue, currency)}</span>
-              </div>
-              <div className="chart-summary-stat">
-                <span className="chart-summary-label">
-                  <span className="breakdown-dot bg-amber-500 dark:bg-amber-400" aria-hidden="true" />
-                  Direct Cost
-                </span>
-                <span className="chart-summary-value">{formatCurrency(totalCost, currency)}</span>
-              </div>
-              <div className="chart-summary-stat">
-                <span className="chart-summary-label">
-                  <span className="breakdown-dot bg-emerald-600 dark:bg-emerald-400" aria-hidden="true" />
-                  Gross Margin
-                </span>
-                <span className="chart-summary-value">
-                  {formatCurrency(totalMargin, currency)}{' '}
-                  <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                    ({marginPct.toFixed(1)}%)
-                  </span>
-                </span>
-              </div>
-              <div className="chart-summary-stat">
-                <span className="chart-summary-label">
-                  <span className="breakdown-dot bg-amber-500 dark:bg-amber-400" aria-hidden="true" />
-                  Posted Invoices
-                </span>
-                <span className="chart-summary-value">
-                  {totalInvoices} <span className="text-[11px] font-normal text-slate-500">({data.length} {data.length === 1 ? 'period' : 'periods'})</span>
-                </span>
-              </div>
-            </div>
-
             <div className="chart-legend">
               <span className="chart-legend-item">
                 <span className="chart-legend-swatch is-revenue" aria-hidden="true" />
@@ -331,22 +307,16 @@ export const SalesOverviewChart: React.FC<SalesOverviewChartProps> = ({
                         rx="6"
                         className={isHovered ? 'fill-slate-100/90 dark:fill-slate-800/60' : 'fill-transparent'}
                       />
-                      <rect
-                        x={cx - barWidth - 3}
-                        y={revY}
-                        width={barWidth}
-                        height={Math.max(2, baseY - revY)}
-                        rx="4"
-                        className={isHovered ? 'fill-brand-500' : 'fill-brand-600 dark:fill-brand-500/90'}
-                      />
-                      <rect
-                        x={cx + 3}
-                        y={costY}
-                        width={barWidth}
-                        height={Math.max(2, baseY - costY)}
-                        rx="4"
-                        className={isHovered ? 'fill-amber-500 dark:fill-amber-400' : 'fill-amber-400/85 dark:fill-amber-500/75'}
-                      />
+                      <path d={revArea} className="fill-brand-600/15 dark:fill-brand-500/15" />
+                      <path d={costArea} className="fill-amber-400/15 dark:fill-amber-500/10" />
+                      <polyline points={revLine} className="fill-none stroke-brand-600 dark:stroke-brand-400" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+                      <polyline points={costLine} className="fill-none stroke-amber-500 dark:stroke-amber-400" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+                      {pts.map((p, pi) => (
+                        <g key={`dot-${pi}`}>
+                          <circle cx={p.x} cy={p.revY} r={isHovered ? 4 : 3} className="fill-brand-600 dark:fill-brand-400" />
+                          <circle cx={p.x} cy={p.costY} r={isHovered ? 4 : 3} className="fill-amber-500 dark:fill-amber-400" />
+                        </g>
+                      ))}
                       {data.length <= 6 && (
                         <>
                           <text

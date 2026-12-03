@@ -4,7 +4,8 @@ import { formatCurrency } from '../../utils/currency';
 import { quoteApi, ApiQuote, ApiQuoteDetail } from '../../services/quoteApi';
 import { commercialApi, ApiCustomer } from '../../services/commercialApi';
 import { Loader2, Plus, FileText, X, AlertTriangle } from 'lucide-react';
-import { PageHeader } from '../common/ui';
+import { PageHeader, PageShell, Panel } from '../common/ui';
+import { NewInvoiceModal } from '../modals/NewInvoiceModal';
 
 type LineDraft = { description: string; quantity: string; rate: string };
 
@@ -30,6 +31,8 @@ export const QuotesView: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [quoteOpen, setQuoteOpen] = useState(false);
+  const [quoteCustomer, setQuoteCustomer] = useState<number | null>(null);
 
   const [showForm, setShowForm] = useState(false);
   const [customerId, setCustomerId] = useState('');
@@ -222,14 +225,42 @@ export const QuotesView: React.FC = () => {
     );
   });
 
+  const rowStatus = async (id: number, status: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await quoteApi.setStatus(id, status);
+      triggerShortcutNotice(`Quotation #${id} → ${status}`);
+      await load();
+    } catch (e: any) {
+      setError(e?.message || 'Failed to update status');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const rowConvert = async (id: number) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await quoteApi.approve(id);
+      await quoteApi.convert(id);
+      triggerShortcutNotice(`Quotation #${id} converted to invoice`);
+      await load();
+    } catch (e: any) {
+      setError(e?.message || 'Failed to convert quotation');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
-    <div className="p-6 space-y-6 max-w-6xl mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageHeader title="Quotes" subtitle="Versioned commercial quotes (quote → job)." icon={<FileText className="h-5 w-5" />} />
-        <button onClick={() => setShowForm(v => !v)} className="btn btn-primary text-xs">
-          <Plus className="w-4 h-4" /> New Quote
+    <PageShell>
+      <PageHeader title="Quotations" subtitle="Versioned commercial quotations (quotation → job)." icon={<FileText className="h-5 w-5" />} actions={
+        <button onClick={() => { setQuoteCustomer(null); setQuoteOpen(true); }} className="btn btn-primary">
+          <Plus className="w-4 h-4" /> New Quotation
         </button>
-      </div>
+      } />
 
       <input
         value={search}
@@ -244,41 +275,7 @@ export const QuotesView: React.FC = () => {
         </div>
       )}
 
-      {showForm && (
-        <form onSubmit={handleCreate} className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-3 text-xs">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <label className="space-y-1">
-              <span className="font-semibold text-slate-600 dark:text-slate-300">Customer</span>
-              <select value={customerId} onChange={e => setCustomerId(e.target.value)} required className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5">
-                {apiCustomers.map(c => <option key={c.id} value={c.id}>{c.companyName || c.name}</option>)}
-              </select>
-            </label>
-            <label className="space-y-1">
-              <span className="font-semibold text-slate-600 dark:text-slate-300">Title</span>
-              <input value={title} onChange={e => setTitle(e.target.value)} required className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5" />
-            </label>
-            <label className="space-y-1">
-              <span className="font-semibold text-slate-600 dark:text-slate-300">Valid until</span>
-              <input type="date" value={validUntil} onChange={e => setValidUntil(e.target.value)} className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5" />
-            </label>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <label className="space-y-1">
-              <span className="font-semibold text-slate-600 dark:text-slate-300">Tax Rate (%)</span>
-              <input type="number" min="0" max="100" step="0.01" value={taxRate} onChange={e => setTaxRate(e.target.value)} className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5" />
-            </label>
-            <label className="space-y-1 sm:col-span-2">
-              <span className="font-semibold text-slate-600 dark:text-slate-300">Notes</span>
-              <input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional notes shown on the quote" className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5" />
-            </label>
-          </div>
-          <LineEditor lines={lines} onChange={updateLine} onAdd={() => setLines(p => [...p, { description: '', quantity: '1', rate: '0' }])} onRemove={i => setLines(p => p.filter((_, j) => j !== i))} />
-          <div className="flex items-center justify-between">
-            <span className="font-mono font-bold text-slate-700 dark:text-slate-300">Total: {formatCurrency(total(lines), currency)}</span>
-            <button type="submit" disabled={busy} className="btn btn-primary disabled:opacity-50">Create Quote</button>
-          </div>
-        </form>
-      )}
+      <NewInvoiceModal mode="quote" open={quoteOpen} onClose={() => setQuoteOpen(false)} initialCustomerId={quoteCustomer} />
 
       {loading ? (
         <div className="p-10 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-center gap-2 text-xs text-slate-500">
@@ -289,33 +286,51 @@ export const QuotesView: React.FC = () => {
           <FileText className="w-6 h-6" /><span>No quotes yet.</span>
         </div>
       ) : (
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 text-2xs uppercase font-bold text-slate-500 border-b border-slate-200 dark:border-slate-800">
-              <tr>
-                <th className="px-4 py-2.5">Number</th>
-                <th className="px-4 py-2.5">Title</th>
-                <th className="px-4 py-2.5">Customer</th>
-                <th className="px-4 py-2.5 text-center">Ver</th>
-                <th className="px-4 py-2.5">Status</th>
-                <th className="px-4 py-2.5 text-right">Total</th>
-                <th className="px-4 py-2.5"></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {filteredQuotes.map(q => (
-                <tr key={q.id} onClick={() => openQuote(q.id)} className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                  <td className="px-4 py-2 font-mono font-bold">{q.quote_number}</td>
-                  <td className="px-4 py-2">{q.title}</td>
-                  <td className="px-4 py-2 text-slate-500">{q.customer_name || '—'}</td>
-                  <td className="px-4 py-2 text-center">v{q.current_version}</td>
-                  <td className="px-4 py-2"><span className={`rounded-full px-2 py-0.5 text-2xs font-bold ${STATUS_TONE[q.status] || ''}`}>{q.status}</span></td>
-                  <td className="px-4 py-2 text-right tabular-nums font-mono">{formatCurrency(Number(q.total), currency)}</td>
-                  <td className="px-4 py-2 text-right text-slate-400">→</td>
+        <div className="surface">
+          <table className="data-table w-full">
+              <thead>
+                <tr>
+                  <th className="text-left">Number</th>
+                  <th className="text-left">Title</th>
+                  <th className="text-left">Customer</th>
+                  <th className="text-left">Valid until</th>
+                  <th className="text-center">Ver</th>
+                  <th className="text-left">Status</th>
+                  <th className="text-right">Total</th>
+                  <th />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {filteredQuotes.map(q => (
+                  <tr key={q.id} onClick={() => openQuote(q.id)} className="cursor-pointer">
+                    <td className="font-mono font-bold">{q.quote_number}</td>
+                    <td>{q.title}</td>
+                    <td className="text-slate-500">{q.customer_name || '—'}</td>
+                    <td className="text-slate-500">{q.valid_until || '—'}</td>
+                    <td className="text-center">v{q.current_version}</td>
+                    <td><span className={`rounded-full px-2 py-0.5 text-2xs font-bold ${STATUS_TONE[q.status] || ''}`}>{q.status}</span></td>
+                    <td className="text-right tabular-nums font-mono">{formatCurrency(Number(q.total), currency)}</td>
+                    <td className="text-right">
+                      <details className="relative inline-block text-left">
+                        <summary className="btn btn-ghost btn-sm cursor-pointer list-none">⋯</summary>
+                        <div className="absolute right-0 z-50 mt-1 w-44 rounded-lg border border-slate-200 bg-white p-1 text-xs shadow-lg dark:border-white/10 dark:bg-slate-900">
+                          <button type="button" onClick={() => openQuote(q.id)} className="block w-full rounded px-2 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-white/10">Open</button>
+                          {q.status === 'draft' && (
+                            <button type="button" onClick={() => rowStatus(q.id, 'sent')} className="block w-full rounded px-2 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-white/10">Mark Sent</button>
+                          )}
+                          {q.status === 'sent' && (
+                            <button type="button" onClick={() => rowStatus(q.id, 'accepted')} className="block w-full rounded px-2 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-white/10">Accept</button>
+                          )}
+                          {q.status === 'accepted' && (
+                            <button type="button" onClick={() => rowConvert(q.id)} className="block w-full rounded px-2 py-1.5 text-left hover:bg-slate-100 dark:hover:bg-white/10">Convert to Invoice</button>
+                          )}
+                        </div>
+                      </details>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
         </div>
       )}
 
@@ -323,15 +338,18 @@ export const QuotesView: React.FC = () => {
       {detail && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm" onClick={() => setDetail(null)}>
           <div role="dialog" aria-modal="true" aria-label="Quote details" className="modal-themed w-full max-w-2xl overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:border-white/10 dark:bg-slate-900" onClick={e => e.stopPropagation()}>
-            <div className="modal-head flex items-start justify-between gap-3 border-b border-slate-200 px-[22px] py-4 dark:border-white/10">
+            <div className="modal-head flex items-start justify-between gap-3 border-b border-slate-200 bg-white px-4 py-2.5 dark:border-white/10 dark:bg-slate-900">
               <div className="flex min-w-0 items-start gap-3">
-                <span className="head-icon grid h-10 w-10 shrink-0 place-items-center rounded-[11px] border border-white/25 bg-white/15 text-white">
-                  <FileText className="h-5 w-5" strokeWidth={1.8} />
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-brand-50 text-brand-600 ring-1 ring-inset ring-brand-100 dark:bg-brand-500/10 dark:text-brand-300 dark:ring-brand-500/20">
+                  <FileText className="h-[18px] w-[18px]" strokeWidth={1.8} />
                 </span>
                 <div className="min-w-0">
-                  <h2 className="text-[22px] leading-tight tracking-[0.2px]">{detail.quote.title}</h2>
-                  <p className="mt-0.5 font-mono text-2xs opacity-80">
+                  <h2 className="truncate text-[17px] leading-tight text-slate-900 dark:text-white">{detail.quote.title}</h2>
+                  <p className="mt-0.5 font-mono text-2xs text-slate-500 dark:text-slate-400">
                     {detail.quote.quote_number} · {formatCurrency(Number(detail.quote.total), currency)}
+                  </p>
+                  <p className="text-2xs text-slate-500 dark:text-slate-400">
+                    {detail.quote.customer_name || '—'} · Valid until {detail.quote.valid_until || '—'} · {detail.quote.status}
                   </p>
                 </div>
               </div>
@@ -339,13 +357,17 @@ export const QuotesView: React.FC = () => {
                 type="button"
                 onClick={() => setDetail(null)}
                 aria-label="Close"
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-white transition-colors"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
             <div className="max-h-[60vh] space-y-4 overflow-y-auto p-5 text-body">
+              <div className="flex flex-wrap items-center gap-2 text-2xs font-bold uppercase tracking-wide text-slate-400">
+                <span className="rounded-md bg-brand-600 px-2 py-1 text-white">Quotation</span>
+                {detail.quote.status === 'converted' && <><span>→</span><span className="rounded-md bg-emerald-600 px-2 py-1 text-white">Converted</span></>}
+              </div>
               {/* Version history */}
               <div className="space-y-3">
                 <div className="modal-section-title"><span>Version history</span></div>
@@ -403,7 +425,7 @@ export const QuotesView: React.FC = () => {
           </div>
         </div>
       )}
-    </div>
+    </PageShell>
   );
 };
 
