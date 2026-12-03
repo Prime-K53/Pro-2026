@@ -28,7 +28,7 @@ export const ReceivePaymentModal: React.FC = () => {
   const [allocations, setAllocations] = useState<Record<string, { checked: boolean; amount: number }>>({});
   const [amountPaid, setAmountPaid] = useState<number>(0);
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
-  const [paymentMethod, setPaymentMethod] = useState<'Check' | 'Credit Card' | 'Cash' | 'ACH / Wire' | 'Mobile Money'>('Check');
+  const [paymentMethod, setPaymentMethod] = useState<'Check' | 'Credit Card' | 'Cash' | 'ACH / Wire' | 'Mobile Money'>('Cash');
   const [referenceNumber, setReferenceNumber] = useState('');
   const [depositToAccountId, setDepositToAccountId] = useState<string>('');
   const [memo, setMemo] = useState('');
@@ -224,14 +224,37 @@ export const ReceivePaymentModal: React.FC = () => {
   const toWallet = Math.max(0, Number((amountPaid - totalAllocated).toFixed(2)));
 
   return (
-    <ModalShell open={isReceivePaymentOpen} onClose={close} size="3xl" titleId="payment-modal-title" className="!max-w-[1020px]">
-      <div className="flex items-center gap-4 border-b-[3px] border-amber-500 bg-[linear-gradient(135deg,#0f5c4f,#0a4439)] px-6 py-5 text-white">
-        <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/15 text-[22px] font-semibold" style={{ fontFamily: 'Fraunces, Georgia, serif' }}>K</div>
+    <ModalShell open={isReceivePaymentOpen} onClose={close} size="3xl" titleId="payment-modal-title" className="pay-modal !max-w-[1020px]">
+      <style>{`
+        .pay-modal{--teal:#0068c9;--teal2:#0086ff;--teal-soft:#ebf5ff;--mute:#5d7573;--line:#dfe7e5;--surface:#fff;--ink:#0f2b2a;}
+        .dark .pay-modal{--teal:#4da3ff;--teal2:#7cc0ff;--teal-soft:rgba(56,161,255,0.12);--mute:#8faba8;--line:#1d3a3a;--surface:#0e2425;--ink:#e6f1ef;}
+        .pay-modal .app-input{height:32px;border:1px solid var(--line);border-radius:9px;background:var(--surface);padding:0 10px;color:var(--ink);font-family:inherit;font-size:13px;transition:.15s;}
+        .pay-modal .app-input::placeholder{color:var(--mute);opacity:1;font-size:13px;}
+        .pay-modal .app-input:focus{border-color:var(--teal2);box-shadow:0 0 0 3px var(--teal-soft);outline:0;}
+        .pay-modal .seg{display:inline-flex;padding:3px;border-radius:10px;background:var(--teal-soft);}
+        .pay-modal .seg button{border:0;background:transparent;padding:6px 14px;border-radius:8px;font:600 12.5px 'JetBrains Mono',monospace;color:var(--mute);cursor:pointer;}
+        .pay-modal .seg button.on{background:var(--teal2);color:#fff;box-shadow:0 2px 6px rgba(0,104,201,.3);}
+        .pay-modal .text-brand-700{color:var(--teal)!important;}
+        .pay-modal .text-brand-600{color:var(--teal2)!important;}
+      `}</style>
+      <div className="relative flex shrink-0 items-center gap-3 border-b border-slate-200/80 bg-white px-4 py-2.5 dark:border-white/[0.06] dark:bg-slate-900">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-brand-50 text-brand-600 ring-1 ring-inset ring-brand-100 dark:bg-brand-500/10 dark:text-brand-300 dark:ring-brand-500/20">
+          <Banknote className="h-[18px] w-[18px]" strokeWidth={1.8} />
+        </span>
         <div className="min-w-0">
-          <h2 id="payment-modal-title" className="text-[22px] leading-tight" style={{ fontFamily: 'Fraunces, Georgia, serif', fontWeight: 600 }}>Receive customer payment</h2>
-          <p className="mt-1 text-[12.5px] text-slate-200">Choose a customer, then tick the invoices this payment covers.</p>
+          <div className="flex items-center gap-2">
+            <h2 id="payment-modal-title" className="truncate text-[17px] leading-tight tracking-[0.01em] text-slate-900 dark:text-white" style={{ fontFamily: "'DM Serif Display', serif" }}>
+              Receive customer payment
+            </h2>
+            <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">
+              Payment
+            </span>
+          </div>
+          <p className="truncate text-[11.5px] leading-snug text-slate-600 dark:text-slate-400">Choose a customer, then tick the invoices this payment covers</p>
         </div>
-        <button type="button" aria-label="Close" onClick={close} className="ml-auto grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] bg-white/15 text-lg text-white hover:bg-white/25"><X className="h-4 w-4" /></button>
+        <button type="button" aria-label="Close" onClick={close} className="ml-auto grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/35 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white">
+          <X className="h-[18px] w-[18px]" strokeWidth={2} />
+        </button>
       </div>
 
       <form id="payment-form" onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
@@ -302,14 +325,13 @@ export const ReceivePaymentModal: React.FC = () => {
 
               <div>
                 <label className="mb-1.5 block text-[12.5px] font-semibold text-slate-500 dark:text-slate-400">Method</label>
-                <div className="grid grid-cols-5 gap-1.5">
-                  {([['Check', Receipt], ['ACH / Wire', Landmark], ['Credit Card', CreditCard], ['Cash', Banknote], ['Mobile Money', Smartphone]] as const).map(([m, Icon]) => (
-                    <button key={m} type="button" onClick={() => setPaymentMethod(m)} className={`flex flex-col items-center gap-1 rounded-[9px] border px-0.5 py-2 text-[11px] font-semibold transition ${paymentMethod === m ? 'border-brand-600 bg-brand-50 text-brand-700 shadow-[inset_0_0_0_1px_#0f5c4f] dark:bg-brand-800 dark:text-slate-300' : 'border-slate-200 text-slate-500 hover:border-slate-200 dark:border-white/10 dark:text-slate-400'}`}>
-                      <Icon className="h-[17px] w-[17px]" />
-                      {m === 'ACH / Wire' ? 'ACH / Wire' : m === 'Credit Card' ? 'Credit card' : m === 'Mobile Money' ? 'Mobile money' : m}
-                    </button>
-                  ))}
-                </div>
+                <select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value as typeof paymentMethod)} className="app-input w-full">
+                  <option value="Cash">Cash</option>
+                  <option value="Check">Check</option>
+                  <option value="ACH / Wire">ACH / Wire</option>
+                  <option value="Credit Card">Credit card</option>
+                  <option value="Mobile Money">Mobile money</option>
+                </select>
               </div>
 
               <div>
@@ -488,7 +510,7 @@ export const ReceivePaymentModal: React.FC = () => {
                         const a = allocations[String(inv.id)];
                         const bal = invoiceBalance(inv);
                         return (
-                          <div key={inv.id} className={`grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-[14px] border bg-white p-[14px] transition dark:bg-slate-900 ${a?.checked ? 'border-brand-600 shadow-[0_0_0_1px_#0f5c4f]' : 'border-slate-200 dark:border-white/10'}`}>
+                          <div key={inv.id} className={`grid grid-cols-[auto_1fr_auto] items-center gap-3 py-2.5 transition ${a?.checked ? 'bg-slate-50 dark:bg-white/[0.03]' : ''}`}>
                             <input type="checkbox" checked={!!a?.checked} onChange={() => toggleInvoice(inv)} className="h-[18px] w-[18px] accent-[#0f5c4f]" aria-label={`Pay invoice ${inv.invoiceNumber}`} />
                             <div className="min-w-0">
                               <div className="font-mono text-[13.5px] font-bold text-slate-900 dark:text-slate-100">{inv.invoiceNumber}</div>
@@ -515,17 +537,19 @@ export const ReceivePaymentModal: React.FC = () => {
 
         {error && <div className="px-6 pb-2"><InlineAlert tone="error">{error}</InlineAlert></div>}
 
-        <div className="flex flex-wrap items-center gap-[18px] border-t border-slate-200 bg-white px-[26px] py-4 dark:border-white/10 dark:bg-slate-900">
-          <div className="mr-auto flex gap-[26px]">
-            <div><div className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">Amount paid</div><div className="font-mono text-lg font-bold text-slate-900 dark:text-slate-100">{formatCurrency(mode === 'wallet' ? walletAmount : amountPaid, mode === 'wallet' ? baseCurrency : displayCurrency)}</div></div>
-            <div><div className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">Allocated</div><div className="font-mono text-lg font-bold text-slate-900 dark:text-slate-100">{formatCurrency(mode === 'wallet' ? walletAmount : totalAllocated, mode === 'wallet' ? baseCurrency : displayCurrency)}</div></div>
-            {mode === 'invoices' && <div><div className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">To wallet</div><div className={`font-mono text-lg font-bold ${toWallet > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'}`}>{formatCurrency(toWallet, displayCurrency)}</div></div>}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-4 py-2.5 dark:border-white/10 dark:bg-slate-900">
+          <div className="mr-auto flex gap-4">
+            <div><div className="text-2xs font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">Amount paid</div><div className="font-mono text-sm font-bold text-slate-900 dark:text-slate-100">{formatCurrency(mode === 'wallet' ? walletAmount : amountPaid, mode === 'wallet' ? baseCurrency : displayCurrency)}</div></div>
+            <div><div className="text-2xs font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">Allocated</div><div className="font-mono text-sm font-bold text-slate-900 dark:text-slate-100">{formatCurrency(mode === 'wallet' ? walletAmount : totalAllocated, mode === 'wallet' ? baseCurrency : displayCurrency)}</div></div>
+            {mode === 'invoices' && <div><div className="text-2xs font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">To wallet</div><div className={`font-mono text-sm font-bold ${toWallet > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'}`}>{formatCurrency(toWallet, displayCurrency)}</div></div>}
           </div>
-          <button type="button" onClick={close} className="rounded-[11px] border border-slate-200 bg-white px-5 py-3 text-sm font-bold text-slate-900 hover:bg-slate-50 dark:border-white/10 dark:bg-transparent dark:text-slate-100 dark:hover:bg-white/[0.04]">Cancel</button>
-          <button type="submit" form="payment-form" disabled={!canSubmit || submitting} className="inline-flex items-center gap-2 rounded-[11px] bg-[linear-gradient(135deg,#0f5c4f,#0a4439)] px-5 py-3 text-sm font-bold text-white shadow-[0_6px_16px_rgba(15,92,79,0.35)] disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none">
-            <Save className="h-4 w-4" />
-            {submitting ? 'Saving…' : mode === 'wallet' ? 'Deposit to Wallet' : 'Record payment & deposit'}
-          </button>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={close} className="inline-flex h-8 items-center gap-2 rounded-[9px] border border-slate-200 bg-white px-4 text-body font-semibold text-slate-900 transition-colors hover:border-slate-300 hover:bg-slate-50 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/35 dark:border-white/10 dark:bg-slate-900 dark:text-white dark:hover:border-white/20 dark:hover:bg-white/[0.04]">Cancel</button>
+            <button type="submit" form="payment-form" disabled={!canSubmit || submitting} className="inline-flex h-8 items-center gap-2 rounded-[9px] border border-[var(--teal)] bg-[linear-gradient(180deg,var(--teal2),var(--teal))] px-4 text-body font-semibold text-white shadow-[0_2px_0_rgba(0,0,0,0.25)] transition-transform active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal2)]/50 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none">
+              <Save className="h-4 w-4" />
+              {submitting ? 'Saving…' : mode === 'wallet' ? 'Deposit to Wallet' : 'Record payment & deposit'}
+            </button>
+          </div>
         </div>
       </form>
     </ModalShell>

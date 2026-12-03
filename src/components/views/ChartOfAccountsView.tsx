@@ -266,22 +266,14 @@ function buildJournalSections(
         relatedReversal || relatedOriginal ? (
           <div className="flex flex-wrap gap-2 text-2xs">
             {relatedOriginal && (
-              <button
-                type="button"
-                onClick={() => onOpenRelated(relatedOriginal)}
-                className="rounded border border-slate-300 dark:border-slate-700 px-2 py-1 hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
+              <Button variant="secondary" size="sm" onClick={() => onOpenRelated(relatedOriginal)}>
                 Reverses {relatedOriginal.entryNumber}
-              </button>
+              </Button>
             )}
             {relatedReversal && (
-              <button
-                type="button"
-                onClick={() => onOpenRelated(relatedReversal)}
-                className="rounded border border-slate-300 dark:border-slate-700 px-2 py-1 hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
+              <Button variant="secondary" size="sm" onClick={() => onOpenRelated(relatedReversal)}>
                 Reversed by {relatedReversal.entryNumber}
-              </button>
+              </Button>
             )}
           </div>
         ) : (
@@ -1107,20 +1099,17 @@ export const ChartOfAccountsView: React.FC = () => {
         actions={
           <>
             {canRebuild && (
-              <Button variant="secondary" size="sm" onClick={handleRebuildBalances}>
-                <RefreshCw className="h-3.5 w-3.5" />
+              <Button variant="secondary" size="sm" icon={<RefreshCw className="h-3.5 w-3.5" />} onClick={handleRebuildBalances}>
                 Rebuild Balances
               </Button>
             )}
             {canWriteJournals && (
-              <Button variant="secondary" size="sm" onClick={() => setIsJournalEntryOpen(true)}>
-                <Scale className="h-3.5 w-3.5" />
+              <Button variant="secondary" size="sm" icon={<Scale className="h-3.5 w-3.5" />} onClick={() => setIsJournalEntryOpen(true)}>
                 New Journal Entry
               </Button>
             )}
             {canWriteAccounts && (
-              <Button variant="primary" size="sm" onClick={openCreateAccountModal}>
-                <Plus className="h-3.5 w-3.5" />
+              <Button variant="primary" size="sm" icon={<Plus className="h-3.5 w-3.5" />} onClick={openCreateAccountModal}>
                 Add Account
               </Button>
             )}

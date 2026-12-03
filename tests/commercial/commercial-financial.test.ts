@@ -215,10 +215,10 @@ async function main() {
       assert.equal(rawBlock.json.code, 'RAW_MATERIAL_NOT_INVOICEABLE');
 
       // Create Estimate with unitCost & verify #824 redaction for Accountant
-      const estRes = await adminClient.request('POST', '/api/estimates', {
+      const estRes = await adminClient.request('POST', '/api/quotes', {
         body: {
           customerId: schoolCustId,
-          estimateDate: '2026-11-10',
+          title: 'Term 3 Stationery & Exam Pack',
           taxRate: 16,
           notes: 'Term 3 Stationery & Exam Pack',
           lines: [
@@ -228,16 +228,16 @@ async function main() {
         },
       });
       assert.equal(estRes.status, 201);
-      const estId = estRes.json.estimate.id;
+      const estId = estRes.json.quote.id;
 
       // Admin sees internal cost & profit; Accountant sees redacted estimate (#824)
-      const adminEst = await adminClient.request('GET', '/api/estimates');
+      const adminEst = await adminClient.request('GET', '/api/quotes');
       assert.equal(adminEst.status, 200);
       assert.equal(adminEst.json.costDetailsIncluded, true);
-      const acctEst = await accountantClient.request('GET', '/api/estimates');
+      const acctEst = await accountantClient.request('GET', '/api/quotes');
       assert.equal(acctEst.status, 200);
       assert.equal(acctEst.json.costDetailsIncluded, false);
-      const targetAcctEst = acctEst.json.estimates.find((e: any) => e.id === estId);
+      const targetAcctEst = acctEst.json.quotes.find((e: any) => e.id === estId);
       assert.equal(targetAcctEst.totalCost, undefined, 'Accountant must not see totalCost (#824)');
       assert.equal(targetAcctEst.estimatedProfit, undefined, 'Accountant must not see estimatedProfit (#824)');
 
@@ -245,9 +245,9 @@ async function main() {
       const stockBefore = Number(penBox.on_hand);
       // An estimate must be accepted before it can be converted; without this
       // the conversion is correctly rejected with 409 ESTIMATE_NOT_ACCEPTED.
-      const accept = await adminClient.request('POST', `/api/estimates/${estId}/approve`, { body: {} });
+      const accept = await adminClient.request('POST', `/api/quotes/${estId}/approve`, { body: {} });
       assert.equal(accept.status, 200, `Estimate approval failed: ${accept.text}`);
-      const conv = await adminClient.request('POST', `/api/estimates/${estId}/convert`, { body: {} });
+      const conv = await adminClient.request('POST', `/api/quotes/${estId}/convert`, { body: {} });
       assert.equal(conv.status, 201);
       const convertedInv = conv.json.invoice;
       // Subtotal = 200 + 300 = 500, VAT 16% = 80, Total = 580

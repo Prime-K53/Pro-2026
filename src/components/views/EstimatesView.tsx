@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useAccounting } from '../../context/AccountingContext';
+import { quoteApi } from '../../services/quoteApi';
 import { commercialApi } from '../../services/commercialApi';
 import { formatCurrency } from '../../utils/currency';
 import { Button, InlineAlert, LoadingState, PageHeader, PageShell, Panel, StatusBadge } from '../common/ui';
@@ -18,8 +19,8 @@ export const EstimatesView: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const d: any = await commercialApi.listEstimates();
-      setEstimates(Array.isArray(d) ? d : d?.estimates || []);
+      const d: any = await quoteApi.list();
+      setEstimates(Array.isArray(d) ? d : d?.quotes || []);
     } catch (e: any) {
       setError(e?.message || 'Failed to load estimates');
     } finally {
@@ -35,8 +36,9 @@ export const EstimatesView: React.FC = () => {
     setBusyId(id);
     setError(null);
     try {
+      await quoteApi.approve(id);
       await commercialApi.createJobFromEstimate(id);
-      triggerShortcutNotice(`Estimate #${id} converted to a production job`);
+      triggerShortcutNotice(`Quote #${id} converted to a production job`);
       await load();
     } catch (e: any) {
       setError(e?.message || 'Failed to convert estimate');
@@ -74,7 +76,7 @@ export const EstimatesView: React.FC = () => {
               <tbody>
                 {estimates.map(e => (
                   <tr key={e.id}>
-                    <td className="font-mono font-semibold">{e.estimate_number || e.estimateNumber || `#${e.id}`}</td>
+                    <td className="font-mono font-semibold">{e.quote_number || e.quoteNumber || `#${e.id}`}</td>
                     <td>{e.customer_name || e.customerName || '—'}</td>
                     <td className="text-right font-mono tabular-nums">{formatCurrency(Number(e.total ?? 0), currency)}</td>
                     <td><StatusBadge tone={e.status === 'accepted' ? 'success' : 'neutral'}>{e.status || '—'}</StatusBadge></td>

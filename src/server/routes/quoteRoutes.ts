@@ -3,6 +3,7 @@ import { ServerDatabase } from '../db.ts';
 import { createAuthMiddleware } from '../middleware/auth.ts';
 import { csrfProtection } from '../middleware/csrf.ts';
 import { AccountingError, ActorContext } from '../services/accountingEngine.ts';
+import { hasPermission } from '../permissions.ts';
 import { Transaction } from '@electric-sql/pglite';
 import { checkRouteIdempotency, saveRouteIdempotency } from '../services/commercialHelpers.ts';
 import * as quoteService from '../services/quoteService.ts';
@@ -48,10 +49,11 @@ export function createQuoteRouter(db: ServerDatabase): Router {
 
   router.get('/quotes', requirePermission('estimates:read'), async (req: Request, res: Response) => {
     try {
+      const includeCosts = hasPermission(req.auth!.role, 'estimates:read_costs');
       const quotes = await db.withCompanyDb(req.auth!.companyId, (tx: Transaction) =>
-        quoteService.listQuotes(tx, req.auth!.companyId)
+        quoteService.listQuotes(tx, req.auth!.companyId, includeCosts)
       );
-      return res.json({ companyId: req.auth!.companyId, quotes });
+      return res.json({ companyId: req.auth!.companyId, costDetailsIncluded: includeCosts, quotes });
     } catch (err) {
       return handleError(res, err);
     }
@@ -59,10 +61,11 @@ export function createQuoteRouter(db: ServerDatabase): Router {
 
   router.get('/quotes/:id', requirePermission('estimates:read'), async (req: Request, res: Response) => {
     try {
+      const includeCosts = hasPermission(req.auth!.role, 'estimates:read_costs');
       const quote = await db.withCompanyDb(req.auth!.companyId, (tx: Transaction) =>
-        quoteService.getQuote(tx, req.auth!.companyId, Number(req.params.id))
+        quoteService.getQuote(tx, req.auth!.companyId, Number(req.params.id), includeCosts)
       );
-      return res.json(quote);
+      return res.json({ ...quote, costDetailsIncluded: includeCosts });
     } catch (err) {
       return handleError(res, err);
     }
@@ -96,6 +99,42 @@ export function createQuoteRouter(db: ServerDatabase): Router {
         quoteService.setQuoteStatus(tx, req.auth!.companyId, toActor(req), Number(req.params.id), req.body?.status)
       );
       return res.json(quote);
+    } catch (err) {
+      return handleError(res, err);
+    }
+  });
+
+  router.post('/quotes/:id/approve', requirePermission('estimates:write'), async (req: Request, res: Response) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid quote id' });
+      const key = (req.headers['idempotency-key'] as string | undefined) || req.body?.idempotencyKey || null;
+      const r = await db.withCompanyDb(req.auth!.companyId, async tx => {
+        const idem = await checkRouteIdempotency(tx, req.auth!.companyId, 'quote_approve', key, { id });
+        if (idem.hit) return { replay: true, status: idem.statusCode, body: idem.response };
+        const body = await quoteService.approveQuote(tx, req.auth!.companyId, toActor(req), id, req.body?.note);
+        await saveRouteIdempotency(tx, req.auth!.companyId, 'quote_approve', key, idem.payloadHash, 200, body, toActor(req).userId);
+        return { replay: false, status: 200, body };
+      });
+      return res.status(r.status).json({ quote: (r.body as any)?.quote ?? r.body });
+    } catch (err) {
+      return handleError(res, err);
+    }
+  });
+
+  router.post('/quotes/:id/reject', requirePermission('estimates:write'), async (req: Request, res: Response) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid quote id' });
+      const key = (req.headers['idempotency-key'] as string | undefined) || req.body?.idempotencyKey || null;
+      const r = await db.withCompanyDb(req.auth!.companyId, async tx => {
+        const idem = await checkRouteIdempotency(tx, req.auth!.companyId, 'quote_reject', key, { id });
+        if (idem.hit) return { replay: true, status: idem.statusCode, body: idem.response };
+        const body = await quoteService.rejectQuote(tx, req.auth!.companyId, toActor(req), id, req.body?.reason);
+        await saveRouteIdempotency(tx, req.auth!.companyId, 'quote_reject', key, idem.payloadHash, 200, body, toActor(req).userId);
+        return { replay: false, status: 200, body };
+      });
+      return res.status(r.status).json({ quote: (r.body as any)?.quote ?? r.body });
     } catch (err) {
       return handleError(res, err);
     }

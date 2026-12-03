@@ -12,6 +12,7 @@ export type DocumentPreviewKind =
   | 'invoice'
   | 'sales_receipt'
   | 'estimate'
+  | 'quote'
   | 'credit_memo'
   | 'payment_receipt'
   | 'bill'
@@ -337,6 +338,7 @@ export function mapApiPreviewToModel(raw: any, fallbackCurrency = 'K'): Document
       : undefined,
     canGenerateInvoice:
       (raw.kind === 'estimate' && raw.status !== 'invoiced') ||
+      (raw.kind === 'quote' && raw.status !== 'converted' && raw.status !== 'declined') ||
       (raw.kind === 'exam_batch' && !raw.examMeta?.linkedInvoiceId) ||
       (raw.kind === 'contract' && raw.status === 'active'),
   };

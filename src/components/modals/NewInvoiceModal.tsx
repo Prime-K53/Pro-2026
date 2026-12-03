@@ -768,8 +768,8 @@ export const NewInvoiceModal: React.FC = () => {
       className="inv-modal !max-w-[1020px] !rounded-[18px] !border-slate-200 !bg-white !shadow-[0_30px_80px_rgba(8,40,38,0.28)] dark:!border-white/10 dark:!bg-slate-900"
     >
       <style>{`
-        .inv-modal{--teal:#0f4c4a;--teal2:#14706b;--teal-soft:#e3f1ef;--amber:#d99a1c;--amber-soft:#fbf1d9;--paper:#fbfaf6;--surface:#fff;--ink:#0f2b2a;--mute:#5d7573;--line:#dfe7e5;--green:#0e8a5f;--red:#c0392b;}
-        .dark .inv-modal{--teal:#0b3a39;--teal2:#2aa39b;--teal-soft:#123433;--amber:#e8b13c;--amber-soft:#33290f;--paper:#0b1f20;--surface:#0e2425;--ink:#e6f1ef;--mute:#8faba8;--line:#1d3a3a;--green:#3ccf97;--red:#ef7b6e;}
+        .inv-modal{--teal:#0068c9;--teal2:#0086ff;--teal-soft:#ebf5ff;--amber:#d99a1c;--amber-soft:#fbf1d9;--paper:#fbfaf6;--surface:#fff;--ink:#0f2b2a;--mute:#5d7573;--line:#dfe7e5;--green:#0e8a5f;--red:#c0392b;}
+        .dark .inv-modal{--teal:#4da3ff;--teal2:#7cc0ff;--teal-soft:rgba(56,161,255,0.12);--amber:#e8b13c;--amber-soft:#33290f;--paper:#0b1f20;--surface:#0e2425;--ink:#e6f1ef;--mute:#8faba8;--line:#1d3a3a;--green:#3ccf97;--red:#ef7b6e;}
         .inv-modal .app-input{height:32px;border:1px solid var(--line);border-radius:9px;background:var(--surface);padding:0 10px;color:var(--ink);font:inherit;transition:.15s;}
         .inv-modal .app-input:focus{border-color:var(--teal2);box-shadow:0 0 0 3px var(--teal-soft);outline:0;}
         .inv-modal textarea.app-input{height:56px;padding:6px 10px;resize:none;}
@@ -790,15 +790,24 @@ export const NewInvoiceModal: React.FC = () => {
         .inv-modal .seg button{border:0;background:transparent;padding:6px 14px;border-radius:8px;font:600 12.5px 'JetBrains Mono',monospace;color:var(--mute);cursor:pointer;}
         .inv-modal .seg button.on{background:var(--teal2);color:#fff;box-shadow:0 2px 6px rgba(15,76,74,.3);}
       `}</style>
-      <div className="relative flex shrink-0 items-center gap-3.5 bg-[linear-gradient(120deg,#0f4c4a_0%,#14706b_100%)] px-[22px] py-4 text-white">
-        <span className="grid h-10 w-10 place-items-center rounded-[11px] border border-white/25 bg-white/15">
-          <FileText className="h-5 w-5" strokeWidth={1.8} />
+      <div className="relative flex shrink-0 items-center gap-3 border-b border-slate-200/80 bg-white px-4 py-2.5 dark:border-white/[0.06] dark:bg-slate-900">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-brand-50 text-brand-600 ring-1 ring-inset ring-brand-100 dark:bg-brand-500/10 dark:text-brand-300 dark:ring-brand-500/20">
+          <FileText className="h-[18px] w-[18px]" strokeWidth={1.8} />
         </span>
         <div className="min-w-0">
-          <h2 id="invoice-modal-title" className="text-[22px] leading-tight tracking-[0.2px]" style={{ fontFamily: "'DM Serif Display', serif" }}>
-            Create Invoice
-          </h2>
-          <p className="text-caption opacity-80">Bill a customer for printing products or services</p>
+          <div className="flex items-center gap-2">
+            <h2
+              id="invoice-modal-title"
+              className="truncate text-[17px] leading-tight tracking-[0.01em] text-slate-900 dark:text-white"
+              style={{ fontFamily: "'DM Serif Display', serif" }}
+            >
+              Create Invoice
+            </h2>
+            <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">
+              New
+            </span>
+          </div>
+          <p className="truncate text-[11.5px] leading-snug text-slate-600 dark:text-slate-400">Bill a customer for printing products or services</p>
         </div>
         <button
           type="button"
@@ -808,11 +817,10 @@ export const NewInvoiceModal: React.FC = () => {
               if (await beforeClose()) close();
             })();
           }}
-          className="ml-auto grid h-8 w-8 place-items-center rounded-[9px] bg-white/15 text-lg text-white transition-colors hover:bg-white/25"
+          className="ml-auto grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/35 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"
         >
-          ×
+          <X className="h-[18px] w-[18px]" strokeWidth={2} />
         </button>
-        <div className="absolute inset-x-0 bottom-0 h-[3px] bg-[linear-gradient(90deg,#d99a1c_0%,transparent_70%)]" />
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-auto lg:flex-row">
@@ -844,7 +852,7 @@ export const NewInvoiceModal: React.FC = () => {
               </select>
             </div>
             {selectedCustomer && (
-              <div className="surface border-l-[3px] border-l-[#d99a1c] p-3.5 text-caption">
+              <div className="surface border-l-[3px] border-l-brand-600 p-3.5 text-caption">
                 <div className="font-semibold text-slate-900 dark:text-white">{selectedCustomer.companyName}</div>
                 {selectedCustomer.phone && (
                   <div className="text-slate-500 dark:text-slate-400">{selectedCustomer.phone}</div>
@@ -1322,9 +1330,9 @@ export const NewInvoiceModal: React.FC = () => {
                 <span>Sales Tax ({isExempt ? 0 : taxPercent}%)</span>
                 <span className="font-mono font-medium tabular-nums text-slate-900 dark:text-white">{fmt(taxAmount)}</span>
               </div>
-              <div className="mt-3.5 flex items-end justify-between border-t-2 border-dashed border-slate-200 pt-3.5 dark:border-white/10">
+              <div className="mt-2.5 flex items-end justify-between border-t-2 border-dashed border-slate-200 pt-2.5 dark:border-white/10">
                 <span className="text-2xs font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-brand-600">Total Due</span>
-                <span className="text-[34px] leading-none tabular-nums text-brand-700 dark:text-white" style={{ fontFamily: "'DM Serif Display', serif", fontVariantNumeric: 'tabular-nums' }}>{fmt(total)}</span>
+                <span className="text-[26px] leading-none tabular-nums text-brand-700 dark:text-white" style={{ fontFamily: "'DM Serif Display', serif", fontVariantNumeric: 'tabular-nums' }}>{fmt(total)}</span>
               </div>
             </div>
           </div>
@@ -1337,16 +1345,16 @@ export const NewInvoiceModal: React.FC = () => {
         </div>
       )}
 
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-[22px] py-3.5 dark:border-white/10 dark:bg-slate-900">
-        <span className="mr-auto flex items-center gap-2 text-caption text-slate-600 dark:text-slate-500">
-          <i className="h-2 w-2 rounded-full bg-amber-500" />
-          {loading ? 'Loading customers & items…' : companyProfile?.name || 'Company'}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-4 py-2.5 dark:border-white/10 dark:bg-slate-900">
+        <span className="mr-auto inline-flex min-w-0 items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-2xs font-medium text-slate-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-400">
+          <i className={`h-1.5 w-1.5 shrink-0 rounded-full ${loading ? 'animate-pulse bg-amber-500' : 'bg-emerald-500'}`} />
+          <span className="truncate">{loading ? 'Loading customers & items…' : companyProfile?.name || 'Company'}</span>
         </span>
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={beforeClose}
-            className="inline-flex h-8 items-center gap-2 rounded-[11px] border border-slate-200 bg-white px-[18px] text-body font-semibold text-slate-900 transition-colors hover:border-brand-600 active:translate-y-px dark:border-white/10 dark:bg-slate-900 dark:text-white"
+            className="inline-flex h-8 items-center gap-2 rounded-[9px] border border-slate-200 bg-white px-4 text-body font-semibold text-slate-900 transition-colors hover:border-slate-300 hover:bg-slate-50 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/35 dark:border-white/10 dark:bg-slate-900 dark:text-white dark:hover:border-white/20 dark:hover:bg-white/[0.04]"
           >
             Cancel
           </button>
@@ -1355,7 +1363,7 @@ export const NewInvoiceModal: React.FC = () => {
               type="button"
               onClick={() => handleSave(true)}
               disabled={saveDisabled || !bankAccountId}
-              className="inline-flex h-8 items-center gap-2 rounded-[11px] border border-amber-500 bg-[linear-gradient(180deg,#f1c35a,#d99a1c)] px-[18px] text-body font-semibold text-amber-800 shadow-[0_2px_0_#b9810f] transition-transform active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
+              className="inline-flex h-8 items-center gap-2 rounded-[9px] border border-brand-200 bg-brand-50 px-4 text-body font-semibold text-brand-700 transition-transform hover:bg-brand-100 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/35 disabled:cursor-not-allowed disabled:opacity-45"
             >
               Save &amp; Pay
             </button>
@@ -1364,7 +1372,7 @@ export const NewInvoiceModal: React.FC = () => {
             type="button"
             onClick={() => (isEstimate ? submitEstimate() : handleSave(false))}
             disabled={saveDisabled}
-            className="inline-flex h-8 items-center gap-2 rounded-[11px] border border-brand-600 bg-[linear-gradient(180deg,#14706b,#0f4c4a)] px-[18px] text-body font-semibold text-white shadow-[0_2px_0_rgba(0,0,0,0.25)] transition-transform active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
+            className="inline-flex h-8 items-center gap-2 rounded-[9px] border border-[var(--teal)] bg-[linear-gradient(180deg,var(--teal2),var(--teal))] px-4 text-body font-semibold text-white shadow-[0_2px_0_rgba(0,0,0,0.25)] transition-transform active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal2)]/50 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
           >
             {isEstimate ? 'Save Estimate' : isReceiptDefault ? 'Save Receipt' : 'Save & Finalise'}
           </button>

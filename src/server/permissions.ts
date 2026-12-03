@@ -39,6 +39,9 @@ export type Permission =
   | 'customers:place_credit_hold'
   | 'customers:release_credit_hold'
   | 'customers:merge'
+  | 'customers:manage_departments'
+  | 'customers:consolidated'
+  | 'customers:classify'
   | 'payments:allocate'
   | 'payments:reverse'
   | 'payments:void'
@@ -187,6 +190,9 @@ export const ROLE_DEFINITIONS: Record<CompanyRole, RoleDefinition> = {
       'customers:place_credit_hold',
       'customers:release_credit_hold',
       'customers:merge',
+      'customers:manage_departments',
+      'customers:consolidated',
+      'customers:classify',
       'payments:allocate',
       'payments:reverse',
       'payments:void',

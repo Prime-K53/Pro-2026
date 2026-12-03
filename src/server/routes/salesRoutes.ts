@@ -54,6 +54,7 @@ import {
   writeOffInvoiceBalance,
   toggleInvoiceDispute,
 } from '../services/salesService.ts';
+import { checkCustomerAccess } from '../services/customerCenterService.ts';
 import {
   listFxRevaluationRuns,
   postFxRevaluation,
@@ -222,9 +223,10 @@ export function createSalesRouter(db: ServerDatabase): Router {
     try {
       const id = Number(req.params.id);
       if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid customer id' });
-      const profile = await db.withCompanyDb(req.auth!.companyId, tx =>
-        getCustomerCreditProfile(tx, req.auth!.companyId, id)
-      );
+      const profile = await db.withCompanyDb(req.auth!.companyId, async tx => {
+        await checkCustomerAccess(tx, req.auth!.companyId, id, 'financial', toActor(req));
+        return getCustomerCreditProfile(tx, req.auth!.companyId, id);
+      });
       return res.json({ profile });
     } catch (err) {
       return handleSalesError(res, err);
@@ -235,9 +237,10 @@ export function createSalesRouter(db: ServerDatabase): Router {
     try {
       const id = Number(req.params.id);
       if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid customer id' });
-      const payments = await db.withCompanyDb(req.auth!.companyId, tx =>
-        listUnappliedPayments(tx, req.auth!.companyId, id)
-      );
+      const payments = await db.withCompanyDb(req.auth!.companyId, async tx => {
+        await checkCustomerAccess(tx, req.auth!.companyId, id, 'financial', toActor(req));
+        return listUnappliedPayments(tx, req.auth!.companyId, id);
+      });
       return res.json({ payments });
     } catch (err) {
       return handleSalesError(res, err);
@@ -248,9 +251,10 @@ export function createSalesRouter(db: ServerDatabase): Router {
     try {
       const id = Number(req.params.id);
       if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid customer id' });
-      const statements = await db.withCompanyDb(req.auth!.companyId, tx =>
-        listCustomerStatements(tx, req.auth!.companyId, id, Number(req.query.limit) || 25)
-      );
+      const statements = await db.withCompanyDb(req.auth!.companyId, async tx => {
+        await checkCustomerAccess(tx, req.auth!.companyId, id, 'financial', toActor(req));
+        return listCustomerStatements(tx, req.auth!.companyId, id, Number(req.query.limit) || 25);
+      });
       return res.json({ statements });
     } catch (err) {
       return handleSalesError(res, err);
@@ -280,14 +284,15 @@ export function createSalesRouter(db: ServerDatabase): Router {
     try {
       const id = Number(req.params.id);
       if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid customer id' });
-      const statement = await db.withCompanyDb(req.auth!.companyId, tx =>
-        generateCustomerStatement(tx, req.auth!.companyId, toActor(req), {
+      const statement = await db.withCompanyDb(req.auth!.companyId, async tx => {
+        await checkCustomerAccess(tx, req.auth!.companyId, id, 'financial', toActor(req));
+        return generateCustomerStatement(tx, req.auth!.companyId, toActor(req), {
           customerId: id,
           periodStart: req.query.periodStart ? String(req.query.periodStart) : undefined,
           periodEnd: req.query.periodEnd ? String(req.query.periodEnd) : undefined,
           saveSnapshot: req.query.saveSnapshot === 'true',
-        })
-      );
+        });
+      });
       return res.json({ statement });
     } catch (err) {
       return handleSalesError(res, err);
@@ -722,125 +727,6 @@ export function createSalesRouter(db: ServerDatabase): Router {
         tx => voidCreditMemo(tx, req.auth!.companyId, toActor(req), id, req.body?.reason)
       );
       return res.status(r.status).json(r.body);
-    } catch (err) {
-      return handleSalesError(res, err);
-    }
-  });
-
-  // Estimates / Quotations (preserves #824 cost/profit redaction)
-  router.get('/estimates', requirePermission('estimates:read'), async (req: Request, res: Response) => {
-    try {
-      const includeCosts = hasPermission(req.auth!.role, 'estimates:read_costs');
-      const estimates = await db.withCompanyDb(req.auth!.companyId, tx =>
-        listEstimates(tx, req.auth!.companyId, includeCosts)
-      );
-      return res.json({
-        companyId: req.auth!.companyId,
-        costDetailsIncluded: includeCosts,
-        estimates,
-      });
-    } catch (err) {
-      return handleSalesError(res, err);
-    }
-  });
-
-  router.post('/estimates', requirePermission('estimates:write'), async (req: Request, res: Response) => {
-    try {
-      const key = (req.headers['idempotency-key'] as string | undefined) || req.body?.idempotencyKey || null;
-      const r = await runIdempotent(
-        req.auth!.companyId, 'estimate_create', key, req.body || {},
-        toActor(req).userId,
-        tx => createEstimate(tx, req.auth!.companyId, toActor(req), req.body || {}),
-        201
-      );
-      return res.status(r.status).json({ estimate: r.body });
-    } catch (err) {
-      return handleSalesError(res, err);
-    }
-  });
-
-  router.post('/estimates/:id/approve', requirePermission('estimates:write'), async (req: Request, res: Response) => {
-    try {
-      const id = Number(req.params.id);
-      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid estimate id' });
-      const key = (req.headers['idempotency-key'] as string | undefined) || req.body?.idempotencyKey || null;
-      const r = await runIdempotent(
-        req.auth!.companyId, 'estimate_approve', key, { id, note: req.body?.note ?? null },
-        toActor(req).userId,
-        tx => approveEstimate(tx, req.auth!.companyId, toActor(req), id, req.body?.note)
-      );
-      return res.status(r.status).json({ estimate: r.body });
-    } catch (err) {
-      return handleSalesError(res, err);
-    }
-  });
-
-  router.post('/estimates/:id/reject', requirePermission('estimates:write'), async (req: Request, res: Response) => {
-    try {
-      const id = Number(req.params.id);
-      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid estimate id' });
-      const key = (req.headers['idempotency-key'] as string | undefined) || req.body?.idempotencyKey || null;
-      const r = await runIdempotent(
-        req.auth!.companyId, 'estimate_reject', key, { id, reason: req.body?.reason ?? null },
-        toActor(req).userId,
-        tx => rejectEstimate(tx, req.auth!.companyId, toActor(req), id, req.body?.reason)
-      );
-      return res.status(r.status).json({ estimate: r.body });
-    } catch (err) {
-      return handleSalesError(res, err);
-    }
-  });
-
-  router.post('/estimates/:id/convert', requirePermission('invoices:write'), async (req: Request, res: Response) => {
-    try {
-      const id = Number(req.params.id);
-      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid estimate id' });
-      const auth = req.auth!;
-      const idempotencyKey =
-        (req.headers['idempotency-key'] as string | undefined) || req.body?.idempotencyKey || null;
-
-      const result = await db.withCompanyDb(auth.companyId, async tx => {
-        const estRes = await tx.query<{ total: string }>(
-          `SELECT COALESCE(SUM(quantity * rate), 0)::NUMERIC(19,4)::text AS total
-             FROM estimate_lines
-            WHERE company_id = $1 AND estimate_id = $2`,
-          [auth.companyId, id]
-        );
-        const amount4 = parseDecimal4(estRes.rows[0]?.total ?? 0);
-        const gate = await evaluateApprovalGate(tx, auth.companyId, toActor(req), {
-          actionType: 'estimate_conversion',
-          entityType: 'estimate',
-          amount: amount4,
-          businessDate: null,
-          payload: { estimateId: id },
-          approvalRequestId: req.body?.approvalRequestId ? Number(req.body.approvalRequestId) : null,
-          idempotencyKey,
-        });
-        if (gate.requiresApproval) {
-          return { gate, converted: null as any };
-        }
-        const converted = await convertEstimateToInvoice(tx, auth.companyId, toActor(req), id);
-        if (gate.request) {
-          await consumeApprovalRequest(
-            tx,
-            auth.companyId,
-            toActor(req),
-            gate.request.id,
-            'invoice',
-            converted.invoice.id
-          );
-        }
-        return { gate, converted };
-      });
-
-      if (result.gate.requiresApproval) {
-        return res.status(202).json({
-          approvalRequired: true,
-          approvalRequest: result.gate.request,
-          message: 'Estimate conversion requires maker-checker approval before invoicing.',
-        });
-      }
-      return res.status(201).json(result.converted);
     } catch (err) {
       return handleSalesError(res, err);
     }

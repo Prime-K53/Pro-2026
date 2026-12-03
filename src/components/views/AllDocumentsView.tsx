@@ -44,6 +44,7 @@ const KIND_LABELS: Record<DocumentPreviewKind, string> = {
   invoice: 'Invoice',
   sales_receipt: 'Sales Receipt',
   estimate: 'Quote / Estimate',
+  quote: 'Quote',
   credit_memo: 'Credit Memo',
   payment_receipt: 'Payment Receipt',
   bill: 'Vendor Bill',
@@ -441,9 +442,9 @@ export const AllDocumentsView: React.FC = () => {
     setErrorMsg(null);
     try {
       // If Estimate in Postgres -> convert via commercialApi
-      if (doc.source === 'postgres' && doc.kind === 'estimate' && typeof doc.id === 'number') {
-        const res = await import('../../services/commercialApi').then(m =>
-          m.commercialApi.convertEstimate(Number(doc.id))
+      if (doc.source === 'postgres' && (doc.kind === 'estimate' || doc.kind === 'quote') && typeof doc.id === 'number') {
+        const res = await import('../../services/quoteApi').then(m =>
+          m.quoteApi.convert(Number(doc.id))
         );
         triggerShortcutNotice(`Converted ${doc.documentNumber} → Invoice ${res.invoice?.invoiceNumber}`);
         if (res.invoice?.id) {
@@ -653,7 +654,7 @@ export const AllDocumentsView: React.FC = () => {
     if (doc.canGenerateInvoice && canWriteInvoices) {
       defs.push({
         id: 'doc.generate-invoice',
-        label: doc.kind === 'estimate' ? 'Convert Estimate to Invoice' : 'Generate Invoice',
+        label: (doc.kind === 'estimate' || doc.kind === 'quote') ? 'Convert Quote to Invoice' : 'Generate Invoice',
         icon: <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />,
         group: 'process',
         groupLabel: 'Actions',

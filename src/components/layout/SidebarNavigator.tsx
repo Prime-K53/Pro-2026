@@ -36,6 +36,9 @@ import {
   Megaphone,
   ChevronDown,
   Search,
+  Plus,
+  Coins,
+  Scale as ScaleIcon,
   X,
 } from 'lucide-react';
 
@@ -63,11 +66,36 @@ export const SidebarNavigator: React.FC = () => {
     examPapers,
     printingContracts,
     companyProfile,
+    setIsNewInvoiceOpen,
+    setIsReceivePaymentOpen,
+    setIsEnterBillOpen,
+    setIsWriteCheckOpen,
+    setIsPosModalOpen,
     isSidebarCollapsed,
     isMobileDrawerOpen,
     setIsMobileDrawerOpen,
   } = useAccounting();
   const { activeCompany, permissions } = useAuth();
+  const [isQuickMenuOpen, setIsQuickMenuOpen] = useState(false);
+  const quickMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isQuickMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (quickMenuRef.current && !quickMenuRef.current.contains(e.target as Node)) {
+        setIsQuickMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsQuickMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [isQuickMenuOpen]);
 
   // Financial period shown in the sidebar footer, derived from the same
   // company profile the settings screen maintains (no second source of truth).
@@ -321,8 +349,63 @@ export const SidebarNavigator: React.FC = () => {
     setIsMobileDrawerOpen(false);
   };
 
+  const sidebarQuickItems = [
+    { label: 'Point of Sale', icon: Coins, tone: 'text-brand-600 dark:text-brand-400', action: () => setIsPosModalOpen(true) },
+    { label: 'New Invoice', icon: FileSpreadsheet, tone: 'text-amber-600 dark:text-amber-400', action: () => setIsNewInvoiceOpen(true) },
+    { label: 'Receive Payment', icon: Receipt, tone: 'text-emerald-600 dark:text-emerald-400', action: () => setIsReceivePaymentOpen(true) },
+    { label: 'Enter Bill', icon: FileText, tone: 'text-rose-600 dark:text-rose-400', action: () => setIsEnterBillOpen(true) },
+    { label: 'Write Check', icon: Landmark, tone: 'text-sky-600 dark:text-sky-400', action: () => setIsWriteCheckOpen(true) },
+    { label: 'Bank Reconcile', icon: ScaleIcon, tone: 'text-brand-600 dark:text-brand-400', action: () => setCurrentView('reconciliation') },
+  ];
+
   const sidebarContent = (collapsed: boolean) => (
     <div className="flex h-full flex-col">
+      {/* PrimeERP Gold Quick Action pill */}
+      <div ref={quickMenuRef} className={`sidebar-quick-wrap ${collapsed ? 'is-collapsed' : ''}`}>
+        <button
+          type="button"
+          onClick={() => setIsQuickMenuOpen(v => !v)}
+          aria-expanded={isQuickMenuOpen}
+          aria-haspopup="menu"
+          title={collapsed ? 'Quick Action' : undefined}
+          className={`sidebar-quick-btn ${collapsed ? 'is-collapsed' : ''}`}
+        >
+          <Plus
+            className={`h-4 w-4 shrink-0 transition-transform duration-200 ${isQuickMenuOpen ? 'rotate-45' : ''}`}
+            aria-hidden="true"
+          />
+          {!collapsed && <span>Quick Action</span>}
+        </button>
+
+        {isQuickMenuOpen && (
+          <div role="menu" aria-label="Quick Actions" className="sidebar-quick-menu">
+            <div className="sidebar-quick-accent" aria-hidden="true" />
+            <div className="sidebar-quick-heading">Quick Actions</div>
+            <div className="sidebar-quick-list">
+              {sidebarQuickItems.map(item => {
+                const QIcon = item.icon;
+                return (
+                  <button
+                    key={item.label}
+                    type="button"
+                    role="menuitem"
+                    className="sidebar-quick-item"
+                    onClick={() => {
+                      item.action();
+                      setIsQuickMenuOpen(false);
+                      setIsMobileDrawerOpen(false);
+                    }}
+                  >
+                    <QIcon className={`h-4 w-4 shrink-0 ${item.tone}`} aria-hidden="true" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
       {!collapsed ? (
         <div className="sidebar-filter">
           <Search aria-hidden="true" className="sidebar-filter-icon" />
@@ -349,7 +432,7 @@ export const SidebarNavigator: React.FC = () => {
 
       <nav className="flex-1 space-y-1 overflow-y-auto px-2 py-3" aria-label="Workspace navigation">
         {filteredGroups.map(group => {
-          const isCollapsed = collapsed || collapsedGroups.has(group.groupTitle);
+          const isGroupCollapsed = !collapsed && collapsedGroups.has(group.groupTitle);
           return (
             <div key={group.groupTitle} className="nav-group">
               {!collapsed ? (
@@ -357,17 +440,17 @@ export const SidebarNavigator: React.FC = () => {
                   type="button"
                   className="nav-group-label"
                   onClick={() => toggleGroup(group.groupTitle)}
-                  aria-expanded={!isCollapsed}
+                  aria-expanded={!isGroupCollapsed}
                 >
                   <span className="truncate">{group.groupTitle}</span>
                   <ChevronDown
                     aria-hidden="true"
-                    className={`nav-group-chevron${isCollapsed ? ' is-collapsed' : ''}`}
+                    className={`nav-group-chevron${isGroupCollapsed ? ' is-collapsed' : ''}`}
                   />
                 </button>
               ) : null}
 
-              {!isCollapsed
+              {!isGroupCollapsed
                 ? group.items.map(item => {
                     const Icon = item.icon;
                     const isActive = currentView === item.id;
@@ -384,17 +467,15 @@ export const SidebarNavigator: React.FC = () => {
                         }`}
                       >
                         <div className="flex min-w-0 items-center gap-3">
-                          <Icon
-                            className={`nav-icon ${isActive ? 'text-white' : 'text-slate-400 dark:text-slate-500'}`}
-                          />
+                          <Icon className="nav-icon" />
                           {!collapsed && <span className="truncate">{item.label}</span>}
                         </div>
 
                         {!collapsed && item.count !== undefined && (
                           <span
                             className={`nav-count ${
-                              isActive ? 'nav-count-active' : item.countTone || 'text-slate-500'
-                            }`}
+                              isActive ? 'nav-count-active' : item.countTone || ''
+                            }`.trim()}
                           >
                             {item.count}
                           </span>
@@ -408,7 +489,7 @@ export const SidebarNavigator: React.FC = () => {
         })}
 
         {filteredGroups.length === 0 ? (
-          <p className="px-3 py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+          <p className="sidebar-empty">
             No modules match “{filter}”.
           </p>
         ) : null}
@@ -467,15 +548,15 @@ export const SidebarNavigator: React.FC = () => {
             aria-label="Navigation menu"
             className="app-sidebar animate-pop-enter relative z-10 flex h-full w-[248px] max-w-[80vw] flex-col overflow-y-auto shadow-pop"
           >
-            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-white/10">
-              <span className="text-[9.5px] font-bold tracking-[0.16em] text-slate-400 uppercase">
+            <div className="sidebar-drawer-head">
+              <span className="sidebar-drawer-title">
                 Navigation
               </span>
               <button
                 ref={drawerCloseRef}
                 type="button"
                 onClick={() => setIsMobileDrawerOpen(false)}
-                className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-white/10 dark:hover:text-white"
+                className="sidebar-drawer-close"
                 aria-label="Close navigation menu"
               >
                 <X className="h-4 w-4" aria-hidden="true" />

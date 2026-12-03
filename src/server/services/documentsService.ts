@@ -17,6 +17,7 @@ export type UnifiedDocumentKind =
   | 'invoice'
   | 'sales_receipt'
   | 'estimate'
+  | 'quote'
   | 'credit_memo'
   | 'payment_receipt'
   | 'bill'
@@ -298,39 +299,39 @@ export async function listCompanyDocuments(
     });
   }
 
-  // 2. Estimates / Quotations
-  const estRes = await tx.query<{
+  // 2. Quotes / Quotations (canonical)
+  const qRes = await tx.query<{
     id: number;
-    estimate_number: string;
+    quote_number: string;
     customer_id: number;
     customer_name: string;
-    estimate_date: string;
-    expiry_date: string;
+    created_at: string;
+    valid_until: string | null;
     status: string;
     total: string;
     notes: string | null;
   }>(
-    `SELECT e.id, e.estimate_number, e.customer_id, c.company_name AS customer_name,
-            e.estimate_date::text, e.expiry_date::text, e.status, e.total::text, e.notes
-       FROM estimates e
-       JOIN customers c ON c.company_id = e.company_id AND c.id = e.customer_id
-      WHERE e.company_id = $1
-      ORDER BY e.estimate_date DESC, e.id DESC`,
+    `SELECT q.id, q.quote_number, q.customer_id, c.company_name AS customer_name,
+            q.created_at::text, q.valid_until::text, q.status, q.total::text, q.notes
+       FROM quotes q
+       JOIN customers c ON c.company_id = q.company_id AND c.id = q.customer_id
+      WHERE q.company_id = $1
+      ORDER BY q.created_at DESC, q.id DESC`,
     [companyId]
   );
 
-  for (const r of estRes.rows) {
+  for (const r of qRes.rows) {
     documents.push({
-      uid: `estimate-${r.id}`,
+      uid: `quote-${r.id}`,
       id: Number(r.id),
-      kind: 'estimate',
+      kind: 'quote',
       category: 'quotes',
-      documentNumber: r.estimate_number,
-      title: `Quotation ${r.estimate_number}`,
+      documentNumber: r.quote_number,
+      title: `Quotation ${r.quote_number}`,
       counterpartyName: r.customer_name,
       counterpartyId: Number(r.customer_id),
-      documentDate: r.estimate_date,
-      dueDate: r.expiry_date,
+      documentDate: String(r.created_at || '').slice(0, 10),
+      dueDate: r.valid_until,
       status: r.status,
       amount: toMoneyNumber(parseDecimal4(r.total)),
       balanceDue: null,
@@ -338,7 +339,7 @@ export async function listCompanyDocuments(
       journalTxnId: null,
       linkedInvoiceId: null,
       linkedInvoiceNumber: null,
-      canGenerateInvoice: r.status !== 'invoiced' && r.status !== 'rejected',
+      canGenerateInvoice: r.status !== 'converted' && r.status !== 'declined',
       notes: r.notes || '',
       source: 'postgres',
     });
@@ -970,6 +971,65 @@ export async function getDocumentPreviewPayload(
       },
       notes: e.notes || '',
       attachments: await fetchAttachmentsFor(['estimate', 'quote'], id),
+    };
+  }
+
+  if (kind === 'quote') {
+    const qRes = await tx.query<any>(
+      `SELECT q.*, c.company_name AS customer_name, c.email, c.phone, c.billing_address
+         FROM quotes q
+         JOIN customers c ON c.company_id = q.company_id AND c.id = q.customer_id
+        WHERE q.company_id = $1 AND q.id = $2 LIMIT 1`,
+      [companyId, id]
+    );
+    if (qRes.rows.length === 0) throw new AccountingError(404, 'Quote not found', 'NOT_FOUND');
+    const q = qRes.rows[0];
+    const verRes = await tx.query<any>(
+      `SELECT lines, subtotal::text, tax_rate::text, tax_amount::text, total::text
+         FROM quote_versions
+        WHERE company_id = $1 AND quote_id = $2 AND version_no = $3 LIMIT 1`,
+      [companyId, id, Number(q.current_version)]
+    );
+    const v = verRes.rows[0] || {};
+    const rawLines = Array.isArray(v.lines) ? v.lines : [];
+    const totalCostNum = toMoneyNumber(parseDecimal4(q.total_cost || 0));
+    const subtotalNum = toMoneyNumber(parseDecimal4(v.subtotal || q.total));
+    return {
+      kind: 'quote' as const,
+      id: Number(q.id),
+      documentNumber: q.quote_number,
+      title: 'QUOTATION',
+      status: q.status,
+      documentDate: String(q.created_at).slice(0, 10),
+      dueDate: q.valid_until ? String(q.valid_until).slice(0, 10) : null,
+      currencyCode: baseCurrency,
+      company: companyMeta,
+      counterparty: {
+        roleLabel: 'Prepared For',
+        id: Number(q.customer_id),
+        name: q.customer_name,
+        email: q.email || '',
+        phone: q.phone || '',
+        address: q.billing_address || '',
+      },
+      lines: rawLines.map((l: any) => ({
+        description: l.description,
+        quantity: Number(l.quantity),
+        rate: toMoneyNumber(parseDecimal4(l.rate)),
+        amount: toMoneyNumber(parseDecimal4(l.amount)),
+        unitCost: options.includeCosts ? toMoneyNumber(parseDecimal4(l.unitCost || 0)) : undefined,
+        taxable: Boolean(l.taxable),
+      })),
+      totals: {
+        subtotal: subtotalNum,
+        taxRate: Number(v.tax_rate || q.tax_rate || 0),
+        taxAmount: toMoneyNumber(parseDecimal4(v.tax_amount || 0)),
+        total: toMoneyNumber(parseDecimal4(v.total || q.total)),
+        totalCost: options.includeCosts ? totalCostNum : undefined,
+        grossProfit: options.includeCosts ? Math.round((subtotalNum - totalCostNum) * 100) / 100 : undefined,
+      },
+      notes: q.notes || '',
+      attachments: await fetchAttachmentsFor(['quote', 'estimate'], id),
     };
   }
 

@@ -3329,7 +3329,7 @@ function buildAgingBuckets(invoices: AgingInvoiceRow[], unapplied4: bigint, asOf
   };
 }
 
-async function getCustomerAgingBuckets(
+export async function getCustomerAgingBuckets(
   tx: Transaction,
   companyId: number,
   customerId: number,

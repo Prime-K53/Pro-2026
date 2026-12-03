@@ -24,7 +24,11 @@ export const CustomerStatementModal: React.FC<CustomerStatementModalProps> = (pr
   const onClose = props.onClose || (() => setIsStatementOpen(false));
 
   const [selectedCustId, setSelectedCustId] = useState<string>(customers[0]?.id || '');
-  const [statementDate, setStatementDate] = useState(new Date().toISOString().split('T')[0]);
+  const today = new Date().toISOString().split('T')[0];
+  const [statementDate, setStatementDate] = useState(today);
+  const [periodStart, setPeriodStart] = useState(`${today.slice(0, 7)}-01`);
+  const [periodEnd, setPeriodEnd] = useState(today);
+  const [drill, setDrill] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -43,33 +47,36 @@ export const CustomerStatementModal: React.FC<CustomerStatementModalProps> = (pr
   const customer = customers.find(c => c.id === selectedCustId) || customers[0];
   const customerInvoices = invoices.filter(i => i.customerId === customer?.id && String((i as any).status) !== 'voided');
   const totalBalance = customer?.balance || 0;
+  const asOf = periodEnd || statementDate;
+  const num = (v: any) => (typeof v === 'number' ? v : Number(v) || 0);
+  const dayDiff = (due: string) =>
+    Math.floor((new Date(`${asOf}T00:00:00`).getTime() - new Date(`${due}T00:00:00`).getTime()) / 86400000);
 
-  // Compute real aging from invoice due dates (not hardcoded percentages)
-  const asOfDate = new Date(statementDate);
-  const agingBuckets = {
-    current: 0,
-    d1_30: 0,
-    d31_60: 0,
-    d61_90: 0,
-    d90plus: 0,
+  const opening =
+    invoices.filter(i => i.customerId === customer?.id && i.date < periodStart).reduce((s, i) => s + num(i.total), 0);
+
+  const txns: Array<{ date: string; ref: string; desc: string; debit: number; credit: number }> = [];
+  invoices
+    .filter(i => i.customerId === customer?.id && i.date >= periodStart && i.date <= periodEnd)
+    .forEach(i => txns.push({ date: i.date, ref: i.invoiceNumber, desc: 'Invoice', debit: num(i.total), credit: 0 }));
+  txns.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const closing = opening + txns.reduce((s, t) => s + t.debit - t.credit, 0);
+
+  const agingBuckets: Record<string, { amount: number; invoices: Array<{ ref: string; due: string; outstanding: number; days: number }> }> = {
+    current: { amount: 0, invoices: [] },
+    d1_30: { amount: 0, invoices: [] },
+    d31_60: { amount: 0, invoices: [] },
+    d61_90: { amount: 0, invoices: [] },
+    d90plus: { amount: 0, invoices: [] },
   };
-
   for (const inv of customerInvoices) {
-    if (String(inv.status) === 'voided' || inv.balanceDue <= 0) continue;
-    const dueDate = new Date(inv.dueDate);
-    const daysPastDue = Math.floor((asOfDate.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24));
-    if (daysPastDue <= 0) {
-      agingBuckets.current += inv.balanceDue;
-    } else if (daysPastDue <= 30) {
-      agingBuckets.d1_30 += inv.balanceDue;
-    } else if (daysPastDue <= 60) {
-      agingBuckets.d31_60 += inv.balanceDue;
-    } else if (daysPastDue <= 90) {
-      agingBuckets.d61_90 += inv.balanceDue;
-    } else {
-      agingBuckets.d90plus += inv.balanceDue;
-    }
+    if (String(inv.status) === 'voided' || inv.balanceDue <= 0 || inv.date > asOf) continue;
+    const days = dayDiff(inv.dueDate);
+    const key = days <= 0 ? 'current' : days <= 30 ? 'd1_30' : days <= 60 ? 'd31_60' : days <= 90 ? 'd61_90' : 'd90plus';
+    agingBuckets[key].amount += inv.balanceDue;
+    agingBuckets[key].invoices.push({ ref: inv.invoiceNumber, due: inv.dueDate, outstanding: inv.balanceDue, days: Math.max(0, days) });
   }
+  const agingTotal = Object.values(agingBuckets).reduce((s, b) => s + b.amount, 0);
 
   return (
     <ModalShell open={isOpen} onClose={onClose} titleId="customer-statement-title" size="3xl">
@@ -186,7 +193,7 @@ export const CustomerStatementModal: React.FC<CustomerStatementModalProps> = (pr
             <div className="text-right">
               <div className="text-2xl font-black text-brand-800 tracking-wider">STATEMENT</div>
               <div className="font-mono text-body font-bold text-slate-700 mt-1">
-                Statement Date: {statementDate}
+                Period: {periodStart} → {periodEnd} · As of {asOf}
               </div>
               <div className="text-body text-slate-500">Account: #{customer.id.toUpperCase()}</div>
             </div>
@@ -232,56 +239,41 @@ export const CustomerStatementModal: React.FC<CustomerStatementModalProps> = (pr
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 font-mono text-body">
-                {customerInvoices.length === 0 ? (
+                <tr className="bg-slate-50">
+                  <td className="p-2 border-r">{periodStart}</td>
+                  <td className="p-2 border-r font-bold">—</td>
+                  <td className="p-2 border-r font-sans">Opening balance</td>
+                  <td className="p-2 text-right border-r">—</td>
+                  <td className="p-2 text-right border-r">—</td>
+                  <td className="p-2 text-right font-black">{formatCurrency(opening, currency)}</td>
+                  <td className="p-2 no-print" />
+                </tr>
+                {txns.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="p-4 text-center text-slate-400 font-sans">
-                      No statement activity for this customer.
-                    </td>
+                    <td colSpan={7} className="p-4 text-center text-slate-400 font-sans">No transactions in this period.</td>
                   </tr>
                 ) : (
-                  customerInvoices.map(inv => (
-                    <tr key={inv.id}>
-                      <td className="p-2 border-r">{inv.date}</td>
-                      <td className="p-2 border-r font-bold text-blue-700">{inv.invoiceNumber}</td>
-                      <td className="p-2 border-r font-sans truncate max-w-[200px]">
-                        {inv.notes || 'Industrial fabrication invoice'}
-                      </td>
-                      <td className="p-2 text-right border-r font-bold">{formatCurrency(inv.total, currency)}</td>
-                      <td className="p-2 text-right border-r text-emerald-700">
-                        -{formatCurrency(inv.amountPaid, currency)}
-                      </td>
-                      <td className="p-2 text-right font-black text-slate-900">
-                        {formatCurrency(inv.balanceDue, currency)}
-                      </td>
-                      <td className="p-2 text-right font-sans no-print">
-                        <RowActionMenu
-                          label={`Actions for ${inv.invoiceNumber}`}
-                          items={[
-                            {
-                              id: 'open-invoices',
-                              label: 'Open Invoices Center',
-                              icon: <ExternalLink className="w-3.5 h-3.5 text-blue-600" />,
-                              onClick: () => {
-                                setCurrentView('invoices');
-                                onClose();
-                              },
-                            },
-                            {
-                              id: 'copy-inv',
-                              label: 'Copy Invoice #',
-                              icon: <Copy className="w-3.5 h-3.5" />,
-                              dividerBefore: true,
-                              onClick: () => {
-                                navigator.clipboard?.writeText(inv.invoiceNumber);
-                                triggerShortcutNotice(`Copied ${inv.invoiceNumber}`);
-                              },
-                            },
-                          ]}
-                        />
-                      </td>
+                  txns.map((t, idx) => (
+                    <tr key={idx}>
+                      <td className="p-2 border-r">{t.date}</td>
+                      <td className="p-2 border-r font-bold text-blue-700">{t.ref}</td>
+                      <td className="p-2 border-r font-sans truncate max-w-[200px]">{t.desc}</td>
+                      <td className="p-2 text-right border-r font-bold">{t.debit ? formatCurrency(t.debit, currency) : '—'}</td>
+                      <td className="p-2 text-right border-r text-emerald-700">{t.credit ? `-${formatCurrency(t.credit, currency)}` : '—'}</td>
+                      <td className="p-2 text-right font-black text-slate-900">—</td>
+                      <td className="p-2 no-print" />
                     </tr>
                   ))
                 )}
+                <tr className="bg-slate-50">
+                  <td className="p-2 border-r">{periodEnd}</td>
+                  <td className="p-2 border-r font-bold">—</td>
+                  <td className="p-2 border-r font-sans">Closing balance</td>
+                  <td className="p-2 text-right border-r">—</td>
+                  <td className="p-2 text-right border-r">—</td>
+                  <td className="p-2 text-right font-black">{formatCurrency(closing, currency)}</td>
+                  <td className="p-2 no-print" />
+                </tr>
               </tbody>
             </table>
             </DataTableShell>
@@ -292,23 +284,44 @@ export const CustomerStatementModal: React.FC<CustomerStatementModalProps> = (pr
             <div className="bg-slate-100 p-2 font-bold text-2xs uppercase text-slate-700">
               Aging Analysis
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-300 text-center font-mono tabular-nums p-3">
-              <div className="py-1 sm:py-0">
-                <span className="text-2xs font-sans text-slate-600">Current</span>
-                <div className="font-bold mt-1">{formatCurrency(agingBuckets.current, currency)}</div>
+            <div className="grid grid-cols-2 sm:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-slate-300 text-center font-mono tabular-nums p-3">
+              {([
+                ['current', 'Current'],
+                ['d1_30', '1 - 30 Days'],
+                ['d31_60', '31 - 60 Days'],
+                ['d61_90', '61 - 90 Days'],
+                ['d90plus', '90+ Days'],
+              ] as const).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setDrill(drill === key ? null : key)}
+                  className={`py-1 sm:py-0 ${drill === key ? 'text-brand-700' : ''}`}
+                >
+                  <span className="text-2xs font-sans text-slate-600">{label}</span>
+                  <div className="font-bold mt-1">{formatCurrency(agingBuckets[key].amount, currency)}</div>
+                </button>
+              ))}
+            </div>
+            {drill && (
+              <div className="border-t border-slate-300 p-2 no-print">
+                <div className="text-2xs font-bold uppercase text-slate-500 mb-1">Invoices in {drill}</div>
+                {agingBuckets[drill].invoices.length === 0 ? (
+                  <div className="text-body text-slate-500">No invoices.</div>
+                ) : (
+                  <table className="w-full text-body font-mono">
+                    <thead><tr className="text-2xs text-slate-500"><th className="text-left">Invoice</th><th className="text-left">Due</th><th className="text-right">Outstanding</th><th className="text-right">Days</th></tr></thead>
+                    <tbody>
+                      {agingBuckets[drill].invoices.map(iv => (
+                        <tr key={iv.ref}><td className="text-left">{iv.ref}</td><td className="text-left">{iv.due}</td><td className="text-right">{formatCurrency(iv.outstanding, currency)}</td><td className="text-right">{iv.days}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
               </div>
-              <div className="py-1 sm:py-0">
-                <span className="text-2xs font-sans text-slate-600">1 - 30 Days</span>
-                <div className="font-bold mt-1">{formatCurrency(agingBuckets.d1_30, currency)}</div>
-              </div>
-              <div className="py-1 sm:py-0">
-                <span className="text-2xs font-sans text-slate-600">31 - 60 Days</span>
-                <div className="font-bold mt-1">{formatCurrency(agingBuckets.d31_60, currency)}</div>
-              </div>
-              <div className="py-1 sm:py-0">
-                <span className="text-2xs font-sans text-slate-600">60+ Days</span>
-                <div className="font-bold mt-1 text-slate-700">{formatCurrency(agingBuckets.d61_90 + agingBuckets.d90plus, currency)}</div>
-              </div>
+            )}
+            <div className="border-t border-slate-300 p-2 text-right font-bold text-body">
+              Total Receivables: {formatCurrency(agingTotal, currency)}
             </div>
           </div>
 

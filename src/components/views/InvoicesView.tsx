@@ -832,11 +832,10 @@ export const InvoicesView: React.FC = () => {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const [invList, pmtList, cmList, estResp, recList, commResp, custList, invItems, acctList, arAging] = await Promise.all([
+      const [invList, pmtList, cmList, recList, commResp, custList, invItems, acctList, arAging] = await Promise.all([
         commercialApi.listInvoices(),
         commercialApi.listPayments(),
         commercialApi.listCreditMemos(),
-        commercialApi.listEstimates(),
         commercialApi.listRecurringInvoices(),
         commercialApi.getCommunications(),
         commercialApi.listCustomers(),
@@ -847,8 +846,6 @@ export const InvoicesView: React.FC = () => {
       setInvoices(invList);
       setPayments(pmtList);
       setCreditMemos(cmList);
-      setEstimates(estResp.estimates || []);
-      setCostDetailsIncluded(Boolean(estResp.costDetailsIncluded));
       setRecurringList(recList);
       setAging(arAging);
       setComms({
@@ -950,12 +947,7 @@ export const InvoicesView: React.FC = () => {
       icon: <Scissors className="h-3.5 w-3.5" strokeWidth={1.75} />,
       badge: creditMemos.length,
     },
-    {
-      id: 'estimates',
-      label: 'Estimates',
-      icon: <FileCheck2 className="h-3.5 w-3.5" strokeWidth={1.75} />,
-      badge: estimates.length,
-    },
+
     {
       id: 'recurring',
       label: 'Recurring',
@@ -1011,16 +1003,7 @@ export const InvoicesView: React.FC = () => {
         taxable: l.taxable,
       }));
 
-      if (docMode === 'estimate') {
-        const est = await commercialApi.createEstimate({
-          customerId: docCustomerId,
-          estimateDate: docDate,
-          taxRate: docTaxRate || '0',
-          notes: docNotes || undefined,
-          lines: payloadLines,
-        });
-        triggerShortcutNotice(`Created Estimate ${est.estimateNumber}`);
-        setActiveTab('estimates');
+      if (false) {
       } else {
         const inv = await commercialApi.createInvoice({
           customerId: docCustomerId,

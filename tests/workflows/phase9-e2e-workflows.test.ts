@@ -536,21 +536,21 @@ async function main() {
     // WORKFLOW 1 & 4: SALES QUOTE -> APPROVAL -> JOB -> BUDGET -> PARTIAL OPS/QC/DELIVERY -> DUPLICATE-SAFE INVOICING -> PROFITABILITY
     // =========================================================================
     await runTest('Workflows 1 & 4: Sales -> Production -> Profitability', 'Quotation -> Approve -> Job -> Budget -> Partial Ops/Finishing/QC/Delivery -> Duplicate-Safe Invoices -> Real Profit', async () => {
-      // Create Sales Quotation (Estimate)
-      const estRes = await adminClient.request('POST', '/api/estimates', {
+      // Create Sales Quotation (Quote)
+      const estRes = await adminClient.request('POST', '/api/quotes', {
         body: {
           customerId,
-          estimateDate: '2026-11-21',
+          title: 'Syllabus Booklets (100 Copies)',
           taxRate: 0,
           notes: '100 Printed Syllabus Booklets (10pp Duplex)',
-          lines: [{ description: 'Syllabus Booklets (100 copies)', quantity: 100, unitCost: 3.1, rate: 35, taxable: false }],
+          lines: [{ description: 'Syllabus Booklets (100 copies)', quantity: 100, rate: 35, unitCost: 3.1 }],
         },
       });
       assert.equal(estRes.status, 201);
-      const estId = estRes.json.estimate.id;
+      const estId = estRes.json.quote.id;
 
       // Attempting job creation BEFORE quotation approval -> 409 ESTIMATE_NOT_APPROVED
-      const blockedJob = await adminClient.request('POST', `/api/estimates/${estId}/create-job`, {
+      const blockedJob = await adminClient.request('POST', `/api/quotes/${estId}/create-job`, {
         body: {
           jobType: 'printed_product',
           machineId,
@@ -566,8 +566,8 @@ async function main() {
       assert.equal(blockedJob.json.code, 'ESTIMATE_NOT_APPROVED');
 
       // Approve quotation & create printing job
-      assert.equal((await adminClient.request('POST', `/api/estimates/${estId}/approve`, { body: { note: 'Principal signed PO' } })).status, 200);
-      const jobRes = await adminClient.request('POST', `/api/estimates/${estId}/create-job`, {
+      assert.equal((await adminClient.request('POST', `/api/quotes/${estId}/approve`, { body: { note: 'Principal signed PO' } })).status, 200);
+      const jobRes = await adminClient.request('POST', `/api/quotes/${estId}/create-job`, {
         body: {
           jobType: 'printed_product',
           machineId,

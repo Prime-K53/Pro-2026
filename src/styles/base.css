@@ -4,26 +4,30 @@
 @layer base {
   html {
     color-scheme: light;
-    background-color: #f5f7fa;
+    background-color: #F3F0EC;
     background-image:
-      radial-gradient(58rem 30rem at 8% -12rem, rgb(0 104 201 / 0.07), transparent 65%),
-      radial-gradient(48rem 26rem at 96% -6rem, rgb(99 102 241 / 0.05), transparent 62%);
+      radial-gradient(ellipse 80% 60% at 10% 20%, rgba(31, 133, 119, 0.06), transparent 60%),
+      radial-gradient(ellipse 60% 80% at 90% 80%, rgba(217, 154, 63, 0.05), transparent 60%),
+      radial-gradient(ellipse 100% 100% at 50% 50%, rgba(254, 253, 251, 1), rgba(243, 240, 236, 1));
     background-attachment: fixed;
   }
 
   html.dark {
     color-scheme: dark;
-    background-color: #070b12;
+    background-color: #151922;
     background-image:
-      radial-gradient(58rem 30rem at 8% -12rem, rgb(0 134 255 / 0.16), transparent 65%),
-      radial-gradient(48rem 26rem at 96% -6rem, rgb(99 102 241 / 0.10), transparent 62%);
+      radial-gradient(ellipse 80% 60% at 10% 20%, rgba(42, 161, 143, 0.10), transparent 60%),
+      radial-gradient(ellipse 60% 80% at 90% 80%, rgba(217, 154, 63, 0.05), transparent 60%);
   }
 
   body {
     font-family: var(--font-sans);
+    font-size: 13.5px;
+    line-height: 1.45;
+    font-weight: 400;
+    color: var(--color-fg);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11", "ss01";
     background-color: transparent;
   }
 
@@ -34,6 +38,11 @@
 
   h1, h2, h3 {
     text-wrap: balance;
+    font-weight: 600;
+  }
+
+  h4, h5, h6 {
+    font-weight: 600;
   }
 
   .skip-link {
@@ -93,15 +102,11 @@
 
   /* The workspace canvas sits inside the ink frame. */
   .app-canvas {
-    background:
-      radial-gradient(44rem 24rem at 18% 0%, rgb(0 104 201 / 0.05), transparent 60%),
-      #f5f7fa;
+    background: var(--color-canvas-ambient), var(--color-canvas);
   }
 
   .dark .app-canvas {
-    background:
-      radial-gradient(44rem 24rem at 18% 0%, rgb(0 134 255 / 0.10), transparent 60%),
-      #070b12;
+    background: var(--color-canvas-ambient), var(--color-canvas);
   }
 }
 

@@ -1,11 +1,20 @@
 import { requestJson } from './http';
 
 export interface ApiQuoteLine {
+  /** Inventory item this line quotes. Null for free-text lines. */
+  itemId?: number | null;
   description: string;
   quantity: string;
   rate: string;
   amount: string;
 }
+
+export type QuoteLinePayload = {
+  itemId?: number | null;
+  description: string;
+  quantity: string | number;
+  rate: string | number;
+};
 
 export interface ApiQuoteVersion {
   id: number;
@@ -53,7 +62,7 @@ export const quoteApi = {
     validUntil?: string | null;
     notes?: string | null;
     taxRate?: number | null;
-    lines: Array<{ description: string; quantity: string | number; rate: string | number }>;
+    lines: QuoteLinePayload[];
   }): Promise<ApiQuoteDetail> {
     return requestJson<ApiQuoteDetail>('/api/quotes', {
       method: 'POST',
@@ -64,7 +73,7 @@ export const quoteApi = {
   async addVersion(
     id: number,
     payload: {
-      lines: Array<{ description: string; quantity: string | number; rate: string | number }>;
+      lines: QuoteLinePayload[];
       notes?: string | null;
       taxRate?: number | null;
     }
@@ -73,6 +82,9 @@ export const quoteApi = {
   },
   async setStatus(id: number, status: string): Promise<ApiQuoteDetail> {
     return requestJson<ApiQuoteDetail>(`/api/quotes/${id}/status`, { method: 'POST', body: JSON.stringify({ status }) });
+  },
+  async approve(id: number): Promise<ApiQuoteDetail> {
+    return requestJson<ApiQuoteDetail>(`/api/quotes/${id}/approve`, { method: 'POST' });
   },
   async convert(id: number): Promise<{ quote: ApiQuote; invoice: any }> {
     return requestJson<{ quote: ApiQuote; invoice: any }>(`/api/quotes/${id}/convert`, {

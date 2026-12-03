@@ -984,20 +984,20 @@ export const BillsView: React.FC = () => {
         actions={
           canWrite ? (
             <>
-              <Button variant="secondary" size="sm" onClick={() => setIsReqModalOpen(true)}>
-                <ClipboardList className="h-3.5 w-3.5" /> New Requisition
+              <Button variant="secondary" size="sm" icon={<ClipboardList className="h-3.5 w-3.5" />} onClick={() => setIsReqModalOpen(true)}>
+                New Requisition
               </Button>
-              <Button variant="secondary" size="sm" onClick={() => setIsPoModalOpen(true)}>
-                <FilePlus className="h-3.5 w-3.5" /> New PO
+              <Button variant="secondary" size="sm" icon={<FilePlus className="h-3.5 w-3.5" />} onClick={() => setIsPoModalOpen(true)}>
+                New PO
               </Button>
-              <Button variant="emerald" size="sm" onClick={() => openPayModalForBill()}>
-                <DollarSign className="h-3.5 w-3.5" /> Pay Bills
+              <Button variant="emerald" size="sm" icon={<DollarSign className="h-3.5 w-3.5" />} onClick={() => openPayModalForBill()}>
+                Pay Bills
               </Button>
-              <Button variant="secondary" size="sm" onClick={() => setIsBatchPayModalOpen(true)}>
-                <Banknote className="h-3.5 w-3.5" /> Batch Payment Run
+              <Button variant="secondary" size="sm" icon={<Banknote className="h-3.5 w-3.5" />} onClick={() => setIsBatchPayModalOpen(true)}>
+                Batch Payment Run
               </Button>
-              <Button variant="primary" size="sm" onClick={() => setIsBillModalOpen(true)}>
-                <Plus className="h-3.5 w-3.5" /> Enter Bill
+              <Button variant="primary" size="sm" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => setIsBillModalOpen(true)}>
+                Enter Bill
               </Button>
             </>
           ) : undefined

@@ -311,12 +311,13 @@ export async function createPrintingJob(
   if (input.salesEstimateId) {
     const estRes = await tx.query<{
       id: number;
-      estimate_number: string;
+      quote_number: string;
       customer_id: number;
       status: string;
+      total: string;
     }>(
-      `SELECT id, estimate_number, customer_id, status
-         FROM estimates
+      `SELECT id, quote_number, customer_id, status, total::text
+         FROM quotes
         WHERE company_id = $1 AND id = $2
         FOR UPDATE`,
       [companyId, Number(input.salesEstimateId)]
@@ -326,7 +327,7 @@ export async function createPrintingJob(
     if (est.status !== 'accepted') {
       throw new AccountingError(
         409,
-        `Estimate ${est.estimate_number} must be approved ('accepted') before job creation (current: '${est.status}')`,
+        `Estimate ${est.quote_number} must be approved ('accepted') before job creation (current: '${est.status}')`,
         'ESTIMATE_NOT_APPROVED'
       );
     }
@@ -684,43 +685,46 @@ export async function createPrintingJob(
   return { job, idempotentReplay: false };
 }
 
-export async function createPrintingJobFromEstimate(
+export async function createPrintingJobFromQuote(
   tx: Transaction,
   companyId: number,
   actor: ActorContext,
-  estimateId: number,
+  quoteId: number,
   input: Omit<CreatePrintingJobInput, 'salesEstimateId'>
 ) {
-  const estRes = await tx.query<{
+  const qRes = await tx.query<{
     id: number;
-    estimate_number: string;
+    quote_number: string;
     customer_id: number;
-    subtotal: string;
+    total: string;
     status: string;
   }>(
-    `SELECT id, estimate_number, customer_id, subtotal::text, status
-       FROM estimates
+    `SELECT id, quote_number, customer_id, total::text, status
+       FROM quotes
       WHERE company_id = $1 AND id = $2
       FOR UPDATE`,
-    [companyId, estimateId]
+    [companyId, quoteId]
   );
-  if (estRes.rows.length === 0) throw new AccountingError(404, 'Sales estimate not found');
-  const est = estRes.rows[0];
-  if (est.status !== 'accepted') {
+  if (qRes.rows.length === 0) throw new AccountingError(404, 'Quotation not found');
+  const q = qRes.rows[0];
+  if (q.status !== 'accepted') {
     throw new AccountingError(
       409,
-      `Quotation ${est.estimate_number} cannot create a production job until approved (status: '${est.status}')`,
+      `Quotation ${q.quote_number} cannot create a production job until approved (status: '${q.status}')`,
       'ESTIMATE_NOT_APPROVED'
     );
   }
 
   return createPrintingJob(tx, companyId, actor, {
     ...input,
-    salesEstimateId: estimateId,
-    customerId: input.customerId ?? Number(est.customer_id),
-    manualSellingPrice: input.manualSellingPrice ?? est.subtotal,
+    salesEstimateId: quoteId,
+    customerId: input.customerId ?? Number(q.customer_id),
+    manualSellingPrice: input.manualSellingPrice ?? q.total,
   });
 }
+
+// Backwards-compatible alias for callers still using the legacy name.
+export const createPrintingJobFromEstimate = createPrintingJobFromQuote;
 
 // ============================================================================
 // BUDGET APPROVAL

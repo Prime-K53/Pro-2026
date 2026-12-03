@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -144,7 +144,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       ) : (
         icon
       )}
-      <span>{loading && loadingLabel ? loadingLabel : children}</span>
+      <span className="inline-flex items-center gap-1.5">{loading && loadingLabel ? loadingLabel : children}</span>
       {!loading && iconRight}
     </button>
   )
@@ -377,12 +377,60 @@ const TONE_ICON_TILE: Record<'neutral' | 'blue' | 'emerald' | 'amber' | 'rose', 
   rose: 'bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300',
 };
 
-const TONE_WASH: Record<'neutral' | 'blue' | 'emerald' | 'amber' | 'rose', string> = {
-  neutral: 'bg-slate-400/10',
-  blue: 'bg-brand-400/10',
-  emerald: 'bg-emerald-400/10',
-  amber: 'bg-amber-400/10',
-  rose: 'bg-rose-400/10',
+const TONE_TEXT: Record<'neutral' | 'blue' | 'emerald' | 'amber' | 'rose', string> = {
+  neutral: 'text-slate-500 dark:text-slate-400',
+  blue: 'text-brand-600 dark:text-brand-400',
+  emerald: 'text-emerald-600 dark:text-emerald-400',
+  amber: 'text-amber-600 dark:text-amber-400',
+  rose: 'text-rose-600 dark:text-rose-400',
+};
+
+const TONE_FILL: Record<'neutral' | 'blue' | 'emerald' | 'amber' | 'rose', string> = {
+  neutral: 'bg-slate-400 dark:bg-slate-500',
+  blue: 'bg-brand-600 dark:bg-brand-400',
+  emerald: 'bg-emerald-600 dark:bg-emerald-400',
+  amber: 'bg-amber-500 dark:bg-amber-400',
+  rose: 'bg-rose-600 dark:bg-rose-400',
+};
+
+/** Lightweight SVG sparkline matching PrimeERPsystem's frosted KPI sparklines. */
+const KpiSparkline: React.FC<{
+  data?: number[];
+  tone?: 'neutral' | 'blue' | 'emerald' | 'amber' | 'rose';
+}> = ({ data, tone = 'blue' }) => {
+  const reactId = useId();
+  if (!data || data.length < 2) return null;
+  const width = 120;
+  const height = 28;
+  const padY = 3;
+  const min = Math.min(...data);
+  const max = Math.max(...data);
+  const range = max - min;
+
+  const coords = data.map((val, idx) => {
+    const x = (idx / (data.length - 1)) * width;
+    const y = range === 0 ? height / 2 : height - padY - ((val - min) / range) * (height - padY * 2);
+    return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)) };
+  });
+
+  const linePath = coords.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`).join(' ');
+  const areaPath = `${linePath} L${width},${height} L0,${height} Z`;
+  const gradId = `kpi-spark-${reactId.replace(/[:]/g, '')}`;
+
+  return (
+    <div className={`w-full pt-0.5 ${TONE_TEXT[tone]}`} aria-hidden="true">
+      <svg viewBox={`0 0 ${width} ${height}`} className="h-[28px] w-full overflow-visible">
+        <defs>
+          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="currentColor" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path d={areaPath} fill={`url(#${gradId})`} />
+        <path d={linePath} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </div>
+  );
 };
 
 export const MetricTile: React.FC<{
@@ -392,39 +440,95 @@ export const MetricTile: React.FC<{
   icon?: React.ReactNode;
   tone?: 'neutral' | 'blue' | 'emerald' | 'amber' | 'rose';
   compact?: boolean;
-}> = ({ label, value, hint, icon, tone = 'neutral', compact = false }) => {
+  variant?: 'default' | 'dashboard';
+  trend?: React.ReactNode;
+  sparkData?: number[];
+  progressPct?: number;
+  footer?: React.ReactNode;
+}> = ({
+  label,
+  value,
+  hint,
+  icon,
+  tone = 'neutral',
+  compact = false,
+  variant = 'default',
+  trend,
+  sparkData,
+  progressPct,
+  footer,
+}) => {
+  if (variant === 'dashboard') {
+    return (
+      <div className={`kpi-card kpi-card--${tone}`}>
+        <div className="flex items-center justify-between gap-3">
+          <span className="kpi-card-label">{label}</span>
+          {icon && (
+            <span
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${TONE_ICON_TILE[tone]}`}
+              aria-hidden="true"
+            >
+              {icon}
+            </span>
+          )}
+        </div>
+
+        <div className="kpi-card-value">{value}</div>
+
+        {typeof progressPct === 'number' && (
+          <div className="kpi-progress-track" aria-hidden="true">
+            <div
+              className={`kpi-progress-fill ${TONE_FILL[tone]}`}
+              style={{ width: `${Math.max(4, Math.min(100, progressPct))}%` }}
+            />
+          </div>
+        )}
+
+        {sparkData && sparkData.length > 1 && <KpiSparkline data={sparkData} tone={tone} />}
+
+        {(hint || trend) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] leading-snug text-slate-600 dark:text-slate-400">
+            {hint && <span className="min-w-0 truncate">{hint}</span>}
+            {trend && <span className="shrink-0">{trend}</span>}
+          </div>
+        )}
+
+        {footer && (
+          <>
+            <div className="kpi-divider" />
+            <div className="space-y-1">{footer}</div>
+          </>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div
       className={`surface flex items-center justify-between gap-3 ${
-        compact ? 'p-3.5' : 'surface-hover relative min-h-[128px] overflow-hidden p-5'
+        compact ? 'p-3.5' : 'surface-hover relative min-h-[116px] p-4'
       }`}
     >
-      {!compact && (
-        <span
-          className={`pointer-events-none absolute -top-12 -right-10 h-32 w-32 rounded-full ${TONE_WASH[tone]}`}
-          aria-hidden="true"
-        />
-      )}
       <div className="relative min-w-0">
         <div
           className={`font-semibold text-slate-500 dark:text-slate-400 ${
-            compact ? 'text-2xs uppercase tracking-wider' : 'text-[11px] font-bold uppercase tracking-[0.08em]'
+            compact ? 'text-2xs uppercase tracking-wider' : 'text-[11px] font-bold uppercase tracking-[0.06em]'
           }`}
         >
           {label}
         </div>
         <div
-          className={`mt-2 font-mono font-bold tabular-nums ${compact ? 'text-base' : 'text-[27px] leading-none tracking-[-0.03em]'} ${TONE_VALUE[tone]}`}
+          className={`mt-1.5 font-mono font-bold tabular-nums ${compact ? 'text-base' : 'text-[24px] leading-none tracking-[-0.025em]'} ${TONE_VALUE[tone]}`}
         >
           {value}
         </div>
         {hint && (
-          <div className="mt-2 text-2xs text-slate-500 dark:text-slate-400">{hint}</div>
+          <div className="mt-1.5 text-2xs text-slate-500 dark:text-slate-400">{hint}</div>
         )}
       </div>
       {icon && (
         <div
-          className={`relative flex shrink-0 items-center justify-center rounded-xl ${compact ? 'h-10 w-10' : 'h-11 w-11'} ${TONE_ICON_TILE[tone]}`}
+          className={`relative flex shrink-0 items-center justify-center rounded-xl ${compact ? 'h-9 w-9' : 'h-10 w-10'} ${TONE_ICON_TILE[tone]}`}
           aria-hidden="true"
         >
           {icon}
@@ -476,49 +580,64 @@ export const StatCard: React.FC<{
   tone?: 'neutral' | 'blue' | 'emerald' | 'amber' | 'rose';
   loading?: boolean;
   trend?: { direction: 'up' | 'down' | 'neutral'; value: string };
-}> = ({ label, value, hint, icon, tone = 'neutral', loading, trend }) => {
-  const trendBadge =
+  sparkData?: number[];
+  progressPct?: number;
+  footer?: React.ReactNode;
+}> = ({ label, value, hint, icon, tone = 'neutral', loading, trend, sparkData, progressPct, footer }) => {
+  const trendClass =
     trend && trend.direction !== 'neutral'
       ? trend.direction === 'up'
-        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-        : 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
-      : 'bg-slate-100 text-slate-700 dark:bg-white/[0.08] dark:text-slate-300';
+        ? 'kpi-trend-pill is-up'
+        : 'kpi-trend-pill is-down'
+      : 'kpi-trend-pill is-neutral';
 
   return (
-    <div className="surface surface-hover relative flex min-h-[136px] flex-col justify-between overflow-hidden p-5">
-      <span
-        className={`pointer-events-none absolute -top-14 -right-12 h-36 w-36 rounded-full ${TONE_WASH[tone]}`}
-        aria-hidden="true"
-      />
-      <div className="relative flex items-start justify-between gap-3">
-        <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">
-          {label}
-        </span>
+    <div className={`kpi-card kpi-card--${tone}`}>
+      <div className="flex items-center justify-between gap-3">
+        <span className="kpi-card-label">{label}</span>
         {icon && (
           <span
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${TONE_ICON_TILE[tone]}`}
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${TONE_ICON_TILE[tone]}`}
             aria-hidden="true"
           >
             {icon}
           </span>
         )}
       </div>
+
       {loading ? (
-        <div className="skeleton relative mt-3 h-8 w-32" aria-label="Loading metric" />
+        <div className="skeleton h-7 w-28" aria-label="Loading metric" />
       ) : (
-        <div className={`relative mt-2 font-mono text-[28px] font-bold leading-none tracking-[-0.03em] tabular-nums ${TONE_VALUE[tone]}`}>
-          {value}
+        <div className="kpi-card-value">{value}</div>
+      )}
+
+      {!loading && typeof progressPct === 'number' && (
+        <div className="kpi-progress-track" aria-hidden="true">
+          <div
+            className={`kpi-progress-fill ${TONE_FILL[tone]}`}
+            style={{ width: `${Math.max(4, Math.min(100, progressPct))}%` }}
+          />
         </div>
       )}
+
+      {!loading && sparkData && sparkData.length > 1 && <KpiSparkline data={sparkData} tone={tone} />}
+
       {(hint || trend) && (
-        <div className="relative mt-3 flex min-h-[18px] flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5 text-2xs text-slate-500 dark:border-white/[0.06] dark:text-slate-400">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] leading-snug text-slate-600 dark:text-slate-400">
+          {hint && <span className="min-w-0 truncate">{hint}</span>}
           {trend && trend.direction !== 'neutral' && (
-            <span className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-2xs font-semibold ${trendBadge}`}>
+            <span className={trendClass}>
               {trend.direction === 'up' ? '▲' : '▼'} {trend.value}
             </span>
           )}
-          {hint}
         </div>
+      )}
+
+      {footer && (
+        <>
+          <div className="kpi-divider" />
+          <div className="space-y-1">{footer}</div>
+        </>
       )}
     </div>
   );

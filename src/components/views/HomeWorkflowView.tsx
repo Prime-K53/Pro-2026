@@ -1,17 +1,23 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useAccounting } from '../../context/AccountingContext';
+import { useAuth } from '../../context/AuthContext';
 import { STOCKED_ITEM_TYPES } from '../../types/accounting';
+import type { HeaderActionId } from '../../config/navigation';
 import { formatCurrency } from '../../utils/currency';
-import { Button, MetricTile, PageHeader, PageShell, Panel } from '../common/ui';
+import { Button, MetricTile, PageShell, Panel } from '../common/ui';
+import { WelcomeBand } from '../dashboard/WelcomeBand';
+import { AlertsPanel } from '../dashboard/AlertsPanel';
+import { QuickActionsPanel } from '../dashboard/QuickActionsPanel';
+import { WorkflowStepper, type WorkflowStage } from '../dashboard/WorkflowStepper';
+import { SalesOverviewChart } from '../charts/SalesOverviewChart';
 import {
-  AlertTriangle,
-  ArrowUpRight,
   Banknote,
   BarChart3,
   BookOpen,
   Building2,
   Calculator,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   Clock,
   CreditCard,
@@ -26,7 +32,6 @@ import {
   Printer,
   Receipt,
   Scale,
-  Sparkles,
   Users,
 } from 'lucide-react';
 
@@ -190,6 +195,8 @@ export const HomeWorkflowView: React.FC = () => {
     setIsPayBillsOpen,
     setIsWriteCheckOpen,
     setIsOcrScannerOpen,
+    setIsPosModalOpen,
+    setIsJournalEntryOpen,
     invoices,
     bills,
     accounts,
@@ -199,205 +206,323 @@ export const HomeWorkflowView: React.FC = () => {
     examPapers,
     printingContracts,
     companyProfile,
+    financialData,
+    refreshFinancialData,
   } = useAccounting();
+  const { user } = useAuth();
   const currency = companyProfile.currency || 'K';
+  const [showFlowMap, setShowFlowMap] = useState(false);
 
+  const todayKey = new Date().toISOString().slice(0, 10);
   const unpaidInvoices = invoices.filter(i => i.balanceDue > 0);
+  const overdueInvoicesCount = unpaidInvoices.filter(i => i.dueDate && i.dueDate < todayKey).length;
   const totalAr = unpaidInvoices.reduce((sum, i) => sum + i.balanceDue, 0);
 
   const unpaidBills = bills.filter(b => b.balanceDue > 0);
+  const overdueBillsCount = unpaidBills.filter(b => b.dueDate && b.dueDate < todayKey).length;
   const totalAp = unpaidBills.reduce((sum, b) => sum + b.balanceDue, 0);
 
   const lowStockCount = inventoryItems.filter(
     i => STOCKED_ITEM_TYPES.includes(i.type) && i.onHand <= i.reorderPoint
   ).length;
   const readyExamsCount = examPapers.filter(p => p.status === 'completed').length;
+  const deliveredExamsCount = examPapers.filter(p => p.status === 'delivered').length;
+  const postedInvoicesCount = invoices.filter(i => i.status === 'paid').length;
   const activeContractsCount = printingContracts.filter(c => c.status === 'active').length;
 
-  const today = new Date().toISOString().slice(0, 10);
-  const overdueInvoices = unpaidInvoices.filter(i => i.dueDate && i.dueDate < today);
-  const overdueBills = unpaidBills.filter(b => b.dueDate && b.dueDate < today);
-  const overdueInvoiceValue = overdueInvoices.reduce((sum, i) => sum + i.balanceDue, 0);
-  const overdueBillValue = overdueBills.reduce((sum, b) => sum + b.balanceDue, 0);
+  const bankAccounts = accounts.filter(a => a.type === 'Bank');
+  const operatingAccount = accounts.find(a => a.id === companyProfile.defaultBankAccountId);
+  const cashOnHand = operatingAccount ? operatingAccount.balance : 0;
+  const totalBankBalances = bankAccounts.reduce((sum, a) => sum + (Number(a.balance) || 0), 0);
 
-  const attentionItems = [
+  const build7DaySpark = <T,>(items: T[], getDate: (item: T) => string | undefined, getValue: (item: T) => number): number[] | undefined => {
+    const now = new Date();
+    const series: number[] = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now);
+      d.setDate(now.getDate() - i);
+      const prefix = d.toISOString().slice(0, 10);
+      const total = items.reduce((s, item) => {
+        const raw = getDate(item);
+        return raw && raw.startsWith(prefix) ? s + getValue(item) : s;
+      }, 0);
+      series.push(total);
+    }
+    return series.some(v => v > 0) ? series : undefined;
+  };
+
+  const arSpark = build7DaySpark(unpaidInvoices, i => i.date, i => Number(i.balanceDue) || 0);
+  const apSpark = build7DaySpark(unpaidBills, b => b.date, b => Number(b.balanceDue) || 0);
+
+  const financialStates = Object.values(financialData);
+  const lastLoadedAt = financialStates.reduce<string | null>((acc, d) => {
+    if (!d.loadedAt) return acc;
+    return !acc || d.loadedAt > acc ? d.loadedAt : acc;
+  }, null);
+  const isSyncing = financialStates.some(d => d.status === 'loading');
+
+  const runAction = (action: HeaderActionId) => {
+    switch (action) {
+      case 'activities.pos':
+        setIsPosModalOpen(true);
+        return;
+      case 'activities.invoice':
+        setIsNewInvoiceOpen(true);
+        return;
+      case 'activities.receive-payment':
+        setIsReceivePaymentOpen(true);
+        return;
+      case 'activities.enter-bill':
+        setIsEnterBillOpen(true);
+        return;
+      case 'activities.write-check':
+        setIsWriteCheckOpen(true);
+        return;
+      case 'activities.payroll':
+        setCurrentView('payroll');
+        return;
+      case 'ai.ocr':
+        setIsOcrScannerOpen(true);
+        return;
+      case 'banking.reconcile':
+        setCurrentView('reconciliation');
+        return;
+      case 'edit.journal':
+        setIsJournalEntryOpen(true);
+        return;
+      default:
+        return;
+    }
+  };
+
+  const workflowStages: WorkflowStage[] = [
     {
-      id: 'overdue-invoices',
-      label: 'Overdue receivables',
-      hint: 'Past due, still unpaid',
-      count: overdueInvoices.length,
-      amount: overdueInvoiceValue,
+      id: 'quote',
+      label: 'Quote',
+      count: quickPrintJobs.length,
+      state: quickPrintJobs.length > 0 ? 'active' : 'pending',
+      view: 'quick-print',
+      icon: Calculator,
+    },
+    {
+      id: 'invoice',
+      label: 'Invoice',
+      count: unpaidInvoices.length,
+      state: unpaidInvoices.length > 0 ? 'active' : 'pending',
       view: 'invoices',
-      icon: <FileText className="h-4 w-4" />,
-      tone: 'rose' as const,
+      icon: FileText,
     },
     {
-      id: 'overdue-bills',
-      label: 'Overdue payables',
-      hint: 'Past due supplier bills',
-      count: overdueBills.length,
-      amount: overdueBillValue,
-      view: 'bills',
-      icon: <Receipt className="h-4 w-4" />,
-      tone: 'amber' as const,
-    },
-    {
-      id: 'low-stock',
-      label: 'Low stock',
-      hint: 'At or below reorder point',
-      count: lowStockCount,
-      amount: 0,
-      view: 'inventory',
-      icon: <Package className="h-4 w-4" />,
-      tone: 'amber' as const,
-    },
-    {
-      id: 'ready-to-bill',
-      label: 'Ready to bill',
-      hint: 'Completed exam papers',
+      id: 'production',
+      label: 'Production Complete',
       count: readyExamsCount,
-      amount: 0,
+      state: readyExamsCount > 0 ? 'completed' : 'pending',
       view: 'examinations',
-      icon: <FileCheck2 className="h-4 w-4" />,
-      tone: 'emerald' as const,
+      icon: Printer,
+    },
+    {
+      id: 'delivery',
+      label: 'Delivery',
+      count: deliveredExamsCount,
+      state: deliveredExamsCount > 0 ? 'completed' : 'pending',
+      view: 'examinations',
+      icon: Package,
+    },
+    {
+      id: 'posted',
+      label: 'Invoice Posted',
+      count: postedInvoicesCount,
+      state: postedInvoicesCount > 0 ? 'completed' : 'pending',
+      view: 'invoices',
+      icon: FileCheck2,
     },
   ];
 
-  const ATTENTION_TONE: Record<'rose' | 'amber' | 'emerald', { tile: string; value: string; hover: string }> = {
-    rose: {
-      tile: 'bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300',
-      value: 'text-rose-700 dark:text-rose-300',
-      hover: 'hover:border-rose-300/80 dark:hover:border-rose-500/30',
-    },
-    amber: {
-      tile: 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300',
-      value: 'text-amber-700 dark:text-amber-300',
-      hover: 'hover:border-amber-300/80 dark:hover:border-amber-500/30',
-    },
-    emerald: {
-      tile: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300',
-      value: 'text-emerald-700 dark:text-emerald-300',
-      hover: 'hover:border-emerald-300/80 dark:hover:border-emerald-500/30',
-    },
-  };
-
-  const operatingAccount = accounts.find(a => a.id === companyProfile.defaultBankAccountId);
-  const cashOnHand = operatingAccount ? operatingAccount.balance : 0;
-
   return (
     <PageShell>
-      <PageHeader
-        title="Flow Navigator"
-        subtitle="Follow the money from job intake to financial statements — jump into any stage to create transactions, move stock, or reconcile the books."
-        icon={<GitMerge className="h-4.5 w-4.5" />}
-        actions={
-          <>
-            <Button size="sm" variant="secondary" icon={<Sparkles className="h-3.5 w-3.5" />} onClick={() => setIsOcrScannerOpen(true)}>
-              Receipt Scanner
-            </Button>
-            <Button size="sm" variant="secondary" icon={<BarChart3 className="h-3.5 w-3.5" />} onClick={() => setCurrentView('reports')}>
-              Reports (Alt+R)
-            </Button>
-            <Button size="sm" variant="primary" icon={<FileText className="h-3.5 w-3.5" />} onClick={() => setIsNewInvoiceOpen(true)}>
-              New Invoice (Alt+N)
-            </Button>
-          </>
-        }
+      <WelcomeBand
+        name={user?.displayName}
+        lastSyncedAt={lastLoadedAt}
+        syncing={isSyncing}
+        onSync={refreshFinancialData}
+        onOpenReports={() => setCurrentView('dashboard')}
       />
 
-      {/* KPI strip */}
+      {/* PrimeERP frosted KPI grid */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <button type="button" onClick={() => setCurrentView('banking')} className="text-left">
+        <button type="button" onClick={() => setCurrentView('banking')} className="block w-full rounded-[20px] text-left">
           <MetricTile
+            variant="dashboard"
             label="Operating Cash"
             value={formatCurrency(cashOnHand, currency)}
-            hint={operatingAccount ? `${operatingAccount.code} · ${operatingAccount.name}` : 'No default bank account'}
-            icon={<Landmark className="h-4.5 w-4.5" />}
+            hint={operatingAccount ? `${operatingAccount.code} · ${operatingAccount.name}` : 'Set default bank in Settings'}
+            icon={<Landmark className="h-4 w-4" />}
             tone="emerald"
+            trend={
+              <span className="kpi-trend-pill is-up">
+                {bankAccounts.length} Bank GL{bankAccounts.length === 1 ? '' : 's'}
+              </span>
+            }
+            footer={
+              <div className="kpi-meta-row">
+                <span>All Bank Accounts</span>
+                <span className="font-mono font-bold tabular-nums text-slate-800 dark:text-slate-100">
+                  {formatCurrency(totalBankBalances, currency)}
+                </span>
+              </div>
+            }
           />
         </button>
-        <button type="button" onClick={() => setCurrentView('invoices')} className="text-left">
+        <button type="button" onClick={() => setCurrentView('invoices')} className="block w-full rounded-[20px] text-left">
           <MetricTile
+            variant="dashboard"
             label="Open Receivables (A/R)"
             value={formatCurrency(totalAr, currency)}
-            hint={`${unpaidInvoices.length} unpaid customer invoice${unpaidInvoices.length === 1 ? '' : 's'}`}
-            icon={<FileText className="h-4.5 w-4.5" />}
+            hint={`${unpaidInvoices.length} unpaid invoice${unpaidInvoices.length === 1 ? '' : 's'}`}
+            icon={<FileText className="h-4 w-4" />}
             tone="blue"
+            sparkData={arSpark}
+            trend={
+              overdueInvoicesCount > 0 ? (
+                <span className="kpi-trend-pill is-down">{overdueInvoicesCount} overdue</span>
+              ) : (
+                <span className="kpi-trend-pill is-neutral">Current</span>
+              )
+            }
+            footer={
+              <div className="kpi-meta-row">
+                <span>Collected Invoices</span>
+                <span className="font-mono font-semibold tabular-nums text-slate-800 dark:text-slate-100">
+                  {postedInvoicesCount} paid
+                </span>
+              </div>
+            }
           />
         </button>
-        <button type="button" onClick={() => setCurrentView('bills')} className="text-left">
+        <button type="button" onClick={() => setCurrentView('bills')} className="block w-full rounded-[20px] text-left">
           <MetricTile
+            variant="dashboard"
             label="Open Payables (A/P)"
             value={formatCurrency(totalAp, currency)}
             hint={`${unpaidBills.length} pending supplier bill${unpaidBills.length === 1 ? '' : 's'}`}
-            icon={<Receipt className="h-4.5 w-4.5" />}
+            icon={<Receipt className="h-4 w-4" />}
             tone="rose"
+            sparkData={apSpark}
+            trend={
+              overdueBillsCount > 0 ? (
+                <span className="kpi-trend-pill is-down">{overdueBillsCount} due past</span>
+              ) : (
+                <span className="kpi-trend-pill is-neutral">On track</span>
+              )
+            }
+            footer={
+              <div className="kpi-meta-row">
+                <span>Net AR − AP Position</span>
+                <span className="font-mono font-semibold tabular-nums text-slate-800 dark:text-slate-100">
+                  {formatCurrency(totalAr - totalAp, currency, { showSign: true })}
+                </span>
+              </div>
+            }
           />
         </button>
-        <button type="button" onClick={() => setCurrentView('examinations')} className="text-left">
+        <button type="button" onClick={() => setCurrentView('examinations')} className="block w-full rounded-[20px] text-left">
           <MetricTile
+            variant="dashboard"
             label="Ready to Bill"
             value={readyExamsCount}
-            hint={`Exam papers completed · ${activeContractsCount} active contract${activeContractsCount === 1 ? '' : 's'}`}
-            icon={<FileCheck2 className="h-4.5 w-4.5" />}
+            hint="Completed exam papers awaiting invoice"
+            icon={<FileCheck2 className="h-4 w-4" />}
             tone="amber"
+            progressPct={
+              examPapers.length > 0 ? Math.round((readyExamsCount / examPapers.length) * 100) : 0
+            }
+            trend={
+              <span className="kpi-trend-pill is-neutral">
+                {deliveredExamsCount} delivered
+              </span>
+            }
+            footer={
+              <div className="kpi-meta-row">
+                <span>Active Contracts</span>
+                <span className="font-mono font-semibold tabular-nums text-slate-800 dark:text-slate-100">
+                  {activeContractsCount} in force
+                </span>
+              </div>
+            }
           />
         </button>
       </div>
 
-      {/* Actionable exceptions — surfaced before the stage-by-stage flows. */}
-      <Panel
-        title="Needs attention"
-        description="Open exceptions worth a decision today. Select one to jump straight into the module that clears it."
-        icon={<AlertTriangle className="h-4 w-4" />}
-        bodyClassName="p-3"
-      >
-        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-          {attentionItems.map(item => {
-            const tone = ATTENTION_TONE[item.tone];
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setCurrentView(item.view)}
-                className={`group flex items-center gap-3 rounded-xl border border-slate-200/80 bg-white p-3 text-left transition-colors hover:bg-slate-50/70 dark:border-white/10 dark:bg-slate-900 dark:hover:bg-white/[0.04] ${tone.hover}`}
-              >
-                <span
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${tone.tile}`}
-                  aria-hidden="true"
-                >
-                  {item.icon}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                    {item.label}
-                  </span>
-                  <span className="mt-0.5 flex items-baseline gap-1.5">
-                    <span className={`font-mono text-lg font-bold tabular-nums ${item.count > 0 ? tone.value : 'text-slate-400 dark:text-slate-500'}`}>
-                      {item.count}
+      {/* Alerts (7) + Quick Actions (5) */}
+      <div className="dashboard-grid dashboard-grid-alerts">
+        <AlertsPanel onNavigate={setCurrentView} currency={currency} />
+        <QuickActionsPanel onAction={runAction} />
+      </div>
+
+      {/* Business workflow stepper (full width) */}
+      <WorkflowStepper stages={workflowStages} onNavigate={setCurrentView} />
+
+      {/* Sales overview (8) + Operational Launchpad (4) */}
+      <div className="dashboard-grid dashboard-grid-analytics">
+        <SalesOverviewChart currency={currency} onOpenReport={() => setCurrentView('reports')} className="h-full" />
+
+        <section className="surface dashboard-panel h-full" aria-label="Operational shortcuts">
+          <div className="dashboard-panel-header">
+            <div className="flex items-center gap-2">
+              <GitMerge className="h-4 w-4 text-brand-600 dark:text-brand-400" aria-hidden="true" />
+              <h2 className="section-title">Module Launchpad</h2>
+            </div>
+            <span className="dashboard-panel-meta">{activeContractsCount} contracts</span>
+          </div>
+
+          <div className="dashboard-panel-body flex flex-1 flex-col justify-between gap-3">
+            <div className="alerts-list p-0">
+              {[
+                { label: 'Customer Center', meta: `${unpaidInvoices.length} open A/R`, view: 'customers', icon: Users },
+                { label: 'Printing Contracts', meta: `${activeContractsCount} active retainers`, view: 'contracts', icon: FileSpreadsheet },
+                { label: 'Vendor & Payables', meta: `${unpaidBills.length} open bills`, view: 'vendors', icon: Building2 },
+                { label: 'Inventory & Stock', meta: lowStockCount > 0 ? `${lowStockCount} low stock` : `${inventoryItems.length} SKUs`, view: 'inventory', icon: Package },
+                { label: 'Executive Financial View', meta: 'P&L, COGS & liquidity', view: 'dashboard', icon: BarChart3 },
+              ].map(item => {
+                const ItemIcon = item.icon;
+                return (
+                  <button
+                    key={item.view}
+                    type="button"
+                    className="alert-row"
+                    onClick={() => setCurrentView(item.view)}
+                  >
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300" aria-hidden="true">
+                      <ItemIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
                     </span>
-                    {item.amount !== undefined && item.amount > 0 && (
-                      <span className="truncate font-mono text-2xs text-slate-500 dark:text-slate-400">
-                        {formatCurrency(item.amount, currency)}
-                      </span>
-                    )}
-                    {item.count === 0 && (
-                      <span className="text-2xs text-slate-400 dark:text-slate-500">clear</span>
-                    )}
-                  </span>
-                  <span className="mt-0.5 block truncate text-2xs text-slate-400 dark:text-slate-500">
-                    {item.hint}
-                  </span>
-                </span>
-                <ChevronRight
-                  className="h-4 w-4 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-500 dark:text-slate-600"
-                  aria-hidden="true"
-                />
-              </button>
-            );
-          })}
-        </div>
-      </Panel>
+                    <span className="alert-row-copy">
+                      <span className="alert-row-title">{item.label}</span>
+                      <span className="alert-row-detail">{item.meta}</span>
+                    </span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 dark:text-slate-600" aria-hidden="true" />
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowFlowMap(v => !v)}
+              aria-expanded={showFlowMap}
+              className="btn btn-secondary btn-sm w-full justify-between"
+            >
+              <span>{showFlowMap ? 'Hide detailed process flow map' : 'Show detailed process flow map (4 modules)'}</span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform ${showFlowMap ? 'rotate-180' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
+          </div>
+        </section>
+      </div>
+
+      {showFlowMap && (
+        <>
 
       {/* 01. Customers & Accounts Receivable */}
       <Panel
@@ -609,6 +734,8 @@ export const HomeWorkflowView: React.FC = () => {
           <span>{companyProfile.accountingMethod === 'accrual' ? 'Accrual basis' : 'Cash basis'}</span>
         </div>
       </div>
+      </>
+      )}
     </PageShell>
   );
 };

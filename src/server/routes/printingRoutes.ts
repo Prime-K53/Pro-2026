@@ -13,7 +13,7 @@ import {
   createDeliveryNote,
   createMachine,
   createPrintingJob,
-  createPrintingJobFromEstimate,
+  createPrintingJobFromQuote,
   linkQuickPrintJobToInvoice,
   postQuickPrintJob,
   listQuickPrintJobs,
@@ -464,14 +464,14 @@ export function createPrintingRouter(db: ServerDatabase): Router {
     }
   });
 
-  router.post('/estimates/:id/create-job', requirePermission('printing:write'), async (req: Request, res: Response) => {
+  router.post('/quotes/:id/create-job', requirePermission('printing:write'), async (req: Request, res: Response) => {
     try {
-      const estimateId = Number(req.params.id);
-      if (!Number.isInteger(estimateId) || estimateId <= 0) return res.status(400).json({ error: 'Invalid estimate id' });
+      const quoteId = Number(req.params.id);
+      if (!Number.isInteger(quoteId) || quoteId <= 0) return res.status(400).json({ error: 'Invalid quote id' });
       const idempotencyKey =
         (req.headers['idempotency-key'] as string | undefined) || req.body?.idempotencyKey || null;
       const result = await db.withCompanyDb(req.auth!.companyId, tx =>
-        createPrintingJobFromEstimate(tx, req.auth!.companyId, toActor(req), estimateId, {
+        createPrintingJobFromQuote(tx, req.auth!.companyId, toActor(req), quoteId, {
           ...(req.body || {}),
           idempotencyKey,
         })

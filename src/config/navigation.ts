@@ -187,11 +187,6 @@ export const HEADER_MENUS: HeaderMenuDefinition[] = [
         targetView: 'lots',
       },
       {
-        id: 'lists-estimates',
-        label: 'Estimates',
-        targetView: 'estimates',
-      },
-      {
         id: 'lists-customers',
         label: 'Customer Center',
         icon: Users,
