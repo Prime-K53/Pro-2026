@@ -11,4 +11,5 @@ playwright/.cache/
 !.env.example
 .data/
 /data/
+.aistudio/
 .stage1b-backups/
