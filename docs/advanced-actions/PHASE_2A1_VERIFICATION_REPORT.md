@@ -1,4 +1,4 @@
-﻿# PRIME ERP — Phase 2A.1 Verification and Hardening Report
+# PRIME ERP — Phase 2A.1 Verification and Hardening Report
 
 **Date:** 2026-11-17  
 **Scope:** Independent verification of Phase 2A Shared Advanced Actions Infrastructure (`docs/advanced-actions/PHASE_2A_IMPLEMENTATION_REPORT.md`). **No Phase 2B work performed. No module menus migrated.**  

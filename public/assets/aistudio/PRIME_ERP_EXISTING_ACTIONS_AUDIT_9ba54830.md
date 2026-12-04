@@ -1,4 +1,4 @@
-﻿# PRIME ERP Existing Actions Audit
+# PRIME ERP Existing Actions Audit
 
 **Audit type:** Read-only UI/interaction and capability audit (no source changes).  
 **Primary evidence:** `src/components/common/RowActionMenu.tsx`, grep/read results across `src/components/views/*`, `src/App.tsx`, `src/server/routes/salesRoutes.ts`, `src/server/routes/purchasingRoutes.ts`, `src/server/permissions.ts`, `src/types/accounting.ts`, and prior audit summaries.

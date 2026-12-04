@@ -5,7 +5,12 @@ import { ACCOUNTING_UPDATED_EVENT, accountingApi, ApiAccount } from '../../servi
 import { ApiCustomer, ApiInvoice, commercialApi } from '../../services/commercialApi';
 import { deliveryApi } from '../../services/v2Api';
 import { requestJson } from '../../services/http';
-import { OPEN_INVOICE_EVENT, consumePendingInvoice } from '../../services/recordNavigation';
+import {
+  OPEN_INVOICE_EVENT,
+  consumePendingInvoiceTarget,
+  openInvoiceRecord,
+  type InvoiceOpenTarget,
+} from '../../services/recordNavigation';
 import { useFxRates } from '../../hooks/useFxRates';
 import { Pagination, pageSlice } from '../common/Pagination';
 import { FinancialDataNotice } from '../common/FinancialDataNotice';
@@ -14,6 +19,7 @@ import { documentsApi } from '../../services/documentsApi';
 import { DocumentPreviewKind, mapApiPreviewToModel } from '../../types/documents';
 import { formatCurrency } from '../../utils/currency';
 import { appDialog, confirmActionModal } from '../../design-system';
+import { RecordNumberLink } from '../common/RecordNumberLink';
 import {
   Button,
   FormField,
@@ -109,8 +115,10 @@ interface CustomerPaymentsTableProps {
   role: string | null;
   companyId: number | null;
   canWrite: boolean;
+  highlightedId?: number | null;
   onPreview: (id: number) => void;
   onOpenCustomer: (customerId: number) => void;
+  onOpenInvoiceNumber?: (target: { invoiceId?: number; invoiceNumber: string }) => void;
   reload: () => Promise<void> | void;
   notify: (message: string, tone?: 'success' | 'error' | 'warning' | 'info') => void;
 }
@@ -126,7 +134,11 @@ const paymentRef = (p: PaymentLike) =>
 
 const allocatedOf = (p: PaymentLike) => (p.allocations || []).reduce((s, a) => s + Number(a.amount || 0), 0);
 
-function buildPaymentSections(p: PaymentLike, currency: string): DetailSection[] {
+function buildPaymentSections(
+  p: PaymentLike,
+  currency: string,
+  onOpenInvoice?: (target: { invoiceId?: number; invoiceNumber: string }) => void
+): DetailSection[] {
   const allocated = allocatedOf(p);
   const unallocated = Number(p.amount || 0) - allocated;
   const sections: DetailSection[] = [
@@ -160,7 +172,16 @@ function buildPaymentSections(p: PaymentLike, currency: string): DetailSection[]
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono">
               {p.allocations.map((a, i) => (
                 <tr key={`${a.invoiceNumber}-${i}`}>
-                  <td className="py-1.5 pr-2 font-sans">{a.invoiceNumber}</td>
+                  <td className="py-1.5 pr-2 font-sans">
+                    {onOpenInvoice ? (
+                      <RecordNumberLink
+                        number={a.invoiceNumber}
+                        onClick={() => onOpenInvoice({ invoiceId: a.invoiceId, invoiceNumber: a.invoiceNumber })}
+                      />
+                    ) : (
+                      a.invoiceNumber
+                    )}
+                  </td>
                   <td className="py-1.5 pl-2 text-right tabular-nums">{formatCurrency(Number(a.amount || 0), currency)}</td>
                 </tr>
               ))}
@@ -191,7 +212,8 @@ function buildPaymentSections(p: PaymentLike, currency: string): DetailSection[]
 function buildInvoiceSections(
   inv: ApiInvoice,
   currency: string,
-  payments: PaymentLike[]
+  payments: PaymentLike[],
+  onOpenPayment?: (p: PaymentLike) => void
 ): DetailSection[] {
   const linked = payments.filter(
     (p) => !p.isVoided && (p.allocations || []).some((a) => a.invoiceNumber === inv.invoiceNumber)
@@ -235,7 +257,13 @@ function buildInvoiceSections(
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono">
               {linked.map((p) => (
                 <tr key={p.id}>
-                  <td className="py-1.5 pr-2 font-sans">{p.paymentNumber}</td>
+                  <td className="py-1.5 pr-2 font-sans">
+                    {onOpenPayment ? (
+                      <RecordNumberLink number={p.paymentNumber} onClick={() => onOpenPayment(p)} />
+                    ) : (
+                      p.paymentNumber
+                    )}
+                  </td>
                   <td className="py-1.5 px-2">{p.paymentDate}</td>
                   <td className="py-1.5 pl-2 text-right tabular-nums">
                     {formatCurrency((p.allocations || []).filter((a) => a.invoiceNumber === inv.invoiceNumber).reduce((s, a) => s + Number(a.amount || 0), 0), currency)}
@@ -260,8 +288,10 @@ function CustomerPaymentsInner({
   role,
   companyId,
   canWrite,
+  highlightedId = null,
   onPreview,
   onOpenCustomer,
+  onOpenInvoiceNumber,
   reload,
   notify,
 }: CustomerPaymentsTableProps) {
@@ -460,9 +490,12 @@ function CustomerPaymentsInner({
                   const ctx = ctxFor(p);
                   const resolved = resolveActions(buildActions(p), ctx);
                   const isSelected = selection.isSelected(p.id);
+                  const isHighlighted = highlightedId === p.id;
                   return (
                     <tr
                       key={p.id}
+                      data-record-id={`payment-${p.id}`}
+                      data-highlighted={isHighlighted ? 'true' : undefined}
                       onClick={() => setDetail(p)}
                       onContextMenu={(e) => {
                         e.preventDefault();
@@ -470,7 +503,7 @@ function CustomerPaymentsInner({
                       }}
                       className={`cursor-pointer transition-colors hover:bg-slate-50 dark:hover:bg-white/[0.04] ${
                         p.isVoided ? 'opacity-60' : ''
-                      } ${isSelected ? 'bg-brand-50/70 dark:bg-brand-500/10' : ''}`}
+                      } ${isHighlighted ? 'bg-brand-50/90 dark:bg-brand-900/30 ring-2 ring-inset ring-brand-500/80 dark:ring-brand-400/80' : isSelected ? 'bg-brand-50/70 dark:bg-brand-500/10' : ''}`}
                     >
                       <td className="px-3 py-2.5 align-top" onClick={(e) => e.stopPropagation()}>
                         <input
@@ -480,14 +513,38 @@ function CustomerPaymentsInner({
                           onChange={(e) => selection.toggle(p.id, { shiftKey: (e.nativeEvent as MouseEvent).shiftKey })}
                         />
                       </td>
-                      <td className="px-4 py-2.5 font-bold text-brand-600 dark:text-brand-400 align-top whitespace-nowrap">{p.paymentNumber}</td>
+                      <td className="px-4 py-2.5 align-top whitespace-nowrap">
+                        <RecordNumberLink
+                          number={p.paymentNumber}
+                          title={`Inspect payment ${p.paymentNumber}`}
+                          onClick={() => setDetail(p)}
+                        />
+                      </td>
                       <td className="px-4 py-2.5 font-sans font-semibold text-slate-900 dark:text-white align-top">{p.customerName}</td>
                       <td className="px-4 py-2.5 text-slate-500 align-top whitespace-nowrap">{p.paymentDate}</td>
                       <td className="px-4 py-2.5 font-sans text-slate-600 dark:text-slate-300 align-top">
                         {p.paymentMethod} · {p.depositAccountName || '—'}
                       </td>
                       <td className="px-4 py-2.5 font-sans text-slate-600 dark:text-slate-300 align-top">
-                        {(p.allocations || []).map((a) => `${a.invoiceNumber} (${formatCurrency(a.amount, currency)})`).join(', ') || 'Unapplied / Prepayment'}
+                        {(p.allocations || []).length === 0 ? (
+                          'Unapplied / Prepayment'
+                        ) : (
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            {(p.allocations || []).map((a, idx) => (
+                              <span key={`${a.invoiceNumber}-${idx}`} className="inline-flex items-center gap-1">
+                                {onOpenInvoiceNumber ? (
+                                  <RecordNumberLink
+                                    number={a.invoiceNumber}
+                                    onClick={() => onOpenInvoiceNumber({ invoiceId: a.invoiceId, invoiceNumber: a.invoiceNumber })}
+                                  />
+                                ) : (
+                                  <span className="font-mono font-semibold">{a.invoiceNumber}</span>
+                                )}
+                                <span className="text-slate-400">({formatCurrency(a.amount, currency)})</span>
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-2.5 text-right font-bold tabular-nums text-emerald-600 dark:text-emerald-400 align-top">
                         {formatCurrency(p.amount, currency)}
@@ -536,7 +593,20 @@ function CustomerPaymentsInner({
             </span>
           ) : null
         }
-        sections={detail ? buildPaymentSections(detail, currency) : []}
+        sections={
+          detail
+            ? buildPaymentSections(
+                detail,
+                currency,
+                onOpenInvoiceNumber
+                  ? (target) => {
+                      setDetail(null);
+                      onOpenInvoiceNumber(target);
+                    }
+                  : undefined
+              )
+            : []
+        }
         actions={
           detail
             ? (() => {
@@ -600,6 +670,7 @@ interface InvoicesTableProps {
   onRowClick: (inv: ApiInvoice) => void;
   onRowContextMenu: (inv: ApiInvoice, point: { x: number; y: number }) => void;
   selectedId: number | null;
+  highlightedId?: number | null;
   footer?: React.ReactNode;
   notify: (message: string, tone?: 'success' | 'error' | 'warning' | 'info') => void;
 }
@@ -613,6 +684,7 @@ function InvoicesTableInner({
   onRowClick,
   onRowContextMenu,
   selectedId,
+  highlightedId = null,
   footer,
   notify,
 }: InvoicesTableProps) {
@@ -679,17 +751,29 @@ function InvoicesTableInner({
               ) : (
                 rows.map((inv) => {
                   const isSelected = selection.isSelected(inv.id);
+                  const isHighlighted = highlightedId === inv.id;
                   return (
                     <tr
                       key={inv.id}
+                      data-record-id={`invoice-${inv.id}`}
+                      data-invoice-number={inv.invoiceNumber}
+                      data-highlighted={isHighlighted ? 'true' : undefined}
                       onClick={() => onRowClick(inv)}
                       onContextMenu={(e) => {
                         e.preventDefault();
                         onRowContextMenu(inv, { x: e.clientX, y: e.clientY });
                       }}
-                      className={`cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-850/50 ${
+                      className={`cursor-pointer transition-colors hover:bg-slate-50 dark:hover:bg-slate-850/50 ${
                         inv.status === 'voided' ? 'opacity-60' : ''
-                      } ${isSelected ? 'bg-blue-50/70 dark:bg-blue-900/20' : selectedId === inv.id ? 'bg-blue-50/70 dark:bg-blue-900/20 ring-1 ring-inset ring-blue-200 dark:ring-blue-800' : ''}`}
+                      } ${
+                        isHighlighted
+                          ? 'bg-brand-50/95 dark:bg-brand-900/35 ring-2 ring-inset ring-brand-500/80 dark:ring-brand-400/80'
+                          : isSelected
+                          ? 'bg-blue-50/70 dark:bg-blue-900/20'
+                          : selectedId === inv.id
+                          ? 'bg-blue-50/70 dark:bg-blue-900/20 ring-1 ring-inset ring-blue-200 dark:ring-blue-800'
+                          : ''
+                      }`}
                     >
                       <td className="px-3 py-3 align-top" onClick={(e) => e.stopPropagation()}>
                         <input
@@ -722,7 +806,19 @@ export const InvoicesTable: React.FC<InvoicesTableProps> = (props) => (
 const newIdemKey = (): string => `idem-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
 export const InvoicesView: React.FC = () => {
-  const { companyProfile, tableDensity, openDocumentPreview, triggerShortcutNotice, setIsStatementOpen, setCurrentView, setNewInvoiceMode, setIsNewInvoiceOpen, setIsReceivePaymentOpen } = useAccounting();
+  const {
+    companyProfile,
+    tableDensity,
+    openDocumentPreview,
+    triggerShortcutNotice,
+    setIsStatementOpen,
+    setCurrentView,
+    setNewInvoiceMode,
+    setIsNewInvoiceOpen,
+    setIsReceivePaymentOpen,
+    activeFinancialYear,
+    setActiveFinancialYearId,
+  } = useAccounting();
   const { activeCompany, hasPermission, authenticated, permissions } = useAuth();
   const currency = companyProfile.currency || 'K';
   const canWrite = hasPermission('invoices:write');
@@ -742,6 +838,10 @@ export const InvoicesView: React.FC = () => {
   const [pageSize, setPageSize] = useState(25);
   const [pendingActionId, setPendingActionId] = useState<string | null>(null);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<number | null>(null);
+  const [highlightedInvoiceId, setHighlightedInvoiceId] = useState<number | null>(null);
+  const [highlightedPaymentId, setHighlightedPaymentId] = useState<number | null>(null);
+  const [highlightedCreditMemoId, setHighlightedCreditMemoId] = useState<number | null>(null);
+  const pendingOpenTargetRef = React.useRef<InvoiceOpenTarget | null>(null);
   const [detailInvoice, setDetailInvoice] = useState<ApiInvoice | null>(null);
   const [workspaceData, setWorkspaceData] = useState<any | null>(null);
   const [workspaceLoading, setWorkspaceLoading] = useState(false);
@@ -787,31 +887,13 @@ export const InvoicesView: React.FC = () => {
     }
   };
 
-  // Cross-view record open (e.g. a quotation linking to its converted invoice).
-  // Covers the already-mounted case (event) and the not-yet-mounted case
-  // (pending id consumed once the invoice list has loaded).
-  useEffect(() => {
-    const applyOpen = (invoiceId: number) => {
-      const inv = invoices.find(i => i.id === invoiceId);
-      if (inv) {
-        setSelectedInvoiceId(inv.id);
-        void openWorkspace(inv.id);
-      }
-    };
-    const onOpen = (e: Event) => applyOpen(Number((e as CustomEvent).detail?.invoiceId));
-    window.addEventListener(OPEN_INVOICE_EVENT, onOpen);
-    if (invoices.length > 0) {
-      const pending = consumePendingInvoice();
-      if (pending != null) applyOpen(pending);
-    }
-    return () => window.removeEventListener(OPEN_INVOICE_EVENT, onOpen);
-  }, [invoices]);
-
   // Modals
   const [depositModalInvoice, setDepositModalInvoice] = useState<ApiInvoice | null>(null);
   const [writeOffModalInvoice, setWriteOffModalInvoice] = useState<ApiInvoice | null>(null);
   const [isDocModalOpen, setIsDocModalOpen] = useState(false);
   const [docMode, setDocMode] = useState<'invoice' | 'sales_receipt' | 'estimate'>('invoice');
+  const [docNumber, setDocNumber] = useState('');
+  const [docNumberLoading, setDocNumberLoading] = useState(false);
   const [docCustomerId, setDocCustomerId] = useState<number>(0);
   const [docDate, setDocDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [docTaxRate, setDocTaxRate] = useState('16');
@@ -930,6 +1012,144 @@ export const InvoicesView: React.FC = () => {
     setWorkspaceData(null);
   }, []);
 
+  const sortInvoicesList = useCallback(
+    (list: ApiInvoice[]) =>
+      [...list].sort((a, b) => {
+        const mult = sortDir === 'asc' ? 1 : -1;
+        if (sortField === 'total') return (a.total - b.total) * mult;
+        if (sortField === 'balanceDue') return (a.balanceDue - b.balanceDue) * mult;
+        if (sortField === 'invoiceNumber') return a.invoiceNumber.localeCompare(b.invoiceNumber) * mult;
+        if (sortField === 'dueDate') return a.dueDate.localeCompare(b.dueDate) * mult;
+        return a.invoiceDate.localeCompare(b.invoiceDate) * mult;
+      }),
+    [sortDir, sortField]
+  );
+
+  const scrollRowIntoView = useCallback((recordSelector: string) => {
+    window.requestAnimationFrame(() => {
+      window.setTimeout(() => {
+        const row = document.querySelector<HTMLElement>(recordSelector);
+        if (row && typeof row.scrollIntoView === 'function') {
+          row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 60);
+    });
+  }, []);
+
+  const applyOpenTarget = useCallback(
+    (target: InvoiceOpenTarget | null): boolean => {
+      if (!target) return false;
+
+      if (target.tab === 'payments' || target.paymentId || target.paymentNumber) {
+        const pmt = payments.find(
+          (p) =>
+            (target.paymentId != null && p.id === target.paymentId) ||
+            (target.paymentNumber &&
+              String(p.paymentNumber).trim().toUpperCase() === String(target.paymentNumber).trim().toUpperCase())
+        );
+        if (!pmt) return false;
+        setWorkspaceData(null);
+        setActiveTab('payments');
+        setSearchQuery('');
+        setHighlightedInvoiceId(null);
+        setHighlightedCreditMemoId(null);
+        setHighlightedPaymentId(pmt.id);
+        scrollRowIntoView(`tr[data-record-id="payment-${pmt.id}"]`);
+        return true;
+      }
+
+      if (target.tab === 'creditMemos' || target.creditMemoId || target.creditNumber) {
+        const cm = creditMemos.find(
+          (c) =>
+            (target.creditMemoId != null && c.id === target.creditMemoId) ||
+            (target.creditNumber &&
+              String(c.creditNumber).trim().toUpperCase() === String(target.creditNumber).trim().toUpperCase())
+        );
+        if (!cm) return false;
+        setWorkspaceData(null);
+        setActiveTab('creditMemos');
+        setSearchQuery('');
+        setHighlightedInvoiceId(null);
+        setHighlightedPaymentId(null);
+        setHighlightedCreditMemoId(cm.id);
+        scrollRowIntoView(`tr[data-record-id="cm-${cm.id}"]`);
+        return true;
+      }
+
+      const inv = invoices.find(
+        (i) =>
+          (target.invoiceId != null && i.id === target.invoiceId) ||
+          (target.invoiceNumber &&
+            String(i.invoiceNumber).trim().toUpperCase() === String(target.invoiceNumber).trim().toUpperCase())
+      );
+      if (!inv) return false;
+
+      if (target.mode === 'workspace') {
+        setSelectedInvoiceId(inv.id);
+        void openWorkspace(inv.id);
+        return true;
+      }
+
+      setWorkspaceData(null);
+      setActiveTab('invoices');
+      setSearchQuery('');
+      setInvoiceFilter('all');
+      if (
+        activeFinancialYear &&
+        (inv.invoiceDate < activeFinancialYear.startDate || inv.invoiceDate > activeFinancialYear.endDate)
+      ) {
+        setActiveFinancialYearId('all');
+      }
+      const sorted = sortInvoicesList(invoices);
+      const idx = sorted.findIndex((i) => i.id === inv.id);
+      if (idx >= 0) {
+        setPage(Math.floor(idx / pageSize) + 1);
+      }
+      setSelectedInvoiceId(inv.id);
+      setHighlightedPaymentId(null);
+      setHighlightedCreditMemoId(null);
+      setHighlightedInvoiceId(inv.id);
+      scrollRowIntoView(`tr[data-record-id="invoice-${inv.id}"]`);
+      return true;
+    },
+    [
+      activeFinancialYear,
+      creditMemos,
+      invoices,
+      openWorkspace,
+      pageSize,
+      payments,
+      scrollRowIntoView,
+      setActiveFinancialYearId,
+      sortInvoicesList,
+    ]
+  );
+
+  // Cross-view record open (e.g. clicking an invoice number in Customer Statements).
+  // Handles both already-mounted events and pending targets mounted after navigation.
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const detail = (e as CustomEvent<InvoiceOpenTarget>).detail;
+      if (!detail) return;
+      if (!applyOpenTarget(detail)) {
+        pendingOpenTargetRef.current = detail;
+      } else {
+        pendingOpenTargetRef.current = null;
+      }
+    };
+    window.addEventListener(OPEN_INVOICE_EVENT, onOpen);
+
+    const pending = consumePendingInvoiceTarget() || pendingOpenTargetRef.current;
+    if (pending) {
+      if (applyOpenTarget(pending)) {
+        pendingOpenTargetRef.current = null;
+      } else {
+        pendingOpenTargetRef.current = pending;
+      }
+    }
+    return () => window.removeEventListener(OPEN_INVOICE_EVENT, onOpen);
+  }, [applyOpenTarget]);
+
   useEffect(() => {
     loadData();
   }, [loadData]);
@@ -939,6 +1159,28 @@ export const InvoicesView: React.FC = () => {
     window.addEventListener(ACCOUNTING_UPDATED_EVENT, handler);
     return () => window.removeEventListener(ACCOUNTING_UPDATED_EVENT, handler);
   }, [loadData]);
+
+  useEffect(() => {
+    if (!isDocModalOpen) return;
+    let cancelled = false;
+    setDocNumberLoading(true);
+    const scope =
+      docMode === 'estimate' ? 'estimate' : docMode === 'sales_receipt' ? 'sales_receipt' : 'invoice';
+    commercialApi
+      .getNextNumber(scope)
+      .then((res) => {
+        if (!cancelled) setDocNumber(res || '');
+      })
+      .catch(() => {
+        if (!cancelled) setDocNumber('');
+      })
+      .finally(() => {
+        if (!cancelled) setDocNumberLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isDocModalOpen, docMode]);
 
   const invoiceableItems = inventoryItems.filter(it => it.item_type !== 'raw_material');
   const bankAccounts = accounts.filter(a => (a.account_type === 'Bank' || a.account_type === 'OtherCurrentAsset') && a.is_active);
@@ -954,6 +1196,11 @@ export const InvoicesView: React.FC = () => {
 
   const filteredInvoices = invoices
     .filter(inv => {
+      if (activeFinancialYear) {
+        if (inv.invoiceDate < activeFinancialYear.startDate || inv.invoiceDate > activeFinancialYear.endDate) {
+          return false;
+        }
+      }
       const q = searchQuery.toLowerCase();
       const matches =
         !q ||
@@ -1062,6 +1309,7 @@ export const InvoicesView: React.FC = () => {
       } else {
         const inv = await commercialApi.createInvoice({
           customerId: docCustomerId,
+          invoiceNumber: docNumber.trim() || undefined,
           invoiceDate: docDate,
           isSalesReceipt: docMode === 'sales_receipt',
           depositToAccountId: docMode === 'sales_receipt' ? docDepositAcctId : undefined,
@@ -2054,6 +2302,20 @@ export const InvoicesView: React.FC = () => {
                     {f === 'receipts' ? 'Sales Receipts' : f}
                   </button>
                 ))}
+                {activeFinancialYear && (
+                  <span className="ml-auto inline-flex items-center gap-2 text-2xs text-slate-500 dark:text-slate-400">
+                    <span>
+                      Period: <strong className="font-mono text-slate-700 dark:text-slate-200">{activeFinancialYear.code}</strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setActiveFinancialYearId('all')}
+                      className="text-brand-600 hover:underline dark:text-brand-400 font-semibold"
+                    >
+                      Show all years
+                    </button>
+                  </span>
+                )}
               </div>
 
               <InvoicesTable
@@ -2061,8 +2323,10 @@ export const InvoicesView: React.FC = () => {
                 colSpan={9}
                 emptyMessage="No invoices or sales receipts match the current filter."
                 selectedId={selectedInvoiceId}
+                highlightedId={highlightedInvoiceId}
                 notify={(m, t) => triggerShortcutNotice(m, t)}
                 onRowClick={(inv) => {
+                  setHighlightedInvoiceId(null);
                   setSelectedInvoiceId(inv.id);
                   void openWorkspace(inv.id);
                 }}
@@ -2105,8 +2369,16 @@ export const InvoicesView: React.FC = () => {
                   const margin = inv.subtotal > 0 ? (inv.grossProfit / inv.subtotal) * 100 : 0;
                   return (
                     <>
-                      <td className={`${cellPad} font-bold text-brand-600 dark:text-brand-400 whitespace-nowrap`}>
-                        {inv.invoiceNumber}
+                      <td className={`${cellPad} whitespace-nowrap`}>
+                        <RecordNumberLink
+                          number={inv.invoiceNumber}
+                          title={`Open ${inv.invoiceNumber}`}
+                          onClick={() => {
+                            setHighlightedInvoiceId(null);
+                            setSelectedInvoiceId(inv.id);
+                            void openWorkspace(inv.id);
+                          }}
+                        />
                         {inv.currencyCode && inv.currencyCode !== baseCurrency && (
                           <span className="ml-1.5 text-2xs px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                             {inv.currencyCode}
@@ -2177,8 +2449,12 @@ export const InvoicesView: React.FC = () => {
                 role={activeCompany?.role || null}
                 companyId={activeCompany?.id ?? null}
                 canWrite={canWrite}
+                highlightedId={highlightedPaymentId}
                 onPreview={(id) => handleOpenPreview('payment_receipt', id)}
                 onOpenCustomer={() => setCurrentView('customers')}
+                onOpenInvoiceNumber={({ invoiceId, invoiceNumber }) =>
+                  openInvoiceRecord({ invoiceId, invoiceNumber, tab: 'invoices', mode: 'highlight' })
+                }
                 reload={loadData}
                 notify={(m, t) => triggerShortcutNotice(m, t)}
               />
@@ -2217,9 +2493,22 @@ export const InvoicesView: React.FC = () => {
                     {creditMemos.length === 0 ? (
                       <tr><td colSpan={7} className="px-4 py-8 text-center font-sans text-slate-500 dark:text-slate-400">No credit memos issued.</td></tr>
                     ) : (
-                      creditMemos.map(cm => (
-                        <tr key={cm.id}>
-                          <td className="px-4 py-2.5 font-bold text-brand-600 dark:text-brand-400">{cm.creditNumber}</td>
+                      creditMemos.map(cm => {
+                        const isHighlighted = highlightedCreditMemoId === cm.id;
+                        return (
+                        <tr
+                          key={cm.id}
+                          data-record-id={`cm-${cm.id}`}
+                          data-highlighted={isHighlighted ? 'true' : undefined}
+                          className={isHighlighted ? 'bg-brand-50/95 dark:bg-brand-900/35 ring-2 ring-inset ring-brand-500/80 dark:ring-brand-400/80' : ''}
+                        >
+                          <td className="px-4 py-2.5">
+                            <RecordNumberLink
+                              number={cm.creditNumber}
+                              title={`Preview ${cm.creditNumber}`}
+                              onClick={() => handleOpenPreview('credit_memo', cm.id)}
+                            />
+                          </td>
                           <td className="px-4 py-2.5 font-sans font-semibold text-slate-900 dark:text-white">{cm.customerName}</td>
                           <td className="px-4 py-2.5 text-slate-500">{cm.creditDate}</td>
                           <td className="px-4 py-2.5 text-right font-bold tabular-nums">{formatCurrency(cm.total, currency)}</td>
@@ -2266,7 +2555,8 @@ export const InvoicesView: React.FC = () => {
                             </div>
                           </td>
                         </tr>
-                      ))
+                        );
+                      })
                     )}
                   </tbody>
                 </table>
@@ -2315,7 +2605,13 @@ export const InvoicesView: React.FC = () => {
                             onContextMenu={(e) => { e.preventDefault(); setSelectedEstimateId(est.id); setRowContextMenu({ x: e.clientX, y: e.clientY, type: 'estimate', record: est }); }}
                             className={`cursor-pointer hover:bg-slate-50 dark:hover:bg-white/[0.04] ${selectedEstimateId === est.id ? 'bg-brand-50/70 dark:bg-brand-500/10 ring-1 ring-inset ring-brand-200 dark:ring-brand-700' : ''}`}
                           >
-                            <td className="px-4 py-3 font-bold text-brand-600 dark:text-brand-400">{est.estimateNumber}</td>
+                            <td className="px-4 py-3">
+                              <RecordNumberLink
+                                number={est.estimateNumber}
+                                title={`Preview ${est.estimateNumber}`}
+                                onClick={() => handleOpenPreview('estimate', est.id)}
+                              />
+                            </td>
                             <td className="px-4 py-3 font-sans font-semibold text-slate-900 dark:text-white">{est.customerName}</td>
                             <td className="px-4 py-3 text-slate-500">{est.estimateDate}</td>
                             <td className="px-4 py-3 text-slate-500">{est.expiryDate}</td>
@@ -2502,7 +2798,20 @@ export const InvoicesView: React.FC = () => {
                     comms.remindersSent.map(rem => (
                       <div key={rem.id} className="p-3.5 flex items-center justify-between gap-3">
                         <div>
-                          <div className="font-bold text-slate-900 dark:text-white">{rem.invoiceNumber} · {rem.customerName}</div>
+                          <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
+                            <RecordNumberLink
+                              number={rem.invoiceNumber}
+                              onClick={() =>
+                                openInvoiceRecord({
+                                  invoiceId: rem.invoiceId,
+                                  invoiceNumber: rem.invoiceNumber,
+                                  tab: 'invoices',
+                                  mode: 'highlight',
+                                })
+                              }
+                            />
+                            <span>· {rem.customerName}</span>
+                          </div>
                           <div className="text-2xs text-slate-500">To: {rem.recipient} · Sent {new Date(rem.sentAt).toLocaleString()}</div>
                         </div>
                         <div className="text-right font-mono">
@@ -2599,7 +2908,22 @@ export const InvoicesView: React.FC = () => {
         />
         <form id="ar-doc-form" onSubmit={handleSubmitDoc} className="flex min-h-0 flex-1 flex-col">
           <ModalBody>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <FormField label={docMode === 'estimate' ? 'Quote / Estimate #' : docMode === 'sales_receipt' ? 'Receipt #' : 'Invoice Number'}>
+                <input
+                  id="ar-doc-number"
+                  type="text"
+                  readOnly
+                  value={docNumber}
+                  placeholder={docNumberLoading ? 'Generating...' : 'Auto-generated'}
+                  className="app-input app-input-mono font-bold text-brand-700 dark:text-brand-300 bg-slate-50 dark:bg-slate-800/70"
+                />
+                <p className="mt-1 text-2xs font-mono text-brand-700 dark:text-brand-300">
+                  {docNumberLoading
+                    ? 'Generating number...'
+                    : `Auto-generated number: ${docNumber || 'Pending'}`}
+                </p>
+              </FormField>
               <FormField label="Customer" required>
                 <select
                   value={docCustomerId}
@@ -2768,7 +3092,13 @@ export const InvoicesView: React.FC = () => {
                   openInvoicesForPmtCust.map(inv => (
                     <div key={inv.id} className="p-2.5 flex items-center justify-between gap-3">
                       <div>
-                        <div className="font-mono font-bold text-brand-600 dark:text-brand-400">{inv.invoiceNumber}</div>
+                        <RecordNumberLink
+                          number={inv.invoiceNumber}
+                          onClick={() => {
+                            setIsPaymentModalOpen(false);
+                            openInvoiceRecord({ invoiceId: inv.id, invoiceNumber: inv.invoiceNumber, tab: 'invoices', mode: 'highlight' });
+                          }}
+                        />
                         <div className="text-2xs text-slate-500">Due {inv.dueDate} · Balance: {formatCurrency(inv.balanceDue, currency)}</div>
                       </div>
                       <input type="number" step="0.01" value={pmtAllocations[inv.id] || ''} placeholder="0.00" onChange={e => setPmtAllocations(prev => ({ ...prev, [inv.id]: e.target.value }))} className="app-input app-input-mono w-32 text-right" />
@@ -2941,7 +3271,14 @@ export const InvoicesView: React.FC = () => {
             </span>
           ) : null
         }
-        sections={detailInvoice ? buildInvoiceSections(detailInvoice, currency, payments) : []}
+        sections={
+          detailInvoice
+            ? buildInvoiceSections(detailInvoice, currency, payments, (p) => {
+                setDetailInvoice(null);
+                openInvoiceRecord({ paymentId: p.id, paymentNumber: p.paymentNumber, tab: 'payments', mode: 'highlight' });
+              })
+            : []
+        }
         actions={detailInvoice ? renderInvoiceActions(detailInvoice) : null}
         audit={
           <p className="text-2xs text-slate-500">

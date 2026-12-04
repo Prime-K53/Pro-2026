@@ -1,4 +1,4 @@
-﻿export const isStoredFileIdentifier = (value: string) => false;
+export const isStoredFileIdentifier = (value: string) => false;
 export const isPdfMimeType = (
   value: string,
   _fileName?: string,

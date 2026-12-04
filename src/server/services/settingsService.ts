@@ -5,6 +5,7 @@ import {
   DEFAULT_MASTER_SETTINGS,
   MasterSettingsBundle,
   MasterSettingsSectionKey,
+  normalizeUnifiedDesign,
   parsePaymentTermsDays,
 } from '../../shared/settingsSchema.ts';
 
@@ -23,6 +24,7 @@ const LEGACY_KEYS = [
   'branding.signature_base64',
   'documents.footer_text',
   'documents.invoice_number_prefix',
+  'documents.unified_numbering_design',
   'documents.default_tax_code',
   'wallet_liability_account_code',
   'closing_date',
@@ -389,6 +391,9 @@ export async function readMasterSettingsBundle(
     },
     documentNumbering: {
       ...docJson,
+      unifiedDesign: normalizeUnifiedDesign(
+        kv.get('documents.unified_numbering_design') ?? docJson.unifiedDesign ?? ''
+      ),
       invoicePrefix: (kv.get('documents.invoice_number_prefix') || docJson.invoicePrefix || 'INV').trim() || 'INV',
       documentTerminology: {
         ...DEFAULT_MASTER_SETTINGS.documentNumbering.documentTerminology,
@@ -906,15 +911,21 @@ export async function updateSettingsSection(
       break;
     }
     case 'documentNumbering': {
+      const unifiedDesign =
+        patch.unifiedDesign !== undefined
+          ? normalizeUnifiedDesign(patch.unifiedDesign)
+          : normalizeUnifiedDesign(beforeAll.documentNumbering.unifiedDesign);
       const invoicePrefix = strVal(patch.invoicePrefix, beforeAll.documentNumbering.invoicePrefix, 16).toUpperCase() || 'INV';
       await upsertSettingKey(tx, companyId, 'documents.invoice_number_prefix', invoicePrefix);
+      await upsertSettingKey(tx, companyId, 'documents.unified_numbering_design', unifiedDesign);
       const term = patch.documentTerminology || {};
       const next = {
+        unifiedDesign,
         invoicePrefix,
         salesReceiptPrefix: strVal(patch.salesReceiptPrefix, beforeAll.documentNumbering.salesReceiptPrefix, 16).toUpperCase() || 'SR',
         quotePrefix: strVal(patch.quotePrefix, beforeAll.documentNumbering.quotePrefix, 16).toUpperCase() || 'EST',
         creditNotePrefix: strVal(patch.creditNotePrefix, beforeAll.documentNumbering.creditNotePrefix, 16).toUpperCase() || 'CM',
-        receiptPrefix: strVal(patch.receiptPrefix, beforeAll.documentNumbering.receiptPrefix, 16).toUpperCase() || 'PMT',
+        receiptPrefix: strVal(patch.receiptPrefix, beforeAll.documentNumbering.receiptPrefix, 16).toUpperCase() || 'RCP',
         deliveryNotePrefix: strVal(patch.deliveryNotePrefix, beforeAll.documentNumbering.deliveryNotePrefix, 16).toUpperCase() || 'DN',
         purchaseOrderPrefix: strVal(patch.purchaseOrderPrefix, beforeAll.documentNumbering.purchaseOrderPrefix, 16).toUpperCase() || 'PO',
         billPrefix: strVal(patch.billPrefix, beforeAll.documentNumbering.billPrefix, 16).toUpperCase() || 'BILL',

@@ -1,4 +1,4 @@
-﻿# PRIME ERP Advanced Actions Implementation Plan
+# PRIME ERP Advanced Actions Implementation Plan
 
 **Status:** Planning document (Phase 1 audit output). **No application source code modified.**  
 **Objective:** Implement a unified, secure, status-aware, permission-aware, transaction-aware Advanced Contextual Actions System incrementally, reusing existing Prime ERP services/routes/modals and preserving financial integrity.

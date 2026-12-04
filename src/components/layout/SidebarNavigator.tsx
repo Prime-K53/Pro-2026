@@ -75,6 +75,8 @@ export const SidebarNavigator: React.FC = () => {
     isSidebarCollapsed,
     isMobileDrawerOpen,
     setIsMobileDrawerOpen,
+    activeFinancialYear,
+    activeFinancialYearId,
   } = useAccounting();
   const { activeCompany, permissions } = useAuth();
   const [isQuickMenuOpen, setIsQuickMenuOpen] = useState(false);
@@ -485,13 +487,23 @@ export const SidebarNavigator: React.FC = () => {
       {!collapsed ? (
         <div
           className="sidebar-company"
-          title={`${companyName} · Fiscal year starts ${fiscalMonthName}`}
-          aria-label={`${companyName}, fiscal year ${fiscalStartYear}, starts ${fiscalMonthName}`}
+          title={
+            activeFinancialYear
+              ? `${companyName} · ${activeFinancialYear.label} (${activeFinancialYear.startDate} to ${activeFinancialYear.endDate})`
+              : `${companyName} · Fiscal year starts ${fiscalMonthName}`
+          }
+          aria-label={`${companyName}, ${activeFinancialYear ? activeFinancialYear.label : `fiscal year ${fiscalStartYear}`}`}
         >
           <Building2 className="sidebar-company-icon" aria-hidden="true" />
           <span className="sidebar-company-copy">
             <span className="sidebar-company-name">{companyName}</span>
-            <span className="sidebar-company-fy">FY {fiscalStartYear}</span>
+            <span className="sidebar-company-fy">
+              {activeFinancialYearId === 'all'
+                ? 'All Financial Years'
+                : activeFinancialYear
+                  ? `Year ${activeFinancialYear.yearNumber} · ${activeFinancialYear.code}`
+                  : `FY ${fiscalStartYear}`}
+            </span>
           </span>
         </div>
       ) : null}

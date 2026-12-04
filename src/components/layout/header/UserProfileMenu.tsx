@@ -83,7 +83,6 @@ export const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
       >
         <span className="hdr-avatar" aria-hidden="true">
           {userInitials}
-          <span className="hdr-avatar-status" />
         </span>
         <span className="hdr-user-copy" aria-hidden="true">
           <span className="hdr-user-name">{userDisplayName}</span>

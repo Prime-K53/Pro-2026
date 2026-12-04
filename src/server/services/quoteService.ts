@@ -1,7 +1,8 @@
 import type { Transaction } from '@electric-sql/pglite';
 import { AccountingError, ActorContext } from './accountingEngine.ts';
 import { formatDecimal4, parseDecimal4 } from '../lib/decimal.ts';
-import { assertIsoDate } from './commercialHelpers.ts';
+import { assertIsoDate, resolveUnifiedNumberingConfig } from './commercialHelpers.ts';
+import { formatUnifiedDocumentNumber } from '../../shared/settingsSchema.ts';
 import { writeAuditLog } from '../audit.ts';
 import { createInvoiceOrSalesReceipt } from './salesService.ts';
 
@@ -382,9 +383,22 @@ async function nextQuoteNumber(tx: Transaction, companyId: number): Promise<stri
   // Lock the company row so concurrent quote creates cannot draw the same
   // number (mirrors generateNextDocNumber for invoices/payments).
   await tx.query(`SELECT id FROM companies WHERE id = $1 FOR UPDATE`, [companyId]);
+  const { unifiedDesign, zeroPadding, documentNumbering } = await resolveUnifiedNumberingConfig(tx, companyId);
+  if (unifiedDesign) {
+    const prefix = (documentNumbering.quotePrefix || 'EST').trim().toUpperCase() || 'EST';
+    const esc = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pattern = `^${esc(prefix)}-${esc(unifiedDesign)}-([0-9]+)$`;
+    const m = await tx.query<{ max_seq: string | null }>(
+      `SELECT MAX(SUBSTRING(quote_number FROM $2)::BIGINT)::text AS max_seq
+         FROM quotes WHERE company_id = $1 AND quote_number ~ $2`,
+      [companyId, pattern]
+    );
+    const seq = Number(m.rows[0]?.max_seq ?? 0) + 1;
+    return formatUnifiedDocumentNumber(prefix, unifiedDesign, seq, zeroPadding);
+  }
   // Monotonic MAX(id) so deleting rows can never reuse a quote number.
-  const res = await tx.query<{ next: string }>(
-    `SELECT (MAX(id) + 1)::text AS next FROM quotes WHERE company_id = $1`,
+  const res = await tx.query<{ next: string | null }>(
+    `SELECT (COALESCE(MAX(id), 0) + 1)::text AS next FROM quotes WHERE company_id = $1`,
     [companyId]
   );
   const seq = Number(res.rows[0]?.next || 1);

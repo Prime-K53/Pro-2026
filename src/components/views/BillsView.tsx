@@ -11,6 +11,13 @@ import { resolveFinancialFigureState } from '../common/financialDataState';
 import { formatCurrency } from '../../utils/currency';
 import { confirmActionModal } from '../../design-system';
 import {
+  OPEN_BILL_EVENT,
+  consumePendingBillTarget,
+  openBillRecord,
+  type BillOpenTarget,
+} from '../../services/recordNavigation';
+import { RecordNumberLink } from '../common/RecordNumberLink';
+import {
   Button,
   FormField,
   InlineAlert,
@@ -87,6 +94,8 @@ interface BillsTableProps<TRow extends { id: number }> {
   onRowClick: (row: TRow) => void;
   onRowContextMenu: (row: TRow, point: { x: number; y: number }) => void;
   selectedId: number | null;
+  highlightedId?: number | null;
+  recordIdPrefix?: string;
   footer?: React.ReactNode;
   notify: (message: string, tone?: 'success' | 'error' | 'warning' | 'info') => void;
   exportName: string;
@@ -103,6 +112,8 @@ function BillsTableInner<TRow extends { id: number }>({
   onRowClick,
   onRowContextMenu,
   selectedId,
+  highlightedId = null,
+  recordIdPrefix = 'bill',
   footer,
   notify,
   exportName,
@@ -168,16 +179,25 @@ function BillsTableInner<TRow extends { id: number }>({
               ) : (
                 rows.map((row) => {
                   const isSelected = selection.isSelected(row.id);
+                  const isHighlighted = highlightedId === row.id;
                   return (
                     <tr
                       key={row.id}
+                      data-record-id={`${recordIdPrefix}-${row.id}`}
+                      data-highlighted={isHighlighted ? 'true' : undefined}
                       onClick={() => onRowClick(row)}
                       onContextMenu={(e) => {
                         e.preventDefault();
                         onRowContextMenu(row, { x: e.clientX, y: e.clientY });
                       }}
-                      className={`cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-850/50 ${
-                        isSelected ? 'bg-blue-50/70 dark:bg-blue-900/20' : selectedId === row.id ? 'bg-blue-50/70 dark:bg-blue-900/20 ring-1 ring-inset ring-blue-200 dark:ring-blue-800' : ''
+                      className={`cursor-pointer transition-colors hover:bg-slate-50 dark:hover:bg-slate-850/50 ${
+                        isHighlighted
+                          ? 'bg-brand-50/95 dark:bg-brand-900/35 ring-2 ring-inset ring-brand-500/80 dark:ring-brand-400/80'
+                          : isSelected
+                          ? 'bg-blue-50/70 dark:bg-blue-900/20'
+                          : selectedId === row.id
+                          ? 'bg-blue-50/70 dark:bg-blue-900/20 ring-1 ring-inset ring-blue-200 dark:ring-blue-800'
+                          : ''
                       }`}
                     >
                       <td className="px-3 py-3 align-top" onClick={(e) => e.stopPropagation()}>
@@ -255,12 +275,17 @@ function buildBillPaymentSections(bp: any, currency: string): DetailSection[] {
 }
 
 export const BillsView: React.FC = () => {
-  const { companyProfile, triggerShortcutNotice } = useAccounting();
+  const { companyProfile, triggerShortcutNotice, activeFinancialYear, setActiveFinancialYearId } = useAccounting();
   const { activeCompany, hasPermission, authenticated, permissions } = useAuth();
   const currency = companyProfile.currency || 'K';
   const canWrite = hasPermission('bills:write');
   const [detailBill, setDetailBill] = useState<ApiBill | null>(null);
   const [detailBillPayment, setDetailBillPayment] = useState<any | null>(null);
+  const [highlightedBillId, setHighlightedBillId] = useState<number | null>(null);
+  const [highlightedPoId, setHighlightedPoId] = useState<number | null>(null);
+  const [highlightedBillPaymentId, setHighlightedBillPaymentId] = useState<number | null>(null);
+  const [highlightedVcId, setHighlightedVcId] = useState<number | null>(null);
+  const pendingBillTargetRef = React.useRef<BillOpenTarget | null>(null);
   const [billContextMenu, setBillContextMenu] = useState<{
     point: { x: number; y: number };
     kind: 'bill' | 'billPayment';
@@ -295,6 +320,7 @@ export const BillsView: React.FC = () => {
   const [isBillModalOpen, setIsBillModalOpen] = useState(false);
   const [billVendorId, setBillVendorId] = useState<number>(0);
   const [billNumberInput, setBillNumberInput] = useState('');
+  const [billNumberPreview, setBillNumberPreview] = useState('');
   const [billDate, setBillDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [billCurrency, setBillCurrency] = useState('MWK');
   const [billFxRate, setBillFxRate] = useState('1');
@@ -411,6 +437,135 @@ export const BillsView: React.FC = () => {
     return () => window.removeEventListener(ACCOUNTING_UPDATED_EVENT, handler);
   }, [loadData]);
 
+  useEffect(() => {
+    if (!isBillModalOpen) return;
+    let cancelled = false;
+    commercialApi
+      .getNextNumber('bill')
+      .then((res) => {
+        if (!cancelled) setBillNumberPreview(res || '');
+      })
+      .catch(() => {
+        if (!cancelled) setBillNumberPreview('');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isBillModalOpen]);
+
+  const scrollBillRowIntoView = useCallback((selector: string) => {
+    window.requestAnimationFrame(() => {
+      window.setTimeout(() => {
+        document.querySelector<HTMLElement>(selector)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 60);
+    });
+  }, []);
+
+  const applyBillOpenTarget = useCallback(
+    (target: BillOpenTarget | null): boolean => {
+      if (!target) return false;
+      if (target.tab === 'purchaseOrders' || target.poId || target.poNumber) {
+        const po = purchaseOrders.find(
+          (p) =>
+            (target.poId != null && p.id === target.poId) ||
+            (target.poNumber && String(p.poNumber).trim().toUpperCase() === String(target.poNumber).trim().toUpperCase())
+        );
+        if (!po) return false;
+        setActiveTab('purchaseOrders');
+        setSearchQuery('');
+        setHighlightedBillId(null);
+        setHighlightedBillPaymentId(null);
+        setHighlightedVcId(null);
+        setHighlightedPoId(po.id);
+        scrollBillRowIntoView(`tr[data-record-id="po-${po.id}"]`);
+        return true;
+      }
+      if (target.tab === 'billPayments' || target.paymentId || target.paymentNumber) {
+        const bp = billPayments.find(
+          (p) =>
+            (target.paymentId != null && p.id === target.paymentId) ||
+            (target.paymentNumber &&
+              String(p.paymentNumber).trim().toUpperCase() === String(target.paymentNumber).trim().toUpperCase())
+        );
+        if (!bp) return false;
+        setActiveTab('payments');
+        setSearchQuery('');
+        setHighlightedBillId(null);
+        setHighlightedPoId(null);
+        setHighlightedVcId(null);
+        setHighlightedBillPaymentId(bp.id);
+        scrollBillRowIntoView(`tr[data-record-id="bill-payment-${bp.id}"]`);
+        return true;
+      }
+      if (target.tab === 'vendorCredits' || target.vendorCreditId || target.creditNumber) {
+        const vc = vendorCredits.find(
+          (v) =>
+            (target.vendorCreditId != null && v.id === target.vendorCreditId) ||
+            (target.creditNumber &&
+              String(v.creditNumber).trim().toUpperCase() === String(target.creditNumber).trim().toUpperCase())
+        );
+        if (!vc) return false;
+        setActiveTab('vendorCredits');
+        setSearchQuery('');
+        setHighlightedBillId(null);
+        setHighlightedPoId(null);
+        setHighlightedBillPaymentId(null);
+        setHighlightedVcId(vc.id);
+        scrollBillRowIntoView(`tr[data-record-id="vc-${vc.id}"]`);
+        return true;
+      }
+      const bill = bills.find(
+        (b) =>
+          (target.billId != null && b.id === target.billId) ||
+          (target.billNumber && String(b.billNumber).trim().toUpperCase() === String(target.billNumber).trim().toUpperCase())
+      );
+      if (!bill) return false;
+      setActiveTab('bills');
+      setSearchQuery('');
+      setBillFilter('all');
+      if (
+        activeFinancialYear &&
+        (bill.billDate < activeFinancialYear.startDate || bill.billDate > activeFinancialYear.endDate)
+      ) {
+        setActiveFinancialYearId?.('all');
+      }
+      const idx = bills.findIndex((b) => b.id === bill.id);
+      if (idx >= 0) setPage(Math.floor(idx / pageSize) + 1);
+      setHighlightedPoId(null);
+      setHighlightedBillPaymentId(null);
+      setHighlightedVcId(null);
+      setHighlightedBillId(bill.id);
+      scrollBillRowIntoView(`tr[data-record-id="bill-${bill.id}"]`);
+      return true;
+    },
+    [
+      activeFinancialYear,
+      billPayments,
+      bills,
+      pageSize,
+      purchaseOrders,
+      scrollBillRowIntoView,
+      setActiveFinancialYearId,
+      vendorCredits,
+    ]
+  );
+
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const detailTarget = (e as CustomEvent<BillOpenTarget>).detail;
+      if (!detailTarget) return;
+      if (!applyBillOpenTarget(detailTarget)) pendingBillTargetRef.current = detailTarget;
+      else pendingBillTargetRef.current = null;
+    };
+    window.addEventListener(OPEN_BILL_EVENT, onOpen);
+    const pending = consumePendingBillTarget() || pendingBillTargetRef.current;
+    if (pending) {
+      if (applyBillOpenTarget(pending)) pendingBillTargetRef.current = null;
+      else pendingBillTargetRef.current = pending;
+    }
+    return () => window.removeEventListener(OPEN_BILL_EVENT, onOpen);
+  }, [applyBillOpenTarget]);
+
   const bankAccounts = accounts.filter(a => a.account_type === 'Bank' && a.is_active);
   const expenseAndAssetAccts = accounts.filter(
     a => ['Expense', 'CostOfGoodsSold', 'Inventory', 'OtherCurrentAsset', 'FixedAsset'].includes(a.account_type) && a.is_active
@@ -418,6 +573,11 @@ export const BillsView: React.FC = () => {
   const stockableItems = inventoryItems.filter(it => it.item_type === 'raw_material' || it.item_type === 'stationery');
 
   const filteredBills = bills.filter(b => {
+    if (activeFinancialYear) {
+      if (b.billDate < activeFinancialYear.startDate || b.billDate > activeFinancialYear.endDate) {
+        return false;
+      }
+    }
     const q = searchQuery.toLowerCase();
     const matches =
       !q ||
@@ -1075,7 +1235,7 @@ export const BillsView: React.FC = () => {
           {/* BILLS */}
           {activeTab === 'bills' && (
             <div className="space-y-3">
-              <div className="flex items-center gap-1.5 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
                 {(['open', 'all', 'paid', 'voided'] as const).map(f => (
                   <button
                     key={f}
@@ -1090,19 +1250,38 @@ export const BillsView: React.FC = () => {
                     {f}
                   </button>
                 ))}
+                {activeFinancialYear && (
+                  <span className="ml-auto inline-flex items-center gap-2 text-2xs text-slate-500 dark:text-slate-400">
+                    <span>
+                      Period: <strong className="font-mono text-slate-700 dark:text-slate-200">{activeFinancialYear.code}</strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setActiveFinancialYearId?.('all')}
+                      className="text-brand-600 hover:underline dark:text-brand-400 font-semibold"
+                    >
+                      Show all years
+                    </button>
+                  </span>
+                )}
               </div>
               <BillsTable
                 rows={pagedBills}
                 colSpan={9}
                 emptyMessage="No bills match the current filter."
                 selectedId={detailBill?.id ?? null}
+                highlightedId={highlightedBillId}
+                recordIdPrefix="bill"
                 notify={(m, t) => triggerShortcutNotice(m, t)}
                 exportName="bills-selection.csv"
                 exportHeader={['Bill', 'Vendor', 'Bill Date', 'Due Date', 'Total', 'Paid', 'Balance Due', 'Status']}
                 exportRows={(rows) =>
                   rows.map((b) => [b.billNumber, b.vendorName, b.billDate, b.dueDate, b.total, b.amountPaid, b.balanceDue, b.status])
                 }
-                onRowClick={(bill) => setDetailBill(bill)}
+                onRowClick={(bill) => {
+                  setHighlightedBillId(null);
+                  setDetailBill(bill);
+                }}
                 onRowContextMenu={(bill, pt) =>
                   setBillContextMenu({
                     point: pt,
@@ -1127,8 +1306,15 @@ export const BillsView: React.FC = () => {
                 )}
                 renderCells={(bill) => (
                   <>
-                    <td className="px-4 py-3 font-bold text-slate-900 dark:text-white">
-                      {bill.billNumber}
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <RecordNumberLink
+                        number={bill.billNumber}
+                        title={`Inspect bill ${bill.billNumber}`}
+                        onClick={() => {
+                          setHighlightedBillId(null);
+                          setDetailBill(bill);
+                        }}
+                      />
                       {bill.currencyCode !== baseCurrency && (
                         <span className="ml-1.5 text-2xs px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800">{bill.currencyCode}</span>
                       )}
@@ -1180,9 +1366,22 @@ export const BillsView: React.FC = () => {
                     {purchaseOrders.length === 0 ? (
                       <tr><td colSpan={7} className="px-4 py-8 text-center font-sans text-slate-400">No purchase orders created.</td></tr>
                     ) : (
-                      purchaseOrders.map(po => (
-                        <tr key={po.id}>
-                          <td className="px-4 py-3 font-bold text-blue-600">{po.poNumber}</td>
+                      purchaseOrders.map(po => {
+                        const isHighlighted = highlightedPoId === po.id;
+                        return (
+                        <tr
+                          key={po.id}
+                          data-record-id={`po-${po.id}`}
+                          data-highlighted={isHighlighted ? 'true' : undefined}
+                          className={isHighlighted ? 'bg-brand-50/95 dark:bg-brand-900/35 ring-2 ring-inset ring-brand-500/80 dark:ring-brand-400/80' : ''}
+                        >
+                          <td className="px-4 py-3">
+                            <RecordNumberLink
+                              number={po.poNumber}
+                              title={`Highlight ${po.poNumber}`}
+                              onClick={() => setHighlightedPoId(po.id)}
+                            />
+                          </td>
                           <td className="px-4 py-3 font-sans font-semibold">{po.vendorName}</td>
                           <td className="px-4 py-3 text-slate-500">{po.poDate}</td>
                           <td className="px-4 py-3 text-slate-500">{po.expectedDate || '—'}</td>
@@ -1236,7 +1435,8 @@ export const BillsView: React.FC = () => {
                             )}
                           </td>
                         </tr>
-                      ))
+                        );
+                      })
                     )}
                   </tbody>
                 </table>
@@ -1472,7 +1672,12 @@ export const BillsView: React.FC = () => {
                       goodsReceipts.map((gr: any) => (
                         <tr key={gr.id}>
                           <td className="font-bold text-blue-600 dark:text-blue-400">{gr.receiptNumber}</td>
-                          <td className="font-sans font-semibold">{gr.poNumber}</td>
+                          <td className="font-sans font-semibold">
+                            <RecordNumberLink
+                              number={gr.poNumber}
+                              onClick={() => openBillRecord({ poNumber: gr.poNumber, tab: 'purchaseOrders' })}
+                            />
+                          </td>
                           <td className="font-sans">{gr.vendorName}</td>
                           <td className="text-slate-500">{gr.receiptDate}</td>
                           <td className="font-sans text-slate-600 dark:text-slate-300">
@@ -1504,13 +1709,18 @@ export const BillsView: React.FC = () => {
               colSpan={8}
               emptyMessage="No supplier payments recorded yet."
               selectedId={detailBillPayment?.id ?? null}
+              highlightedId={highlightedBillPaymentId}
+              recordIdPrefix="bill-payment"
               notify={(m, t) => triggerShortcutNotice(m, t)}
               exportName="bill-payments-selection.csv"
               exportHeader={['Payment', 'Vendor', 'Date', 'Check/Ref', 'Bank Account', 'Amount', 'Status']}
               exportRows={(rows) =>
                 rows.map((bp) => [bp.paymentNumber, bp.vendorName, bp.paymentDate, bp.checkNumber || 'EFT', bp.bankAccountName, bp.amount, bp.isVoided ? 'Voided' : 'Posted'])
               }
-              onRowClick={(bp) => setDetailBillPayment(bp)}
+              onRowClick={(bp) => {
+                setHighlightedBillPaymentId(null);
+                setDetailBillPayment(bp);
+              }}
               onRowContextMenu={(bp, pt) =>
                 setBillContextMenu({
                   point: pt,
@@ -1534,7 +1744,16 @@ export const BillsView: React.FC = () => {
               )}
               renderCells={(bp) => (
                 <>
-                  <td className="px-4 py-3 font-bold text-blue-600">{bp.paymentNumber}</td>
+                  <td className="px-4 py-3">
+                    <RecordNumberLink
+                      number={bp.paymentNumber}
+                      title={`Inspect ${bp.paymentNumber}`}
+                      onClick={() => {
+                        setHighlightedBillPaymentId(null);
+                        setDetailBillPayment(bp);
+                      }}
+                    />
+                  </td>
                   <td className="px-4 py-3 font-sans font-semibold">{bp.vendorName}</td>
                   <td className="px-4 py-3 text-slate-500">{bp.paymentDate}</td>
                   <td className="px-4 py-3">{bp.checkNumber || 'EFT'}</td>
@@ -1572,9 +1791,21 @@ export const BillsView: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono">
-                    {vendorCredits.map(vc => (
-                      <tr key={vc.id}>
-                        <td className="px-4 py-3 font-bold text-blue-600">{vc.creditNumber}</td>
+                    {vendorCredits.map(vc => {
+                      const isHighlighted = highlightedVcId === vc.id;
+                      return (
+                      <tr
+                        key={vc.id}
+                        data-record-id={`vc-${vc.id}`}
+                        data-highlighted={isHighlighted ? 'true' : undefined}
+                        className={isHighlighted ? 'bg-brand-50/95 dark:bg-brand-900/35 ring-2 ring-inset ring-brand-500/80 dark:ring-brand-400/80' : ''}
+                      >
+                        <td className="px-4 py-3">
+                          <RecordNumberLink
+                            number={vc.creditNumber}
+                            onClick={() => setHighlightedVcId(vc.id)}
+                          />
+                        </td>
                         <td className="px-4 py-3 font-sans font-semibold">{vc.vendorName}</td>
                         <td className="px-4 py-3 text-slate-500">{vc.creditDate}</td>
                         <td className="px-4 py-3 text-right font-bold tabular-nums">{formatCurrency(vc.total, currency)}</td>
@@ -1596,7 +1827,8 @@ export const BillsView: React.FC = () => {
                           )}
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -1624,7 +1856,18 @@ export const BillsView: React.FC = () => {
                 </FormField>
               </div>
               <FormField label="Vendor Bill #">
-                <input type="text" value={billNumberInput} onChange={e => setBillNumberInput(e.target.value)} placeholder="Auto if blank" className="app-input font-mono" />
+                <input
+                  type="text"
+                  value={billNumberInput}
+                  onChange={e => setBillNumberInput(e.target.value)}
+                  placeholder={billNumberPreview || 'Auto if blank'}
+                  className="app-input font-mono"
+                />
+                {billNumberPreview && (
+                  <p className="mt-1 text-2xs font-mono text-brand-700 dark:text-brand-300">
+                    Auto-generated number if blank: {billNumberPreview}
+                  </p>
+                )}
               </FormField>
               <FormField label="Bill Date">
                 <input type="date" value={billDate} onChange={e => setBillDate(e.target.value)} className="app-input font-mono" />
@@ -1914,7 +2157,13 @@ export const BillsView: React.FC = () => {
                   openBillsForPayVendor.map(b => (
                     <div key={b.id} className="p-2.5 flex items-center justify-between">
                       <div>
-                        <div className="font-mono text-xs font-bold text-slate-900 dark:text-white">{b.billNumber}</div>
+                        <RecordNumberLink
+                          number={b.billNumber}
+                          onClick={() => {
+                            setIsPayModalOpen(false);
+                            openBillRecord({ billId: b.id, billNumber: b.billNumber, tab: 'bills' });
+                          }}
+                        />
                         <div className="text-2xs text-slate-500">Due {b.dueDate} · Balance: {formatCurrency(b.balanceDue, currency)}</div>
                       </div>
                       <input

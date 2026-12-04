@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, ChevronDown, ChevronRight, RefreshCw, XCircle, Truck, FileText } from 'lucide-react';
-import { PageHeader } from '../common/ui';
+import { Button, EmptyState, LoadingState, PageHeader, PageShell } from '../common/ui';
 import { requestJson } from '../../services/http';
 import { useAccounting } from '../../context/AccountingContext';
 import { useAuth } from '../../context/AuthContext';
@@ -94,70 +94,195 @@ export const SalesOrdersView: React.FC = () => {
   };
 
   return (
-    <div className="p-6 space-y-4 max-w-7xl mx-auto">
-      <div className="flex items-center justify-between gap-4">
-        <PageHeader title="Sales Orders" subtitle="Fulfillment orders from accepted quotations. Confirm to reserve stock and generate work orders." icon={<Truck className="h-5 w-5" />} />
-        <div className="flex gap-2">
-          {canInvoice && <button disabled={invoicing} onClick={createFulfillmentInvoice} className="px-3 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold disabled:opacity-50"><FileText className="inline w-4 h-4 mr-1" />Invoice Selected Delivered Lines</button>}
-          <button onClick={load} className="p-2 rounded-lg border border-slate-200 dark:border-slate-800" title="Refresh"><RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /></button>
-        </div>
-      </div>
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-        <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase tracking-wider font-bold text-2xs border-b border-slate-200 dark:border-slate-800">
-            <tr><th className="px-4 py-3">SO #</th><th className="px-4 py-3">Customer</th><th className="px-4 py-3">Date</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Total</th><th className="px-4 py-3 text-right">Actions</th></tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-            {rows.length === 0 ? <tr><td colSpan={6} className="px-4 py-8 text-center text-slate-400">No sales orders found.</td></tr> : rows.map((r) => (
-              <React.Fragment key={r.id}>
-                <tr className="hover:bg-slate-50 dark:hover:bg-slate-850/50">
-                  <td className="px-4 py-3 font-mono font-bold text-blue-600"><button onClick={() => toggleExpand(Number(r.id))} className="mr-2 align-middle">{expanded[r.id] ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}</button>{r.sales_order_number}</td>
-                  <td className="px-4 py-3">{r.customer_name || `Customer #${r.customer_id}`}</td>
-                  <td className="px-4 py-3">{r.order_date}</td>
-                  <td className="px-4 py-3"><StatusBadge tone={r.status === 'confirmed' ? 'info' : r.status === 'fulfilled' ? 'success' : r.status === 'cancelled' ? 'neutral' : 'warning'}>{r.status}</StatusBadge></td>
-                  <td className="px-4 py-3 text-right font-mono">{Number(r.total).toFixed(2)}</td>
-                  <td className="px-4 py-3 text-right"><div className="flex justify-end gap-1.5">{canWrite && r.status === 'draft' && <button onClick={() => confirmOrder(Number(r.id))} className="px-2.5 py-1 rounded bg-blue-50 text-blue-600 font-semibold text-2xs"><CheckCircle2 className="inline w-3 h-3 mr-1" />Confirm</button>}{canWrite && ['confirmed','partially_fulfilled'].includes(r.status) && <button onClick={() => createDeliveryNoteFromSO(Number(r.id))} className="px-2.5 py-1 rounded bg-slate-100 text-slate-700 font-semibold text-2xs"><Truck className="inline w-3 h-3 mr-1" />Create DN</button>}{canWrite && !['cancelled','fulfilled','closed'].includes(r.status) && <button onClick={() => cancelOrder(Number(r.id))} className="px-2.5 py-1 rounded text-rose-600 font-semibold text-2xs"><XCircle className="inline w-3 h-3 mr-1" />Cancel</button>}</div></td>
+    <PageShell>
+      <PageHeader
+        title="Sales Orders"
+        subtitle="Fulfillment orders from accepted quotations. Confirm to reserve stock and generate work orders."
+        icon={<Truck className="h-5 w-5" />}
+        actions={
+          <>
+            {canInvoice && (
+              <Button
+                variant="emerald"
+                size="sm"
+                loading={invoicing}
+                loadingLabel="Creating Invoice…"
+                onClick={createFulfillmentInvoice}
+                icon={<FileText className="h-3.5 w-3.5" />}
+              >
+                Invoice Selected Delivered Lines
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={load}
+              disabled={loading}
+              aria-label="Refresh sales orders"
+              icon={<RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />}
+            >
+              Refresh
+            </Button>
+          </>
+        }
+      />
+
+      <div className="register-shell">
+        {loading && rows.length === 0 ? (
+          <LoadingState label="Loading sales orders…" />
+        ) : rows.length === 0 ? (
+          <EmptyState
+            title="No sales orders found"
+            description="Accepted quotations converted to sales orders will appear here for stock reservation and fulfillment."
+            icon={<Truck className="h-5 w-5" />}
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>SO #</th>
+                  <th>Customer</th>
+                  <th>Date</th>
+                  <th>Status</th>
+                  <th className="numeric-cell">Total</th>
+                  <th className="text-right">Actions</th>
                 </tr>
-                {expanded[r.id] && (
-                  <tr><td colSpan={6} className="px-4 py-3 bg-slate-50 dark:bg-slate-800/30">
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-2xs">
-                        <thead><tr className="text-slate-500"><th className="py-1 pr-2">Bill</th><th className="py-1 pr-2">Line</th><th className="py-1 pr-2">Type</th><th className="py-1 pr-2 text-right">Ordered</th><th className="py-1 pr-2 text-right">Reserved</th><th className="py-1 pr-2 text-right">In Prod</th><th className="py-1 pr-2 text-right">Delivered</th><th className="py-1 pr-2 text-right">Invoiced</th><th className="py-1 pr-2 text-right">Cancelled</th><th className="py-1 pr-2">Override</th></tr></thead>
-                        <tbody>
-                          {(expanded[r.id].lines || []).map((l: any) => {
-                            const billable = Math.max(0, Number(l.qty_delivered) - Number(l.qty_invoiced));
-                            return (
-                              <tr key={l.id} className="border-t border-slate-200 dark:border-slate-700">
-                                <td className="py-1 pr-2"><input type="checkbox" checked={!!selectedLines[l.id]} disabled={billable <= 0} onChange={(e) => setSelectedLines(p => ({ ...p, [l.id]: e.target.checked }))} /></td>
-                                <td className="py-1 pr-2">{l.description}</td>
-                                <td className="py-1 pr-2">{l.fulfillment_type}</td>
-                                <td className="py-1 pr-2 text-right font-mono">{Number(l.quantity)}</td>
-                                <td className="py-1 pr-2 text-right font-mono">{Number(l.qty_reserved)}</td>
-                                <td className="py-1 pr-2 text-right font-mono">{Number(l.qty_in_production)}</td>
-                                <td className="py-1 pr-2 text-right font-mono">{Number(l.qty_delivered)}</td>
-                                <td className="py-1 pr-2 text-right font-mono">{Number(l.qty_invoiced)}</td>
-                                <td className="py-1 pr-2 text-right font-mono">{Number(l.qty_cancelled)}</td>
-                                <td className="py-1 pr-2">
-                                  {canOverride ? (
-                                    <button onClick={() => toggleOverride(Number(l.id), !l.pre_delivery_invoice_allowed)} className={`px-2 py-0.5 rounded text-2xs font-semibold ${l.pre_delivery_invoice_allowed ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600'}`}>
-                                      {l.pre_delivery_invoice_allowed ? 'Override ON' : 'Override OFF'}
-                                    </button>
-                                  ) : (l.pre_delivery_invoice_allowed ? <span className="text-amber-600">ON</span> : <span className="text-slate-400">OFF</span>)}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                      <div className="mt-2 text-2xs text-slate-500">Select delivered, uninvoiced lines to create a consolidated fulfillment invoice. Pre-delivery override requires `invoices:override_delivery_guard`.</div>
-                    </div>
-                  </td></tr>
-                )}
-              </React.Fragment>
-            ))}
-          </tbody>
-        </table>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <React.Fragment key={r.id}>
+                    <tr>
+                      <td className="font-mono font-bold text-brand-700 dark:text-brand-300 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => toggleExpand(Number(r.id))}
+                          aria-expanded={Boolean(expanded[r.id])}
+                          aria-label={`Toggle details for ${r.sales_order_number}`}
+                          className="mr-2 inline-flex align-middle text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                        >
+                          {expanded[r.id] ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                        </button>
+                        {r.sales_order_number}
+                      </td>
+                      <td className="font-medium">{r.customer_name || `Customer #${r.customer_id}`}</td>
+                      <td className="text-slate-500 dark:text-slate-400 whitespace-nowrap">{r.order_date}</td>
+                      <td>
+                        <StatusBadge tone={r.status === 'confirmed' ? 'info' : r.status === 'fulfilled' ? 'success' : r.status === 'cancelled' ? 'neutral' : 'warning'}>
+                          {r.status}
+                        </StatusBadge>
+                      </td>
+                      <td className="numeric-cell font-mono font-semibold">{Number(r.total).toFixed(2)}</td>
+                      <td className="text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {canWrite && r.status === 'draft' && (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => confirmOrder(Number(r.id))}
+                              icon={<CheckCircle2 className="h-3 w-3 text-brand-600 dark:text-brand-400" />}
+                            >
+                              Confirm
+                            </Button>
+                          )}
+                          {canWrite && ['confirmed', 'partially_fulfilled'].includes(r.status) && (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => createDeliveryNoteFromSO(Number(r.id))}
+                              icon={<Truck className="h-3 w-3" />}
+                            >
+                              Create DN
+                            </Button>
+                          )}
+                          {canWrite && !['cancelled', 'fulfilled', 'closed'].includes(r.status) && (
+                            <Button
+                              variant="danger"
+                              size="sm"
+                              onClick={() => cancelOrder(Number(r.id))}
+                              icon={<XCircle className="h-3 w-3" />}
+                            >
+                              Cancel
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                    {expanded[r.id] && (
+                      <tr>
+                        <td colSpan={6} className="bg-slate-50/70 p-4 dark:bg-white/[0.02]">
+                          <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-white/10 dark:bg-slate-900/60">
+                            <table className="data-table">
+                              <thead>
+                                <tr>
+                                  <th>Bill</th>
+                                  <th>Line</th>
+                                  <th>Type</th>
+                                  <th className="numeric-cell">Ordered</th>
+                                  <th className="numeric-cell">Reserved</th>
+                                  <th className="numeric-cell">In Prod</th>
+                                  <th className="numeric-cell">Delivered</th>
+                                  <th className="numeric-cell">Invoiced</th>
+                                  <th className="numeric-cell">Cancelled</th>
+                                  <th>Override</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {(expanded[r.id].lines || []).map((l: any) => {
+                                  const billable = Math.max(0, Number(l.qty_delivered) - Number(l.qty_invoiced));
+                                  return (
+                                    <tr key={l.id}>
+                                      <td>
+                                        <input
+                                          type="checkbox"
+                                          aria-label={`Select line ${l.description} for fulfillment invoice`}
+                                          checked={!!selectedLines[l.id]}
+                                          disabled={billable <= 0}
+                                          onChange={(e) => setSelectedLines(p => ({ ...p, [l.id]: e.target.checked }))}
+                                        />
+                                      </td>
+                                      <td className="font-medium">{l.description}</td>
+                                      <td className="text-slate-500 dark:text-slate-400">{l.fulfillment_type}</td>
+                                      <td className="numeric-cell font-mono">{Number(l.quantity)}</td>
+                                      <td className="numeric-cell font-mono">{Number(l.qty_reserved)}</td>
+                                      <td className="numeric-cell font-mono">{Number(l.qty_in_production)}</td>
+                                      <td className="numeric-cell font-mono">{Number(l.qty_delivered)}</td>
+                                      <td className="numeric-cell font-mono">{Number(l.qty_invoiced)}</td>
+                                      <td className="numeric-cell font-mono">{Number(l.qty_cancelled)}</td>
+                                      <td>
+                                        {canOverride ? (
+                                          <Button
+                                            variant={l.pre_delivery_invoice_allowed ? 'secondary' : 'ghost'}
+                                            size="sm"
+                                            onClick={() => toggleOverride(Number(l.id), !l.pre_delivery_invoice_allowed)}
+                                          >
+                                            {l.pre_delivery_invoice_allowed ? 'Override ON' : 'Override OFF'}
+                                          </Button>
+                                        ) : (
+                                          <StatusBadge tone={l.pre_delivery_invoice_allowed ? 'warning' : 'neutral'}>
+                                            {l.pre_delivery_invoice_allowed ? 'ON' : 'OFF'}
+                                          </StatusBadge>
+                                        )}
+                                      </td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
+                          </div>
+                          <div className="mt-2 text-2xs text-slate-500 dark:text-slate-400">
+                            Select delivered, uninvoiced lines to create a consolidated fulfillment invoice. Pre-delivery override requires `invoices:override_delivery_guard`.
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </React.Fragment>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
-    </div>
+    </PageShell>
   );
 };

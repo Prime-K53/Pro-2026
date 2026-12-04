@@ -1,4 +1,4 @@
-﻿import assert from 'node:assert/strict';
+import assert from 'node:assert/strict';
 import { resolveActions, evaluateAction, isActionExecutable } from '../../src/actions/evaluateActions.ts';
 import type { ActionEligibilityContext, AdvancedActionDefinition } from '../../src/actions/types.ts';
 

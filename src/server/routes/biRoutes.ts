@@ -23,6 +23,8 @@ export function createBiRoutes(db: ServerDatabase): Router {
     try {
       const auth = req.auth!;
       const period = String(req.query.period || 'monthly');
+      const startDate = req.query.startDate ? String(req.query.startDate) : undefined;
+      const endDate = req.query.endDate ? String(req.query.endDate) : undefined;
       const groupBy = req.query.groupBy ? String(req.query.groupBy) : null;
       if (groupBy && ['product', 'category', 'customer'].includes(groupBy)) {
         const trends = await db.withCompanyDb(auth.companyId, (tx: Transaction) =>
@@ -31,7 +33,7 @@ export function createBiRoutes(db: ServerDatabase): Router {
         return res.json({ trends });
       }
       const trends = await db.withCompanyDb(auth.companyId, (tx: Transaction) =>
-        biService.getSalesTrends(tx, auth.companyId, period)
+        biService.getSalesTrends(tx, auth.companyId, period, { startDate, endDate })
       );
       return res.json({ trends });
     } catch (err) { return handleError(res, err); }
@@ -40,8 +42,10 @@ export function createBiRoutes(db: ServerDatabase): Router {
   router.get('/bi/kpi-scorecard', async (req: Request, res: Response) => {
     try {
       const auth = req.auth!;
+      const startDate = req.query.startDate ? String(req.query.startDate) : undefined;
+      const endDate = req.query.endDate ? String(req.query.endDate) : undefined;
       const kpis = await db.withCompanyDb(auth.companyId, (tx: Transaction) =>
-        biService.getKpiScorecard(tx, auth.companyId)
+        biService.getKpiScorecard(tx, auth.companyId, { startDate, endDate })
       );
       return res.json({ kpis });
     } catch (err) { return handleError(res, err); }
@@ -114,8 +118,10 @@ export function createBiRoutes(db: ServerDatabase): Router {
     try {
       const auth = req.auth!;
       const limit = Number(req.query.limit || 50);
+      const startDate = req.query.startDate ? String(req.query.startDate) : undefined;
+      const endDate = req.query.endDate ? String(req.query.endDate) : undefined;
       const rows = await db.withCompanyDb(auth.companyId, (tx: Transaction) =>
-        biService.getRevenueDrilldown(tx, auth.companyId, limit)
+        biService.getRevenueDrilldown(tx, auth.companyId, limit, { startDate, endDate })
       );
       return res.json({ rows });
     } catch (err) { return handleError(res, err); }
@@ -124,8 +130,10 @@ export function createBiRoutes(db: ServerDatabase): Router {
   router.get('/bi/sales-split', async (req: Request, res: Response) => {
     try {
       const auth = req.auth!;
+      const startDate = req.query.startDate ? String(req.query.startDate) : undefined;
+      const endDate = req.query.endDate ? String(req.query.endDate) : undefined;
       const split = await db.withCompanyDb(auth.companyId, (tx: Transaction) =>
-        biService.getSalesSplit(tx, auth.companyId)
+        biService.getSalesSplit(tx, auth.companyId, { startDate, endDate })
       );
       return res.json(split);
     } catch (err) { return handleError(res, err); }

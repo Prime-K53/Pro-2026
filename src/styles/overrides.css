@@ -121,7 +121,7 @@
 
 
 /* ===========================================================================
-   Reference design (PrimeERPsystem) — Inter type, teal sidebar, gold accent.
+   Reference design (PrimeERPsystem) ï¿½ Inter type, teal sidebar, gold accent.
    Unlayered: outranks layered shell/tokens without !important.
    =========================================================================== */
 :root {
@@ -134,7 +134,7 @@
   --canvas: #f6f3ef;
 }
 
-/* Sidebar shell — deep teal gradient, white text */
+/* Sidebar shell ï¿½ deep teal gradient, white text */
 .app-sidebar {
   background: linear-gradient(180deg, var(--sidebar-1), var(--sidebar-2));
   border-right: 0;
@@ -165,12 +165,12 @@
 .app-sidebar .sidebar-filter-clear { color: rgba(255, 255, 255, 0.6); }
 .app-sidebar .sidebar-filter-clear:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
 
-/* Dashboard / cards — reference soft elevation + Inter numerals */
+/* Dashboard / cards ï¿½ reference soft elevation + Inter numerals */
 .surface { box-shadow: 0 4px 20px -2px rgba(0,0,0,0.05); }
 .surface-hover:hover { box-shadow: 0 10px 30px -5px rgba(0,0,0,0.08); }
 
 /* ===========================================================================
-   Reference design — top bar, buttons, modals.
+   Reference design ï¿½ top bar, buttons, modals.
    =========================================================================== */
 .app-topbar {
   background: #ffffff;
@@ -179,7 +179,7 @@
 }
 .dark .app-topbar { background: #0f172a; border-bottom-color: rgba(255,255,255,0.08); color: #e2e8f0; }
 
-/* Buttons — blue default/outline, red destructive, 8px radius */
+/* Buttons ï¿½ blue default/outline, red destructive, 8px radius */
 .btn { border-radius: 8px; font-weight: 600; }
 .btn-primary,
 .btn.btn-primary {
@@ -206,7 +206,7 @@
 .dark .btn-secondary,
 .dark .btn.btn-secondary { background: #0f172a; border-color: #3b82f6; color: #93c5fd; }
 
-/* Modals — white, 16px radius, soft shadow */
+/* Modals ï¿½ white, 16px radius, soft shadow */
 .modal-themed {
   background: #ffffff;
   border-radius: 16px;

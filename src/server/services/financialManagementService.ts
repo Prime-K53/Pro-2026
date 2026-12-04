@@ -580,14 +580,21 @@ export async function runSavedReport(tx: Transaction, companyId: number, reportI
 // FINANCIAL ANALYTICS & CASH REPORTING DASHBOARD
 // ============================================================================
 
-export async function getFinancialAnalyticsDashboard(tx: Transaction, companyId: number) {
+export async function getFinancialAnalyticsDashboard(
+  tx: Transaction,
+  companyId: number,
+  range: { startDate?: string; endDate?: string } = {}
+) {
   const today = todayIsoDate();
-  const yearStart = `${today.slice(0, 4)}-01-01`;
+  const isoRe = /^\d{4}-\d{2}-\d{2}$/;
+  const yearStart = range.startDate && isoRe.test(range.startDate) ? range.startDate : `${today.slice(0, 4)}-01-01`;
+  const rangeEnd = range.endDate && isoRe.test(range.endDate) ? range.endDate : today;
+  const agingAsOf = rangeEnd < today ? rangeEnd : today;
 
   const [pnl, arAging, apAging, cashAccounts, monthlyTrend, topCustomers, topVendors] = await Promise.all([
-    getProfitAndLoss(tx, companyId, { startDate: yearStart, endDate: today }),
-    getArAgingReport(tx, companyId, today),
-    getApAgingReport(tx, companyId, today),
+    getProfitAndLoss(tx, companyId, { startDate: yearStart, endDate: rangeEnd }),
+    getArAgingReport(tx, companyId, agingAsOf),
+    getApAgingReport(tx, companyId, agingAsOf),
     tx.query<{ id: number; code: string | null; name: string; account_type: string; balance: string }>(
       `SELECT a.id, a.code, a.name, a.account_type, COALESCE(a.balance, 0)::NUMERIC(19,4)::text AS balance
          FROM accounts a
@@ -606,10 +613,10 @@ export async function getFinancialAnalyticsDashboard(tx: Transaction, companyId:
          FROM journal_lines l
          JOIN journal_transactions t ON t.company_id = l.company_id AND t.id = l.transaction_id
          JOIN accounts a ON a.company_id = l.company_id AND a.id = l.account_id
-        WHERE l.company_id = $1 AND t.is_posted = TRUE AND t.txn_date >= $2::DATE
+        WHERE l.company_id = $1 AND t.is_posted = TRUE AND t.txn_date >= $2::DATE AND t.txn_date <= $3::DATE
         GROUP BY TO_CHAR(t.txn_date, 'YYYY-MM')
         ORDER BY ym ASC`,
-      [companyId, yearStart]
+      [companyId, yearStart, rangeEnd]
     ),
     tx.query<{ id: number; company_name: string; balance: string }>(
       `SELECT id, company_name, balance::text FROM customers WHERE company_id = $1 AND balance > 0 ORDER BY balance DESC LIMIT 5`,
@@ -641,7 +648,8 @@ export async function getFinancialAnalyticsDashboard(tx: Transaction, companyId:
   const netMarginPct = rev4 > 0n ? Number(((Number(net4) / Number(rev4)) * 100).toFixed(2)) : 0;
 
   return {
-    asOfDate: today,
+    asOfDate: agingAsOf,
+    period: { startDate: yearStart, endDate: rangeEnd },
     kpis: {
       ytdRevenue: toMoneyNumber(rev4),
       ytdCogs: toMoneyNumber(parseDecimal4(pnl.totals.totalCogs)),

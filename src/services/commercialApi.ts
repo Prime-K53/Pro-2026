@@ -25,6 +25,45 @@ export interface ApiCustomer {
   isActive: boolean;
 }
 
+export interface ApiDepartment {
+  id: number;
+  name: string;
+  companyName: string;
+  departmentCode: string;
+  currencyCode: string;
+  creditLimit: string | null;
+  customerStatus: string;
+  balanceDue: string;
+  exposure: string;
+  notes: string;
+}
+
+export interface ApiSchoolConsolidated {
+  parentCustomerId: number;
+  parentName: string;
+  baseCurrency: string;
+  departments: Array<{
+    id: number;
+    name: string;
+    departmentCode: string | null;
+    currencyCode: string;
+    balanceDue: string;
+    exposure: string;
+    aging: Record<string, string>;
+  }>;
+  parent: {
+    id: number;
+    name: string;
+    departmentCode: string | null;
+    currencyCode: string;
+    balanceDue: string;
+    exposure: string;
+    aging: Record<string, string>;
+  };
+  byCurrency: Array<{ currencyCode: string; invoiceBalanceForeign: string }>;
+  totalsBase: { balanceDue: string; exposure: string };
+}
+
 export interface ApiInvoice {
   id: number;
   invoiceNumber: string;
@@ -394,7 +433,7 @@ export const commercialApi = {
     });
     return d.permit;
   },
-  async listInvoices(params: { customerId?: number; isSalesReceipt?: boolean } = {}): Promise<ApiInvoice[]> {
+  async listInvoices(params: { customerId?: number; isSalesReceipt?: boolean; startDate?: string; endDate?: string } = {}): Promise<ApiInvoice[]> {
     const d = await requestJson<{ invoices: any[] }>(`/api/invoices${buildQuery(params)}`);
     return d.invoices.map(normalizeInvoice);
   },
@@ -408,7 +447,23 @@ export const commercialApi = {
     return d.workspace;
   },
   async getNextNumber(
-    scope: 'invoice' | 'sales_receipt' | 'sku',
+    scope:
+      | 'invoice'
+      | 'sales_receipt'
+      | 'receipt'
+      | 'payment'
+      | 'quote'
+      | 'estimate'
+      | 'bill'
+      | 'purchase_order'
+      | 'credit_memo'
+      | 'vendor_credit'
+      | 'delivery_note'
+      | 'job'
+      | 'pos'
+      | 'expense'
+      | 'journal'
+      | 'sku',
     opts: { itemType?: string } = {}
   ): Promise<string> {
     const d = await requestJson<{ number: string }>(
@@ -673,8 +728,8 @@ export const commercialApi = {
     emitAccountingUpdated();
     return d;
   },
-  async listBills(vendorId?: number): Promise<ApiBill[]> {
-    const d = await requestJson<{ bills: ApiBill[] }>(`/api/bills${buildQuery({ vendorId })}`);
+  async listBills(vendorId?: number, params: { startDate?: string; endDate?: string } = {}): Promise<ApiBill[]> {
+    const d = await requestJson<{ bills: ApiBill[] }>(`/api/bills${buildQuery({ vendorId, ...params })}`);
     return d.bills;
   },
   async createBill(payload: any, idempotencyKey?: string): Promise<ApiBill> {
@@ -994,8 +1049,8 @@ export const commercialApi = {
   async runSavedReport(id: number) {
     return requestJson<any>(`/api/saved-reports/${id}/run`, { method: 'POST', body: '{}' });
   },
-  async getAnalyticsOverview() {
-    const d = await requestJson<{ overview: any }>('/api/analytics/overview');
+  async getAnalyticsOverview(params: { startDate?: string; endDate?: string } = {}) {
+    const d = await requestJson<{ overview: any }>(`/api/analytics/overview${buildQuery(params)}`);
     return d.overview;
   },
   async listInventory() {
@@ -1006,7 +1061,8 @@ export const commercialApi = {
   /** Create an inventory catalog item on the server. */
   async createInventoryItem(payload: {
     name: string;
-    sku: string;
+    sku?: string;
+    autoGenerateSku?: boolean;
     itemType: string;
     description?: string | null;
     unitCost?: string | number;
@@ -1534,4 +1590,31 @@ export const commercialApi = {
   async listAccountingControlEvents(limit = 100) { const d = await requestJson<any>(`/api/accounting/control-events?limit=${limit}`); return d.events || []; },
   async logAccountingControlEvent(payload: any) { const d = await requestJson<any>('/api/accounting/control-events', { method: 'POST', body: JSON.stringify(payload) }); emitAccountingUpdated(); return d.event; },
   async setJournalApprovalStatus(id: number, status: 'approved' | 'rejected', reason?: string | null) { const d = await requestJson<any>(`/api/accounting/journals/${id}/approval`, { method: 'POST', body: JSON.stringify({ status, reason }) }); emitAccountingUpdated(); return d.journal; },
+
+  // Stage 3: Departmental Customer Accounts & School Consolidation
+  async listDepartments(customerId: number): Promise<ApiDepartment[]> {
+    const d = await requestJson<{ departments: ApiDepartment[] }>(`/api/customers/${customerId}/departments`);
+    return d.departments || [];
+  },
+  async createDepartment(
+    customerId: number,
+    payload: { name: string; departmentCode: string; email?: string; phone?: string; creditLimit?: string | number | null; currencyCode?: string }
+  ): Promise<ApiDepartment> {
+    const d = await requestJson<{ department: ApiDepartment }>(`/api/customers/${customerId}/departments`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    emitAccountingUpdated();
+    return d.department;
+  },
+  async getSchoolConsolidated(customerId: number, asOfDate?: string): Promise<ApiSchoolConsolidated> {
+    const qs = asOfDate ? `?asOfDate=${encodeURIComponent(asOfDate)}` : '';
+    const d = await requestJson<{ consolidated: ApiSchoolConsolidated }>(`/api/customers/${customerId}/consolidated${qs}`);
+    return d.consolidated;
+  },
+  async getSchoolConsolidatedStatement(customerId: number, periodStart: string, periodEnd: string) {
+    const qs = buildQuery({ periodStart, periodEnd });
+    const d = await requestJson<{ statement: any }>(`/api/customers/${customerId}/consolidated-statement${qs}`);
+    return d.statement;
+  },
 };

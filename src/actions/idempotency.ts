@@ -1,4 +1,4 @@
-﻿export function createActionIdempotencyKey(actionId: string, recordKey?: string | number | null): string {
+export function createActionIdempotencyKey(actionId: string, recordKey?: string | number | null): string {
   const recordPart = recordKey === undefined || recordKey === null || recordKey === '' ? 'global' : String(recordKey);
   const timePart = Date.now().toString(36);
   const randPart = Math.random().toString(36).slice(2, 10);

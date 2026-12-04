@@ -1,4 +1,4 @@
-﻿# PRIME ERP Advanced Contextual Actions — Audit Report
+# PRIME ERP Advanced Contextual Actions — Audit Report
 
 **Date:** 2026-11-17  
 **Repository audited:** `C:\Users\Rhonald Chiwatu\Desktop\Projects\Printing System`  

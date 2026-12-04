@@ -6,6 +6,7 @@ import type { HeaderActionId } from '../../config/navigation';
 import { useCompanyIdentity } from '../../hooks/useCompanyIdentity';
 import { useResponsiveHeader } from '../../hooks/useResponsiveHeader';
 import { CompanyContext } from './header/CompanyContext';
+import { FinancialYearSwitcher } from './header/FinancialYearSwitcher';
 import { GlobalSearch } from './header/GlobalSearch';
 import { NotificationsBell } from './header/NotificationsBell';
 import { PrimaryNavigation } from './header/PrimaryNavigation';
@@ -253,6 +254,10 @@ export const AppHeader: React.FC = () => {
         </div>
 
         <div className="app-topbar-right">
+          <FinancialYearSwitcher
+            open={openMenuId === 'fy'}
+            onOpenChange={open => setOpenMenuId(open ? 'fy' : null)}
+          />
           <GlobalSearch
             tier={tier}
             onOpen={() => {

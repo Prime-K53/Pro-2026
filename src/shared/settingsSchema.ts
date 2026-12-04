@@ -653,6 +653,7 @@ export interface PdfTemplatesSettings {
 }
 
 export interface DocumentNumberingSettings {
+  unifiedDesign: string;
   invoicePrefix: string;
   salesReceiptPrefix: string;
   quotePrefix: string;
@@ -673,6 +674,35 @@ export interface DocumentNumberingSettings {
     receiptLabel: string;
     deliveryNoteLabel: string;
   };
+}
+
+export function normalizeUnifiedDesign(raw: unknown): string {
+  return String(raw ?? '')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9/-]+/g, '-')
+    .replace(/-{2,}/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 24);
+}
+
+export function formatUnifiedDocumentNumber(
+  identityPrefix: string,
+  unifiedDesign: string | null | undefined,
+  sequence: number | string,
+  zeroPadding = 4
+): string {
+  const cleanPrefix = String(identityPrefix || 'DOC')
+    .trim()
+    .toUpperCase()
+    .replace(/-+$/g, '') || 'DOC';
+  const cleanDesign = normalizeUnifiedDesign(unifiedDesign);
+  const width = Math.min(8, Math.max(3, Number(zeroPadding) || 4));
+  const seqStr =
+    typeof sequence === 'number'
+      ? String(Math.max(0, Math.trunc(sequence))).padStart(width, '0')
+      : String(sequence).trim();
+  return cleanDesign ? `${cleanPrefix}-${cleanDesign}-${seqStr}` : `${cleanPrefix}-${seqStr}`;
 }
 
 export interface NotificationsSettings {
@@ -969,11 +999,12 @@ export const DEFAULT_MASTER_SETTINGS: Omit<MasterSettingsBundle, 'organization' 
     },
   },
   documentNumbering: {
+    unifiedDesign: '',
     invoicePrefix: 'INV',
     salesReceiptPrefix: 'SR',
     quotePrefix: 'EST',
     creditNotePrefix: 'CM',
-    receiptPrefix: 'PMT',
+    receiptPrefix: 'RCP',
     deliveryNotePrefix: 'DN',
     purchaseOrderPrefix: 'PO',
     billPrefix: 'BILL',

@@ -58,7 +58,14 @@ import {
   CalendarDays,
   ReceiptText,
 } from 'lucide-react';
-import { PageHeader } from '../common/ui';
+import { Button, MetricTile, PageHeader, PageShell, StatusBadge } from '../common/ui';
+import { RecordNumberLink } from '../common/RecordNumberLink';
+import {
+  OPEN_CONTRACT_EVENT,
+  consumePendingContractTarget,
+  openInvoiceRecord,
+  type GenericRecordOpenTarget,
+} from '../../services/recordNavigation';
 import {
   buildPaperStockFromInventoryItem,
   buildTonerSpecFromInventoryItem,
@@ -291,7 +298,41 @@ export const PrintingContractsView: React.FC = () => {
   const [contractSearch, setContractSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | PrintingContract['status']>('all');
   const [page, setPage] = useState(1);
+  const [highlightedContractId, setHighlightedContractId] = useState<string | null>(null);
   const PAGE_SIZE = 10;
+
+  const applyContractTarget = React.useCallback(
+    (target: GenericRecordOpenTarget) => {
+      const idx = printingContracts.findIndex((c) => {
+        if (target.recordId && Number(c.backendId ?? c.id) === target.recordId) return true;
+        if (target.recordNumber && c.contractNumber.toLowerCase() === target.recordNumber.toLowerCase()) return true;
+        return false;
+      });
+      if (idx < 0) return;
+      const match = printingContracts[idx];
+      setContractSearch('');
+      setStatusFilter('all');
+      setPage(Math.floor(idx / PAGE_SIZE) + 1);
+      setSelectedContractId(match.id);
+      setHighlightedContractId(match.id);
+      window.setTimeout(() => {
+        const el = document.querySelector(`tr[data-record-id="contract-${match.id}"]`);
+        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 80);
+    },
+    [printingContracts]
+  );
+
+  React.useEffect(() => {
+    const pending = consumePendingContractTarget();
+    if (pending) applyContractTarget(pending);
+    const onOpen = (e: Event) => {
+      const detail = (e as CustomEvent<GenericRecordOpenTarget>).detail;
+      if (detail) applyContractTarget(detail);
+    };
+    window.addEventListener(OPEN_CONTRACT_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_CONTRACT_EVENT, onOpen);
+  }, [applyContractTarget]);
 
   const filteredContracts = useMemo(() => {
     const q = contractSearch.trim().toLowerCase();
@@ -1046,110 +1087,75 @@ export const PrintingContractsView: React.FC = () => {
   };
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
+    <PageShell>
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <PageHeader
-          title="School Printing Contracts & Assessment Profit Schedule"
-          subtitle="Manage lump-sum school agreements (2 to 5 assessments), each with a specific scheduled date, prepaid deduction, and paper & toner profit calculation."
-          icon={<FileText className="h-5 w-5" />}
-        />
-
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setActiveModal({ type: 'reconciliation', contractId: selectedContractId })}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold transition-colors"
-          >
-            <Landmark className="w-4 h-4" />
-            <span>Reconciliation</span>
-          </button>
-          <button
-            onClick={() => setIsNewContractOpen(true)}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-xs transition-all active:scale-95"
-          >
-            <Plus className="w-4 h-4" />
-            <span>New Prepaid School Contract</span>
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title="School Printing Contracts & Assessment Profit Schedule"
+        subtitle="Manage lump-sum school agreements (2 to 5 assessments), each with a specific scheduled date, prepaid deduction, and paper & toner profit calculation."
+        icon={<FileText className="h-5 w-5" />}
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setActiveModal({ type: 'reconciliation', contractId: selectedContractId })}
+              icon={<Landmark className="h-3.5 w-3.5" />}
+            >
+              Reconciliation
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setIsNewContractOpen(true)}
+              icon={<Plus className="h-3.5 w-3.5" />}
+            >
+              New Prepaid School Contract
+            </Button>
+          </>
+        }
+      />
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div>
-            <div className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">
-              Total Contract Deposits
-            </div>
-            <div className="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 tabular-nums">
-              {formatCurrency(totalContracted, currency)}
-            </div>
-            <div className="text-2xs text-slate-500 mt-1">
-              {printingContracts.length} school agreements
-            </div>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-            <FileSpreadsheet className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div>
-            <div className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">
-              Remaining Prepaid Balance
-            </div>
-            <div className="text-xl font-bold font-mono text-amber-600 dark:text-amber-400 mt-1 tabular-nums">
-              {formatCurrency(totalRemainingRetainer, currency)}
-            </div>
-            <div className="text-2xs text-slate-500 mt-1">
-              {selectedContract?.liabilityAccountId ? `Account #${selectedContract.liabilityAccountId} · ` : ''}
-              {totalCompletedAssessments}/{totalAgreedAssessments} completed
-            </div>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-            <Landmark className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div>
-            <div className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">
-              Paper & Toner Budget
-            </div>
-            <div className="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 tabular-nums">
-              {formatCurrency(totalContractMaterialCost, currency)}
-            </div>
-            <div className="text-2xs text-slate-500 mt-1">
-              Driven from Raw Material costs
-            </div>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
-            <CheckCircle2 className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div>
-            <div className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">
-              Projected Contract Profit
-            </div>
-            <div className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
-              {formatCurrency(totalContractProfit, currency)}
-            </div>
-            <div className="text-2xs text-slate-500 mt-1 font-mono">
-              {totalContracted > 0 ? ((totalContractProfit / totalContracted) * 100).toFixed(1) : '0.0'}% contract margin
-            </div>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-            <TrendingUp className="w-5 h-5" />
-          </div>
-        </div>
+      <div className="kpi-strip">
+        <MetricTile
+          compact
+          label="Total Contract Deposits"
+          value={formatCurrency(totalContracted, currency)}
+          hint={`${printingContracts.length} school agreements`}
+          tone="blue"
+          icon={<FileSpreadsheet className="h-4 w-4" />}
+        />
+        <MetricTile
+          compact
+          label="Remaining Prepaid Balance"
+          value={formatCurrency(totalRemainingRetainer, currency)}
+          hint={`${selectedContract?.liabilityAccountId ? `Account #${selectedContract.liabilityAccountId} · ` : ''}${totalCompletedAssessments}/${totalAgreedAssessments} completed`}
+          tone="amber"
+          icon={<Landmark className="h-4 w-4" />}
+        />
+        <MetricTile
+          compact
+          label="Paper & Toner Budget"
+          value={formatCurrency(totalContractMaterialCost, currency)}
+          hint="Driven from Raw Material costs"
+          tone="neutral"
+          icon={<CheckCircle2 className="h-4 w-4" />}
+        />
+        <MetricTile
+          compact
+          label="Projected Contract Profit"
+          value={formatCurrency(totalContractProfit, currency)}
+          hint={`${totalContracted > 0 ? ((totalContractProfit / totalContracted) * 100).toFixed(1) : '0.0'}% contract margin`}
+          tone="emerald"
+          icon={<TrendingUp className="h-4 w-4" />}
+        />
       </div>
 
       {/* Contracts Register Table */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-        <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-bold text-sm text-slate-900 dark:text-white">
-            Active & Historical School Contracts
+      <div className="register-shell">
+        <div className="register-toolbar justify-between gap-3">
+          <h2 className="section-title">
+            Active &amp; Historical School Contracts
           </h2>
           <div className="flex flex-wrap items-center gap-2">
             <input
@@ -1160,15 +1166,16 @@ export const PrintingContractsView: React.FC = () => {
                 setPage(1);
               }}
               placeholder="Search contract #, school or title"
-              className="w-56 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-2xs text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="app-input w-56"
             />
             <select
+              aria-label="Filter contracts by status"
               value={statusFilter}
               onChange={e => {
                 setStatusFilter(e.target.value as 'all' | PrintingContract['status']);
                 setPage(1);
               }}
-              className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-2xs text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="app-input w-auto"
             >
               <option value="all">All statuses</option>
               <option value="draft">Draft</option>
@@ -1183,21 +1190,21 @@ export const PrintingContractsView: React.FC = () => {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase tracking-wider font-bold text-2xs border-b border-slate-200 dark:border-slate-800">
+          <table className="data-table">
+            <thead>
               <tr>
-                <th className="px-4 py-3">CONTRACT #</th>
-                <th className="px-4 py-3">SCHOOL / AGREEMENT TITLE</th>
-                <th className="px-4 py-3 text-center">ASSESSMENTS</th>
-                <th className="px-4 py-3 text-right">PREPAID SUM</th>
-                <th className="px-4 py-3 text-right">DEDUCTED</th>
-                <th className="px-4 py-3 text-right">REMAINING BAL</th>
-                <th className="px-4 py-3 text-right">EST. NET PROFIT</th>
-                <th className="px-4 py-3 text-center">STATUS</th>
-                <th className="px-4 py-3 text-right">ACTIONS</th>
+                <th>CONTRACT #</th>
+                <th>SCHOOL / AGREEMENT TITLE</th>
+                <th className="text-center">ASSESSMENTS</th>
+                <th className="numeric-cell">PREPAID SUM</th>
+                <th className="numeric-cell">DEDUCTED</th>
+                <th className="numeric-cell">REMAINING BAL</th>
+                <th className="numeric-cell">EST. NET PROFIT</th>
+                <th className="text-center">STATUS</th>
+                <th className="text-right">ACTIONS</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono">
+            <tbody className="font-mono">
               {pagedContracts.map(contract => {
                 const school = customers.find(c => String(c.id) === String(contract.schoolCustomerId));
                 const deducted = contract.totalPrepaidAmount - contract.remainingBalance;
@@ -1208,16 +1215,32 @@ export const PrintingContractsView: React.FC = () => {
                   0
                 );
 
+                const isHighlighted = highlightedContractId === contract.id;
                 return (
                   <tr
                     key={contract.id}
-                    onClick={() => setSelectedContractId(contract.id)}
+                    data-record-id={`contract-${contract.id}`}
+                    data-highlighted={isHighlighted ? 'true' : undefined}
+                    onClick={() => {
+                      setHighlightedContractId(null);
+                      setSelectedContractId(contract.id);
+                    }}
                     className={`cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-850/50 ${
-                      isSelected ? 'bg-blue-50/50 dark:bg-blue-950/20' : ''
+                      isHighlighted
+                        ? 'bg-brand-50/95 dark:bg-brand-900/35 ring-2 ring-inset ring-brand-500/80 dark:ring-brand-400/80'
+                        : isSelected
+                        ? 'bg-blue-50/50 dark:bg-blue-950/20'
+                        : ''
                     }`}
                   >
                     <td className="px-4 py-3 font-bold text-slate-900 dark:text-white whitespace-nowrap">
-                      {contract.contractNumber}
+                      <RecordNumberLink
+                        number={contract.contractNumber}
+                        onClick={() => {
+                          setHighlightedContractId(contract.id);
+                          setSelectedContractId(contract.id);
+                        }}
+                      />
                     </td>
                     <td className="px-4 py-3 font-sans">
                       <div className="font-semibold text-slate-900 dark:text-white">
@@ -1242,22 +1265,22 @@ export const PrintingContractsView: React.FC = () => {
                     </td>
                     <td className="px-4 py-3 text-center font-sans text-2xs font-semibold">
                       {contract.creditBalance && (
-                        <span className="mr-1 rounded bg-amber-100 px-1.5 py-0.5 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                        <StatusBadge tone="warning" className="mr-1">
                           Credit balance
-                        </span>
+                        </StatusBadge>
                       )}
                       {contract.status === 'active' ? (
-                        <span className="text-emerald-700 dark:text-emerald-400">Active</span>
+                        <StatusBadge tone="success">Active</StatusBadge>
                       ) : contract.status === 'draft' ? (
-                        <span className="text-blue-600 dark:text-blue-400">Draft</span>
+                        <StatusBadge tone="info">Draft</StatusBadge>
                       ) : contract.status === 'suspended' ? (
-                        <span className="text-amber-600 dark:text-amber-400">Suspended</span>
+                        <StatusBadge tone="warning">Suspended</StatusBadge>
                       ) : contract.status === 'cancelled' ? (
-                        <span className="text-rose-600 dark:text-rose-400">Cancelled</span>
+                        <StatusBadge tone="danger">Cancelled</StatusBadge>
                       ) : contract.status === 'voided' ? (
-                        <span className="text-slate-500 line-through">Voided</span>
+                        <StatusBadge tone="neutral" className="line-through">Voided</StatusBadge>
                       ) : (
-                        <span className="text-slate-500">Completed / Exhausted</span>
+                        <StatusBadge tone="neutral">Completed / Exhausted</StatusBadge>
                       )}
                     </td>
                     <td className="px-4 py-3 text-right font-sans" onClick={e => e.stopPropagation()}>
@@ -1302,8 +1325,8 @@ export const PrintingContractsView: React.FC = () => {
 
       {/* Selected Contract Assessment Drawdown & Profitability Schedule */}
       {selectedContract && (
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-          <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
+        <div className="register-shell">
+          <div className="surface-header justify-between gap-4 p-5">
             <div>
               <div className="text-2xs font-mono font-bold text-slate-500">
                 {selectedContract.contractNumber} · {selectedContract.academicYear} Academic Year · {selectedContract.startDate} to {selectedContract.endDate}
@@ -1390,23 +1413,38 @@ export const PrintingContractsView: React.FC = () => {
                   </button>
                 )
               ) : (
-                <button
-                  type="button"
-                  onClick={() =>
-                    openLinkedInvoiceByRef({
-                      invoiceId: selectedContract.depositInvoiceId,
-                      backendInvoiceId: selectedContract.depositBackendInvoiceId,
-                      invoiceNumber: selectedContract.depositInvoiceNumber,
-                    })
-                  }
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:bg-blue-100 text-xs font-semibold transition-colors"
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  <span>
-                    Preview Retainer Invoice
-                    {selectedContract.depositInvoiceNumber ? ` (${selectedContract.depositInvoiceNumber})` : ''}
-                  </span>
-                </button>
+                <div className="inline-flex items-center gap-2">
+                  {selectedContract.depositInvoiceNumber && (
+                    <RecordNumberLink
+                      number={selectedContract.depositInvoiceNumber}
+                      showIcon
+                      title={`Open invoice list and highlight ${selectedContract.depositInvoiceNumber}`}
+                      onClick={() => {
+                        openInvoiceRecord({
+                          invoiceId: selectedContract.depositBackendInvoiceId,
+                          invoiceNumber: selectedContract.depositInvoiceNumber,
+                          tab: 'invoices',
+                          mode: 'highlight',
+                        });
+                        setCurrentView('invoices');
+                      }}
+                    />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openLinkedInvoiceByRef({
+                        invoiceId: selectedContract.depositInvoiceId,
+                        backendInvoiceId: selectedContract.depositBackendInvoiceId,
+                        invoiceNumber: selectedContract.depositInvoiceNumber,
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:bg-blue-100 text-xs font-semibold transition-colors"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>Preview Retainer PDF</span>
+                  </button>
+                </div>
               )}
 
               <div className="flex items-center gap-6 font-mono ml-2">
@@ -1485,20 +1523,20 @@ export const PrintingContractsView: React.FC = () => {
 
           {/* Milestones Table */}
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase tracking-wider font-bold text-2xs border-b border-slate-200 dark:border-slate-800">
+            <table className="data-table">
+              <thead>
                 <tr>
-                  <th className="px-4 py-3">#</th>
-                  <th className="px-4 py-3">ASSESSMENT MILESTONE</th>
-                  <th className="px-4 py-3">SCHEDULED DATE</th>
-                  <th className="px-4 py-3 text-right">PAPER + TONER CALCULATION</th>
-                  <th className="px-4 py-3 text-right">AGREED AMOUNT</th>
-                  <th className="px-4 py-3 text-right">ASSESSMENT PROFIT</th>
-                  <th className="px-4 py-3 text-center">STATUS</th>
-                  <th className="px-4 py-3 text-right">ACTIONS</th>
+                  <th>#</th>
+                  <th>ASSESSMENT MILESTONE</th>
+                  <th>SCHEDULED DATE</th>
+                  <th className="numeric-cell">PAPER + TONER CALCULATION</th>
+                  <th className="numeric-cell">AGREED AMOUNT</th>
+                  <th className="numeric-cell">ASSESSMENT PROFIT</th>
+                  <th className="text-center">STATUS</th>
+                  <th className="text-right">ACTIONS</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono">
+              <tbody className="font-mono">
                 {selectedContract.assessments.map(milestone => {
                   const actuals = getAssessmentActualStats(
                     selectedContract.id,
@@ -1587,6 +1625,23 @@ export const PrintingContractsView: React.FC = () => {
                           <span className="inline-flex items-center gap-1 font-semibold text-amber-600 dark:text-amber-400">
                             <Clock className="w-3.5 h-3.5" /> Pending
                           </span>
+                        )}
+                        {milestone.linkedInvoiceNumber && (
+                          <div className="mt-0.5">
+                            <RecordNumberLink
+                              number={milestone.linkedInvoiceNumber}
+                              showIcon
+                              onClick={() => {
+                                openInvoiceRecord({
+                                  invoiceId: milestone.backendInvoiceId,
+                                  invoiceNumber: milestone.linkedInvoiceNumber,
+                                  tab: 'invoices',
+                                  mode: 'highlight',
+                                });
+                                setCurrentView('invoices');
+                              }}
+                            />
+                          </div>
                         )}
                       </td>
                       <td className="px-4 py-3 text-right font-sans">
@@ -2302,6 +2357,6 @@ export const PrintingContractsView: React.FC = () => {
             onClose={() => setActiveModal(null)}
           />
         )}
-    </div>
+    </PageShell>
   );
 };

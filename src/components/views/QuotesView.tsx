@@ -4,7 +4,13 @@ import { useAuth } from '../../context/AuthContext';
 import { formatCurrency } from '../../utils/currency';
 import { quoteApi, ApiQuote, ApiQuoteDetail } from '../../services/quoteApi';
 import { commercialApi } from '../../services/commercialApi';
-import { openInvoiceRecord } from '../../services/recordNavigation';
+import {
+  OPEN_QUOTE_EVENT,
+  consumePendingQuoteTarget,
+  openInvoiceRecord,
+  type GenericRecordOpenTarget,
+} from '../../services/recordNavigation';
+import { RecordNumberLink } from '../common/RecordNumberLink';
 import { appDialog } from '../../design-system';
 import {
   Loader2,
@@ -20,7 +26,7 @@ import {
   Receipt,
   ShoppingCart,
 } from 'lucide-react';
-import { PageHeader, PageShell } from '../common/ui';
+import { Button, EmptyState, InlineAlert, LoadingState, PageHeader, PageShell } from '../common/ui';
 import { RowActionMenu, RowActionItem } from '../common/RowActionMenu';
 import { NewQuoteModal } from '../modals/NewQuoteModal';
 import { QuoteDetailsWorkspace } from './QuoteDetailsWorkspace';
@@ -54,6 +60,8 @@ export const QuotesView: React.FC = () => {
   const [sortKey, setSortKey] = useState<'date' | 'quote_number' | 'customer' | 'total' | 'status'>('date');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [selectedIds, setSelectedIds] = useState<Record<number, boolean>>({});
+  const [highlightedQuoteId, setHighlightedQuoteId] = useState<number | null>(null);
+  const pendingQuoteTargetRef = useRef<GenericRecordOpenTarget | null>(null);
 
   // Guards a double-click from firing a second (conflicting) load.
   const openingRef = useRef(false);
@@ -71,6 +79,47 @@ export const QuotesView: React.FC = () => {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    const applyQuoteTarget = (target: GenericRecordOpenTarget | null): boolean => {
+      if (!target) return false;
+      const match = quotes.find(
+        (q) =>
+          (target.recordId != null && q.id === target.recordId) ||
+          (target.recordNumber &&
+            String(q.quote_number || '').trim().toUpperCase() ===
+              String(target.recordNumber).trim().toUpperCase())
+      );
+      if (!match) return false;
+      setDetail(null);
+      setSearch('');
+      setStatusFilter('all');
+      setMixFilter('all');
+      setHighlightedQuoteId(match.id);
+      window.requestAnimationFrame(() => {
+        window.setTimeout(() => {
+          document
+            .querySelector<HTMLElement>(`tr[data-record-id="quote-${match.id}"]`)
+            ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 60);
+      });
+      return true;
+    };
+
+    const onOpen = (e: Event) => {
+      const detailTarget = (e as CustomEvent<GenericRecordOpenTarget>).detail;
+      if (!detailTarget) return;
+      if (!applyQuoteTarget(detailTarget)) pendingQuoteTargetRef.current = detailTarget;
+      else pendingQuoteTargetRef.current = null;
+    };
+    window.addEventListener(OPEN_QUOTE_EVENT, onOpen);
+    const pending = consumePendingQuoteTarget() || pendingQuoteTargetRef.current;
+    if (pending) {
+      if (applyQuoteTarget(pending)) pendingQuoteTargetRef.current = null;
+      else pendingQuoteTargetRef.current = pending;
+    }
+    return () => window.removeEventListener(OPEN_QUOTE_EVENT, onOpen);
+  }, [quotes]);
 
   useEffect(() => {
     (async () => {
@@ -211,7 +260,15 @@ export const QuotesView: React.FC = () => {
         id: 'open-invoice',
         label: `Open invoice ${q.invoice_number || ''}`.trim(),
         icon: <Receipt className="w-3.5 h-3.5" />,
-        onClick: () => { openInvoiceRecord(q.invoice_id as number); setCurrentView('invoices'); },
+        onClick: () => {
+          openInvoiceRecord({
+            invoiceId: q.invoice_id as number,
+            invoiceNumber: q.invoice_number || undefined,
+            tab: 'invoices',
+            mode: 'highlight',
+          });
+          setCurrentView('invoices');
+        },
       });
     }
     if (q.status === 'converted_to_sales_order') {
@@ -284,32 +341,36 @@ export const QuotesView: React.FC = () => {
         />
       ) : (
         <>
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap gap-2 items-center">
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search quote #, customer, title, status..." className="flex-1 min-w-[220px] bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-3 py-1.5 text-xs" />
-          <select value={statusFilter} onChange={e => setStatusFilter(e.target.value as any)} className="bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2 py-1.5 text-xs">
+      <div className="surface p-3 space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search quote #, customer, title, status..." className="app-input flex-1 min-w-[220px]" />
+          <select aria-label="Filter by quote status" value={statusFilter} onChange={e => setStatusFilter(e.target.value as any)} className="app-input w-auto">
             <option value="all">All statuses</option><option value="draft">Draft</option><option value="sent">Sent</option><option value="accepted">Accepted</option><option value="rejected">Rejected</option><option value="expired">Expired</option><option value="converted_to_sales_order">Converted to SO</option>
           </select>
-          <select value={mixFilter} onChange={e => setMixFilter(e.target.value as any)} className="bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2 py-1.5 text-xs">
+          <select aria-label="Filter by quote line mix" value={mixFilter} onChange={e => setMixFilter(e.target.value as any)} className="app-input w-auto">
             <option value="all">All line mixes</option><option value="stock">Has stock lines</option><option value="custom_print">Has custom print lines</option><option value="deposit">Has deposit terms</option>
           </select>
-          <select value={`${sortKey}:${sortDir}`} onChange={e => { const [k, d] = e.target.value.split(':'); setSortKey(k as any); setSortDir(d as any); }} className="bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2 py-1.5 text-xs">
+          <select aria-label="Sort quotes" value={`${sortKey}:${sortDir}`} onChange={e => { const [k, d] = e.target.value.split(':'); setSortKey(k as any); setSortDir(d as any); }} className="app-input w-auto">
             <option value="date:desc">Newest</option><option value="date:asc">Oldest</option><option value="quote_number:asc">Quote # A-Z</option><option value="quote_number:desc">Quote # Z-A</option><option value="customer:asc">Customer A-Z</option><option value="total:desc">Total high-low</option><option value="total:asc">Total low-high</option><option value="status:asc">Status</option>
           </select>
-          {(search || statusFilter !== 'all' || mixFilter !== 'all') && <button type="button" onClick={() => { setSearch(''); setStatusFilter('all'); setMixFilter('all'); }} className="text-xs text-blue-600 font-semibold">Reset filters</button>}
+          {(search || statusFilter !== 'all' || mixFilter !== 'all') && (
+            <Button type="button" variant="ghost" size="sm" onClick={() => { setSearch(''); setStatusFilter('all'); setMixFilter('all'); }}>
+              Reset filters
+            </Button>
+          )}
         </div>
         {Object.values(selectedIds).some(Boolean) && (
-          <div className="flex flex-wrap gap-2 items-center text-xs bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2">
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-white/10 dark:bg-white/[0.03]">
             <span className="font-semibold">{Object.values(selectedIds).filter(Boolean).length} selected</span>
-            <button type="button" onClick={() => { const ids = Object.entries(selectedIds).filter(([, v]) => v).map(([k]) => Number(k)); const rows = quotes.filter(q => ids.includes(q.id)); const csv = ['Quote,Customer,Status,Total', ...rows.map(r => `"${r.quote_number}","${r.customer_name || ''}","${r.status}","${r.total}"`)].join('\n'); const blob = new Blob([csv], { type: 'text/csv' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'quotations.csv'; a.click(); }} className="px-2 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">Export CSV</button>
-            <button type="button" onClick={() => setSelectedIds({})} className="px-2 py-1 rounded text-slate-500">Clear</button>
+            <Button type="button" variant="secondary" size="sm" onClick={() => { const ids = Object.entries(selectedIds).filter(([, v]) => v).map(([k]) => Number(k)); const rows = quotes.filter(q => ids.includes(q.id)); const csv = ['Quote,Customer,Status,Total', ...rows.map(r => `"${r.quote_number}","${r.customer_name || ''}","${r.status}","${r.total}"`)].join('\n'); const blob = new Blob([csv], { type: 'text/csv' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'quotations.csv'; a.click(); }}>Export CSV</Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedIds({})}>Clear</Button>
           </div>
         )}
       </div>
       {error && (
-        <div className="flex items-center gap-2 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs">
-          <AlertTriangle className="w-4 h-4 shrink-0" /><span>{error}</span>
-        </div>
+        <InlineAlert tone="error" onDismiss={() => setError(null)}>
+          {error}
+        </InlineAlert>
       )}
 
       <NewQuoteModal
@@ -323,25 +384,33 @@ export const QuotesView: React.FC = () => {
       />
 
       {detailLoading ? (
-        <div className="p-10 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-center gap-2 text-xs text-slate-500">
-          <Loader2 className="w-4 h-4 animate-spin" /> Opening quotation...
+        <div className="surface">
+          <LoadingState label="Opening quotation..." rows={3} />
         </div>
       ) : loading ? (
-        <div className="p-10 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-center gap-2 text-xs text-slate-500">
-          <Loader2 className="w-4 h-4 animate-spin" /> Loading quotes...
+        <div className="surface">
+          <LoadingState label="Loading quotes..." />
         </div>
       ) : quotes.length === 0 ? (
-        <div className="p-10 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col items-center gap-2 text-xs text-slate-500">
-          <FileText className="w-6 h-6" /><span>No quotes yet.</span>
-          <button type="button" onClick={() => setShowForm(true)} className="btn btn-primary mt-2">Create first quotation</button>
+        <div className="surface">
+          <EmptyState
+            title="No quotes yet"
+            description="Create a commercial quotation to calculate pricing and convert accepted deals to sales orders."
+            icon={<FileText className="h-5 w-5" />}
+            action={<Button type="button" variant="primary" onClick={() => setShowForm(true)} icon={<Plus className="h-3.5 w-3.5" />}>Create first quotation</Button>}
+          />
         </div>
       ) : visibleQuotes.length === 0 ? (
-        <div className="p-10 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col items-center gap-2 text-xs text-slate-500">
-          <FileText className="w-6 h-6" /><span>No quotes match the active filters.</span>
-          <button type="button" onClick={() => { setSearch(''); setStatusFilter('all'); setMixFilter('all'); }} className="text-blue-600 font-semibold">Reset filters</button>
+        <div className="surface">
+          <EmptyState
+            title="No quotes match the active filters"
+            description="Clear or adjust the search text, status, or line mix filter."
+            icon={<FileText className="h-5 w-5" />}
+            action={<Button type="button" variant="secondary" size="sm" onClick={() => { setSearch(''); setStatusFilter('all'); setMixFilter('all'); }}>Reset filters</Button>}
+          />
         </div>
       ) : (
-        <div className="surface">
+        <div className="register-shell">
           <table className="data-table w-full">
             <thead>
               <tr>
@@ -356,23 +425,35 @@ export const QuotesView: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {visibleQuotes.map(q => (
+              {visibleQuotes.map(q => {
+                const isHighlighted = highlightedQuoteId === q.id;
+                return (
                 <tr
                   key={q.id}
-                  className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-850/50"
-                  onClick={() => void openQuote(q.id)}
+                  data-record-id={`quote-${q.id}`}
+                  data-highlighted={isHighlighted ? 'true' : undefined}
+                  className={`cursor-pointer transition-colors hover:bg-slate-50 dark:hover:bg-slate-850/50 ${
+                    isHighlighted
+                      ? 'bg-brand-50/95 dark:bg-brand-900/35 ring-2 ring-inset ring-brand-500/80 dark:ring-brand-400/80'
+                      : ''
+                  }`}
+                  onClick={() => {
+                    setHighlightedQuoteId(null);
+                    void openQuote(q.id);
+                  }}
                   onDoubleClick={e => e.stopPropagation()}
                   data-testid={`quote-row-${q.id}`}
                 >
                   <td onClick={e => e.stopPropagation()}><input type="checkbox" checked={!!selectedIds[q.id]} onChange={e => setSelectedIds(p => ({ ...p, [q.id]: e.target.checked }))} /></td>
                   <td>
-                    <button
-                      type="button"
-                      className="font-mono font-bold text-blue-600 hover:underline"
-                      onClick={e => { e.stopPropagation(); void openQuote(q.id); }}
-                    >
-                      {q.quote_number}
-                    </button>
+                    <RecordNumberLink
+                      number={q.quote_number}
+                      title={`Open quotation ${q.quote_number}`}
+                      onClick={() => {
+                        setHighlightedQuoteId(null);
+                        void openQuote(q.id);
+                      }}
+                    />
                   </td>
                   <td className="text-slate-500">{q.created_at ? String(q.created_at).slice(0, 10) : (q.valid_until || '—')}</td>
                   <td>{q.customer_name || '—'}</td>
@@ -389,7 +470,8 @@ export const QuotesView: React.FC = () => {
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

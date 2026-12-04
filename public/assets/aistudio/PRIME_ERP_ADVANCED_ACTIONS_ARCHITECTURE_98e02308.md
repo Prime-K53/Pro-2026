@@ -1,4 +1,4 @@
-﻿# PRIME ERP Advanced Actions Architecture
+# PRIME ERP Advanced Actions Architecture
 
 **Purpose:** Propose a reusable, secure, status-aware, permission-aware, transaction-aware contextual actions architecture that integrates with existing Prime ERP patterns without bypassing business logic.  
 **Repository context (evidenced):** React + Vite frontend (`src/components/views/*`), shared UI primitive `src/components/common/RowActionMenu.tsx`, context-driven state (`AuthContext`, `AccountingContext`), frontend API clients (`src/services/*`), Express route/service backend (`src/server/routes/*`, `src/server/services/*`), RBAC (`src/server/permissions.ts`), audit/middleware controls (`src/server/audit.ts`, `src/server/middleware/auth.ts`).

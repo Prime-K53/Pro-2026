@@ -1,4 +1,4 @@
-﻿# PRIME ERP Action Status and Permission Matrix
+# PRIME ERP Action Status and Permission Matrix
 
 **Purpose:** Define eligibility rules for contextual actions based on actual/observed record states, RBAC permissions, backend validation, and financial/inventory safety controls.  
 **Evidence:** `src/types/accounting.ts`, `src/server/permissions.ts`, `src/server/routes/salesRoutes.ts`, `src/server/routes/purchasingRoutes.ts`, `src/server/middleware/auth.ts`, `db/migrations/*` (statuses/constraints), and service audit findings.  

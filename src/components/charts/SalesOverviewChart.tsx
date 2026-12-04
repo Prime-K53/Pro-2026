@@ -22,6 +22,10 @@ interface SalesOverviewChartProps {
   onOpenReport?: () => void;
   /** Additional className applied to the outer card. */
   className?: string;
+  /** Optional Financial Year start date (YYYY-MM-DD). */
+  startDate?: string;
+  /** Optional Financial Year end date (YYYY-MM-DD). */
+  endDate?: string;
 }
 
 function formatPeriodLabel(raw: string, period: Period): string {
@@ -79,6 +83,8 @@ export const SalesOverviewChart: React.FC<SalesOverviewChartProps> = ({
   reportLabel = 'Open report →',
   onOpenReport,
   className = '',
+  startDate,
+  endDate,
 }) => {
   const sym = getCurrencySymbol(currency);
   const [period, setPeriod] = useState<Period>('monthly');
@@ -91,7 +97,10 @@ export const SalesOverviewChart: React.FC<SalesOverviewChartProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const res = await biApi.salesTrends(period);
+      const res =
+        startDate || endDate
+          ? await biApi.salesTrends(period, { startDate, endDate })
+          : await biApi.salesTrends(period);
       setTrends(res.trends || []);
     } catch (err: any) {
       setError(err?.message || 'Failed to load sales trends');
@@ -99,7 +108,7 @@ export const SalesOverviewChart: React.FC<SalesOverviewChartProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [period]);
+  }, [period, startDate, endDate]);
 
   useEffect(() => {
     void load();

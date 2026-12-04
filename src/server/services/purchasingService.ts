@@ -971,7 +971,28 @@ export interface BillLineInput {
   classId?: number | null;
 }
 
-export async function listBills(tx: Transaction, companyId: number, vendorId?: number) {
+export async function listBills(
+  tx: Transaction,
+  companyId: number,
+  vendorId?: number,
+  range: { startDate?: string; endDate?: string } = {}
+) {
+  const conds = ['b.company_id = $1'];
+  const params: unknown[] = [companyId];
+  let idx = 2;
+  const isoRe = /^\d{4}-\d{2}-\d{2}$/;
+  if (vendorId) {
+    conds.push(`b.vendor_id = $${idx++}`);
+    params.push(vendorId);
+  }
+  if (range.startDate && isoRe.test(range.startDate)) {
+    conds.push(`b.bill_date >= $${idx++}::DATE`);
+    params.push(range.startDate);
+  }
+  if (range.endDate && isoRe.test(range.endDate)) {
+    conds.push(`b.bill_date <= $${idx++}::DATE`);
+    params.push(range.endDate);
+  }
   const res = await tx.query<any>(
     `SELECT b.id, b.bill_number, b.vendor_id, v.company_name AS vendor_name,
             b.bill_date::text, b.due_date::text, b.terms_label, b.status,
@@ -983,9 +1004,9 @@ export async function listBills(tx: Transaction, companyId: number, vendorId?: n
             b.journal_txn_id, b.memo
        FROM bills b
        JOIN vendors v ON v.company_id = b.company_id AND v.id = b.vendor_id
-      WHERE b.company_id = $1 ${vendorId ? 'AND b.vendor_id = $2' : ''}
+      WHERE ${conds.join(' AND ')}
       ORDER BY b.bill_date DESC, b.id DESC`,
-    vendorId ? [companyId, vendorId] : [companyId]
+    params
   );
   if (res.rows.length === 0) return [];
   const ids = res.rows.map((r: any) => Number(r.id));
@@ -2633,20 +2654,20 @@ export async function generateSupplierStatement(
         WHERE company_id = $1 AND vendor_id = $2 AND status <> 'voided' AND credit_date < $3::DATE`,
       [companyId, vendorId, periodStart]
     ),
-    tx.query<{ doc_date: string; doc_type: string; doc_number: string; description: string; amount: string }>(
-      `SELECT bill_date::text AS doc_date, 'Bill' AS doc_type, bill_number AS doc_number,
+    tx.query<{ record_id: string; doc_date: string; doc_type: string; doc_number: string; description: string; amount: string }>(
+      `SELECT id::text AS record_id, bill_date::text AS doc_date, 'Bill' AS doc_type, bill_number AS doc_number,
               COALESCE(memo, 'Supplier Bill') AS description, total::text AS amount
          FROM bills
         WHERE company_id = $1 AND vendor_id = $2 AND status <> 'voided'
           AND bill_date BETWEEN $3::DATE AND $4::DATE
        UNION ALL
-       SELECT payment_date::text AS doc_date, 'Bill Payment' AS doc_type, payment_number AS doc_number,
+       SELECT id::text AS record_id, payment_date::text AS doc_date, 'Bill Payment' AS doc_type, payment_number AS doc_number,
               COALESCE(memo, 'Payment') AS description, (-amount)::text AS amount
          FROM bill_payments
         WHERE company_id = $1 AND vendor_id = $2 AND is_voided = FALSE
           AND payment_date BETWEEN $3::DATE AND $4::DATE
        UNION ALL
-       SELECT credit_date::text AS doc_date, 'Vendor Credit' AS doc_type, credit_number AS doc_number,
+       SELECT id::text AS record_id, credit_date::text AS doc_date, 'Vendor Credit' AS doc_type, credit_number AS doc_number,
               COALESCE(memo, 'Vendor Credit') AS description, (-total)::text AS amount
          FROM vendor_credits
         WHERE company_id = $1 AND vendor_id = $2 AND status <> 'voided'
@@ -2666,6 +2687,8 @@ export async function generateSupplierStatement(
     const amt4 = parseDecimal4(r.amount);
     running4 += amt4;
     return {
+      recordId: Number(r.record_id),
+      recordType: r.doc_type,
       date: r.doc_date,
       type: r.doc_type,
       number: r.doc_number,

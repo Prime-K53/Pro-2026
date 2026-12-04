@@ -68,12 +68,13 @@ export async function getCustomerStatement(
 
   // Invoices in range.
   const invRes = await tx.query<{
+    id: number;
     invoice_date: string;
     invoice_number: string;
     total: string;
     balance_due: string;
   }>(
-    `SELECT invoice_date::text AS invoice_date, invoice_number,
+    `SELECT id, invoice_date::text AS invoice_date, invoice_number,
             total::text AS total, balance_due::text AS balance_due
        FROM invoices
       WHERE company_id = $1 AND customer_id = $2 AND status <> 'void'
@@ -84,11 +85,12 @@ export async function getCustomerStatement(
 
   // Payments in range.
   const payRes = await tx.query<{
+    id: number;
     payment_date: string;
     payment_number: string;
     amount: string;
   }>(
-    `SELECT payment_date::text AS payment_date, payment_number, amount::text AS amount
+    `SELECT id, payment_date::text AS payment_date, payment_number, amount::text AS amount
        FROM payments
       WHERE company_id = $1 AND customer_id = $2
         AND payment_date BETWEEN $3::DATE AND $4::DATE
@@ -98,11 +100,12 @@ export async function getCustomerStatement(
 
   // Credit memos in range.
   const cmRes = await tx.query<{
+    id: number;
     credit_date: string;
     credit_number: string;
     total: string;
   }>(
-    `SELECT credit_date::text AS credit_date, credit_number, total::text AS total
+    `SELECT id, credit_date::text AS credit_date, credit_number, total::text AS total
        FROM credit_memos
       WHERE company_id = $1 AND customer_id = $2 AND status <> 'void'
         AND credit_date BETWEEN $3::DATE AND $4::DATE
@@ -110,7 +113,7 @@ export async function getCustomerStatement(
     [companyId, customerId, startDate, endDate]
   );
 
-  type RawLine = { date: string; sort: number; line: CustomerStatementLine };
+  type RawLine = { date: string; sort: number; line: CustomerStatementLine & { recordId?: number } };
   const raw: RawLine[] = [];
   let seq = 0;
   for (const r of invRes.rows) {
@@ -118,6 +121,7 @@ export async function getCustomerStatement(
       date: String(r.invoice_date).slice(0, 10),
       sort: seq++,
       line: {
+        recordId: Number(r.id),
         date: String(r.invoice_date).slice(0, 10),
         type: 'invoice',
         reference: r.invoice_number,
@@ -133,6 +137,7 @@ export async function getCustomerStatement(
       date: String(r.payment_date).slice(0, 10),
       sort: seq++,
       line: {
+        recordId: Number(r.id),
         date: String(r.payment_date).slice(0, 10),
         type: 'payment',
         reference: r.payment_number,
@@ -148,6 +153,7 @@ export async function getCustomerStatement(
       date: String(r.credit_date).slice(0, 10),
       sort: seq++,
       line: {
+        recordId: Number(r.id),
         date: String(r.credit_date).slice(0, 10),
         type: 'credit_memo',
         reference: r.credit_number,

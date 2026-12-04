@@ -14,6 +14,8 @@ export interface SecureUploadModalProps {
 
 const ENTITY_TYPES: Array<{ value: string; label: string }> = [
   { value: 'company_vault', label: 'General company vault' },
+  { value: 'customer', label: 'Customer account' },
+  { value: 'vendor', label: 'Vendor / supplier account' },
   { value: 'printing_contract', label: 'School printing contract' },
   { value: 'exam_batch', label: 'Examination batch' },
   { value: 'invoice', label: 'Invoice / sales receipt' },
@@ -39,6 +41,14 @@ export const SecureUploadModal: React.FC<SecureUploadModalProps> = ({
   const [validated, setValidated] = useState<ValidatedUpload[]>([]);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (open) {
+      setEntityType(defaultEntityType);
+      setEntityId(String(defaultEntityId));
+      setError(null);
+    }
+  }, [open, defaultEntityType, defaultEntityId]);
 
   const canSubmit = useMemo(
     () => validated.length > 0 && !uploading,

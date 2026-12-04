@@ -8,11 +8,13 @@ import {
 } from './accountingEngine.ts';
 import { writeAuditLog } from '../audit.ts';
 import { formatDecimal4, parseDecimal4, toMoneyNumber } from '../lib/decimal.ts';
+import { formatUnifiedDocumentNumber } from '../../shared/settingsSchema.ts';
 import {
   assertIsoDate,
   generateNextDocNumber,
   recalculateCustomerBalance,
   resolveCommercialContext,
+  resolveUnifiedNumberingConfig,
 } from './commercialHelpers.ts';
 
 export interface WalletTransactionRecord {
@@ -187,6 +189,12 @@ async function nextWalletNumber(tx: Transaction, companyId: number): Promise<str
   );
   const value = res.rows[0]?.number;
   if (!value) throw new AccountingError(500, 'Failed to allocate wallet number', 'WALLET_NUMBER_ERROR');
+  const { unifiedDesign, zeroPadding } = await resolveUnifiedNumberingConfig(tx, companyId);
+  if (unifiedDesign) {
+    const tailMatch = String(value).match(/(\d+)$/);
+    const seqNum = tailMatch ? Number(tailMatch[1]) : 1;
+    return formatUnifiedDocumentNumber('WLT', unifiedDesign, seqNum, zeroPadding);
+  }
   return String(value);
 }
 

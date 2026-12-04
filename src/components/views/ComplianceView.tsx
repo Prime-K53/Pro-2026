@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAccounting } from '../../context/AccountingContext';
 import { formatCurrency } from '../../utils/currency';
-import { PageHeader, PageShell } from '../common/ui';
+import { Button, InlineAlert, LoadingState, PageHeader, PageShell, Panel, StatusBadge } from '../common/ui';
 import { complianceApi, ComplianceCustomerStatement, ComplianceVendor1099Row } from '../../services/complianceApi';
 import { commercialApi, ApiCustomer } from '../../services/commercialApi';
-import { Loader2, FileText, Printer, AlertTriangle } from 'lucide-react';
+import { navigateByRecordReference } from '../../services/recordNavigation';
+import { RecordNumberLink } from '../common/RecordNumberLink';
+import { FileText, Printer } from 'lucide-react';
 
 /**
  * Compliance & self-service center: customer statements (AR statement of
@@ -12,7 +14,7 @@ import { Loader2, FileText, Printer, AlertTriangle } from 'lucide-react';
  * Read-only working papers; nothing here mutates the ledger.
  */
 export const ComplianceView: React.FC = () => {
-  const { companyProfile, triggerShortcutNotice, openPrimePreview } = useAccounting();
+  const { companyProfile, triggerShortcutNotice, openPrimePreview, setCurrentView } = useAccounting();
   const currency = companyProfile.currency || 'K';
 
   const [apiCustomers, setApiCustomers] = useState<ApiCustomer[]>([]);
@@ -115,169 +117,208 @@ export const ComplianceView: React.FC = () => {
 
   return (
     <PageShell>
-      <div className="flex flex-wrap items-center justify-between gap-3">
       <PageHeader
         title="Compliance & Self-Service"
         subtitle="Customer statements (AR) and vendor 1099-style disbursement summaries."
         icon={<FileText className="h-5 w-5" />}
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handlePrintStatement}
+            icon={<Printer className="h-3.5 w-3.5" />}
+          >
+            Print
+          </Button>
+        }
       />
-        <div className="flex items-center gap-2">
-          <button onClick={handlePrintStatement} className="btn btn-secondary text-xs">
-            <Printer className="w-4 h-4" /> Print
-          </button>
-        </div>
-      </div>
 
       {error && (
-        <div className="flex items-center gap-2 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs">
-          <AlertTriangle className="w-4 h-4 shrink-0" /><span>{error}</span>
-        </div>
+        <InlineAlert tone="error" onDismiss={() => setError(null)}>
+          {error}
+        </InlineAlert>
       )}
 
       {/* Customer Statement */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-        <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800">
-          <h3 className="text-sm font-bold text-slate-900 dark:text-white">Customer Statement</h3>
-        </div>
-        <div className="p-4 space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
-            <label className="space-y-1">
-              <span className="font-semibold text-slate-600 dark:text-slate-300">Customer</span>
-              <select value={custId} onChange={e => setCustId(e.target.value)} className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5">
-                {apiCustomers.map(c => <option key={c.id} value={c.id}>{c.companyName || c.name}</option>)}
-              </select>
-            </label>
-            <label className="space-y-1">
-              <span className="font-semibold text-slate-600 dark:text-slate-300">From</span>
-              <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5" />
-            </label>
-            <label className="space-y-1">
-              <span className="font-semibold text-slate-600 dark:text-slate-300">To</span>
-              <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5" />
-            </label>
-            <div className="flex items-end">
-              <button onClick={loadStatement} disabled={statementLoading} className="btn btn-primary disabled:opacity-50">
-                {statementLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />} Load
-              </button>
-            </div>
+      <Panel title="Customer Statement" bodyClassName="p-4 space-y-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+          <label className="block">
+            <span className="app-label">Customer</span>
+            <select value={custId} onChange={e => setCustId(e.target.value)} className="app-input">
+              {apiCustomers.map(c => <option key={c.id} value={c.id}>{c.companyName || c.name}</option>)}
+            </select>
+          </label>
+          <label className="block">
+            <span className="app-label">From</span>
+            <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="app-input" />
+          </label>
+          <label className="block">
+            <span className="app-label">To</span>
+            <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="app-input" />
+          </label>
+          <div className="flex items-end">
+            <Button
+              variant="primary"
+              onClick={loadStatement}
+              loading={statementLoading}
+              loadingLabel="Loading…"
+              icon={<FileText className="h-3.5 w-3.5" />}
+            >
+              Load
+            </Button>
           </div>
-          {detail && (
-            <div className="space-y-3">
-              <div className="flex justify-between">
-                <span className="font-bold">{detail.customerName}</span>
-                <span className="text-xs text-slate-500">{detail.startDate} → {detail.endDate}</span>
+        </div>
+
+        {statementLoading && !detail ? (
+          <LoadingState label="Loading customer statement…" rows={3} />
+        ) : detail ? (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold text-slate-900 dark:text-white">{detail.customerName}</span>
+              <span className="text-caption font-mono text-slate-500 dark:text-slate-400">{detail.startDate} → {detail.endDate}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200/80 bg-slate-50/70 p-3 text-xs sm:grid-cols-4 dark:border-white/10 dark:bg-white/[0.02]">
+              <div>
+                <span className="block text-2xs font-bold uppercase text-slate-500 dark:text-slate-400">Opening Balance</span>
+                <span className="font-mono font-semibold text-slate-900 dark:text-white">{formatCurrency(Number(detail.openingBalance), currency)}</span>
               </div>
-              <div className="grid grid-cols-4 gap-2 text-xs text-slate-500">
-                <div>
-                  <span className="block text-2xs uppercase font-bold">Opening Balance</span>
-                  <span className="font-mono">{formatCurrency(Number(detail.openingBalance), currency)}</span>
-                </div>
-                <div>
-                  <span className="block text-2xs uppercase font-bold">Total Invoiced</span>
-                  <span className="font-mono">{formatCurrency(Number(detail.totalInvoiced), currency)}</span>
-                </div>
-                <div>
-                  <span className="block text-2xs uppercase font-bold">Total Paid</span>
-                  <span className="font-mono">{formatCurrency(Number(detail.totalPaid), currency)}</span>
-                </div>
-                <div>
-                  <span className="block text-2xs uppercase font-bold">Total Credits</span>
-                  <span className="font-mono">{formatCurrency(Number(detail.totalCredits), currency)}</span>
-                </div>
+              <div>
+                <span className="block text-2xs font-bold uppercase text-slate-500 dark:text-slate-400">Total Invoiced</span>
+                <span className="font-mono font-semibold text-slate-900 dark:text-white">{formatCurrency(Number(detail.totalInvoiced), currency)}</span>
               </div>
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-800/60 text-2xs uppercase font-bold text-slate-500 border-b border-slate-200 dark:border-slate-800">
+              <div>
+                <span className="block text-2xs font-bold uppercase text-slate-500 dark:text-slate-400">Total Paid</span>
+                <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-300">{formatCurrency(Number(detail.totalPaid), currency)}</span>
+              </div>
+              <div>
+                <span className="block text-2xs font-bold uppercase text-slate-500 dark:text-slate-400">Total Credits</span>
+                <span className="font-mono font-semibold text-slate-900 dark:text-white">{formatCurrency(Number(detail.totalCredits), currency)}</span>
+              </div>
+            </div>
+            <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-white/10">
+              <table className="data-table">
+                <thead>
                   <tr>
-                    <th className="px-4 py-2.5">Date</th>
-                    <th className="px-4 py-2.5">Type</th>
-                    <th className="px-4 py-2.5">Reference</th>
-                    <th className="px-4 py-2.5 text-right">Debit</th>
-                    <th className="px-4 py-2.5 text-right">Credit</th>
-                    <th className="px-4 py-2.5 text-right">Balance</th>
+                    <th>Date</th>
+                    <th>Type</th>
+                    <th>Reference</th>
+                    <th className="numeric-cell">Debit</th>
+                    <th className="numeric-cell">Credit</th>
+                    <th className="numeric-cell">Balance</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                <tbody>
                   {detail.lines.map((l, i) => (
                     <tr key={i}>
-                      <td className="px-4 py-2">{l.date}</td>
-                      <td className="px-4 py-2 text-slate-500">{l.type}</td>
-                      <td className="px-4 py-2">{l.reference}</td>
-                      <td className="px-4 py-2 text-right tabular-nums font-mono">{l.debit ? formatCurrency(l.debit, currency) : ''}</td>
-                      <td className="px-4 py-2 text-right tabular-nums font-mono">{l.credit ? formatCurrency(l.credit, currency) : ''}</td>
-                      <td className="px-4 py-2 text-right tabular-nums font-mono">{formatCurrency(l.runningBalance, currency)}</td>
+                      <td className="whitespace-nowrap">{l.date}</td>
+                      <td className="text-slate-500 dark:text-slate-400">{l.type}</td>
+                      <td className="font-mono">
+                        <RecordNumberLink
+                          number={l.reference}
+                          showIcon
+                          title={`Open & highlight ${l.reference}`}
+                          onClick={() =>
+                            navigateByRecordReference({
+                              number: l.reference,
+                              recordId: (l as any).recordId ?? null,
+                              recordType: (l as any).recordType || l.type,
+                              setCurrentView,
+                            })
+                          }
+                        />
+                      </td>
+                      <td className="numeric-cell font-mono">{l.debit ? formatCurrency(l.debit, currency) : ''}</td>
+                      <td className="numeric-cell font-mono">{l.credit ? formatCurrency(l.credit, currency) : ''}</td>
+                      <td className="numeric-cell font-mono font-semibold">{formatCurrency(l.runningBalance, currency)}</td>
                     </tr>
                   ))}
-                  <tr className="border-t border-slate-200 dark:border-slate-800 font-bold">
-                    <td className="px-4 py-2" colSpan={4}>Balance</td>
-                    <td className="px-4 py-2 text-right tabular-nums font-mono"></td>
-                    <td className="px-4 py-2 text-right tabular-nums font-mono">{formatCurrency(detail.closingBalance, currency)}</td>
+                  <tr className="bg-slate-50/70 font-bold dark:bg-white/[0.03]">
+                    <td colSpan={4}>Balance</td>
+                    <td className="numeric-cell font-mono"></td>
+                    <td className="numeric-cell font-mono">{formatCurrency(detail.closingBalance, currency)}</td>
                   </tr>
                 </tbody>
               </table>
             </div>
-          )}
-        </div>
-      </div>
+          </div>
+        ) : null}
+      </Panel>
 
       {/* Vendor 1099 summary */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-        <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800">
-          <h3 className="text-sm font-bold text-slate-900 dark:text-white">Vendor 1099-Style Summary</h3>
-        </div>
-        <div className="p-4 space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
-            <label className="space-y-1">
-              <span className="font-semibold text-slate-600 dark:text-slate-300">Year</span>
-              <input
-                type="number" min="2000" max="2100" value={year} onChange={e => setYear(Number(e.target.value))}
-                className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5"
-              />
-            </label>
-            <div className="flex items-end">
-              <button onClick={loadVendor1099} disabled={vendor1099Loading} className="btn btn-primary disabled:opacity-50">
-                {vendor1099Loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />} Load
-              </button>
-            </div>
+      <Panel title="Vendor 1099-Style Summary" bodyClassName="p-4 space-y-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+          <label className="block">
+            <span className="app-label">Year</span>
+            <input
+              type="number"
+              min="2000"
+              max="2100"
+              value={year}
+              onChange={e => setYear(Number(e.target.value))}
+              className="app-input app-input-mono"
+            />
+          </label>
+          <div className="flex items-end">
+            <Button
+              variant="primary"
+              onClick={loadVendor1099}
+              loading={vendor1099Loading}
+              loadingLabel="Loading…"
+              icon={<FileText className="h-3.5 w-3.5" />}
+            >
+              Load
+            </Button>
           </div>
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 text-2xs uppercase font-bold text-slate-500 border-b border-slate-200 dark:border-slate-800">
+        </div>
+
+        <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-white/10">
+          <table className="data-table">
+            <thead>
               <tr>
-                <th className="px-4 py-2.5">Vendor</th>
-                <th className="px-4 py-2.5 text-right">Payments</th>
-                <th className="px-4 py-2.5 text-right">TIN</th>
-                <th className="px-4 py-2.5 text-right">Total Paid</th>
-                <th className="px-4 py-2.5 text-center">1099-Eligible</th>
+                <th>Vendor</th>
+                <th className="numeric-cell">Payments</th>
+                <th className="numeric-cell">TIN</th>
+                <th className="numeric-cell">Total Paid</th>
+                <th className="text-center">1099-Eligible</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            <tbody>
               {!vendor1099 || vendor1099.length === 0 ? (
-                <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-400">No vendors in this year.</td></tr>
+                <tr>
+                  <td colSpan={5} className="py-8 text-center text-slate-400">
+                    No vendors in this year.
+                  </td>
+                </tr>
               ) : (
                 vendor1099.map(v => (
                   <tr key={v.vendorId}>
-                    <td className="px-4 py-2">{v.companyName}</td>
-                    <td className="px-4 py-2 text-right tabular-nums">{v.paymentCount}</td>
-                    <td className="px-4 py-2 text-right tabular-nums font-mono">{v.tin || '—'}</td>
-                    <td className="px-4 py-2 text-right tabular-nums font-mono">{formatCurrency(v.totalPaid, currency)}</td>
-                    <td className="px-4 py-2 text-center">{v.is1099Eligible ? 'Yes' : 'No'}</td>
+                    <td className="font-medium">{v.companyName}</td>
+                    <td className="numeric-cell font-mono">{v.paymentCount}</td>
+                    <td className="numeric-cell font-mono">{v.tin || '—'}</td>
+                    <td className="numeric-cell font-mono font-semibold">{formatCurrency(v.totalPaid, currency)}</td>
+                    <td className="text-center">
+                      <StatusBadge tone={v.is1099Eligible ? 'success' : 'neutral'}>
+                        {v.is1099Eligible ? 'Yes' : 'No'}
+                      </StatusBadge>
+                    </td>
                   </tr>
                 ))
               )}
             </tbody>
             {vendor1099 && vendor1099.length > 0 && (
-              <tfoot className="bg-slate-50 dark:bg-slate-800/60 font-bold">
+              <tfoot className="bg-slate-50/70 font-bold dark:bg-white/[0.03]">
                 <tr>
-                  <td className="px-4 py-2">Total</td>
-                  <td className="px-4 py-2 text-right tabular-nums"></td>
-                  <td className="px-4 py-2 text-right tabular-nums"></td>
-                  <td className="px-4 py-2 text-right tabular-nums font-mono">{formatCurrency(vendor1099.reduce((s, v) => s + v.totalPaid, 0), currency)}</td>
-                  <td className="px-4 py-2 text-right tabular-nums"></td>
+                  <td className="px-2.5 py-2">Total</td>
+                  <td className="numeric-cell px-2.5 py-2"></td>
+                  <td className="numeric-cell px-2.5 py-2"></td>
+                  <td className="numeric-cell px-2.5 py-2 font-mono">{formatCurrency(vendor1099.reduce((s, v) => s + v.totalPaid, 0), currency)}</td>
+                  <td className="numeric-cell px-2.5 py-2"></td>
                 </tr>
               </tfoot>
             )}
           </table>
         </div>
-      </div>
+      </Panel>
     </PageShell>
   );
 };

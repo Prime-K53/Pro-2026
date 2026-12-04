@@ -1266,24 +1266,11 @@ export const ReferralsTab: React.FC<ReferralsTabProps> = ({ onDataChanged }) => 
               <FormField label="Program Name" required>
                 <input type="text" className="app-input" value={progName} onChange={e => setProgName(e.target.value)} placeholder="e.g. Stationer Partner Club" required />
               </FormField>
-              <FormField label="Advocate Reward Type">
-                <select className="app-input" value={rewardType} onChange={e => setRewardType(e.target.value as any)}>
-                  <option value="percent_commission">% Commission of Order</option>
-                  <option value="fixed_credit">Fixed Store Credit</option>
-                  <option value="cash_payout">Fixed Cash Payout</option>
-                </select>
+              <FormField label="Advocate Reward Rule">
+                <input type="text" className="app-input" value="5% Commission (Master Settings #23)" readOnly />
               </FormField>
-              <FormField label={rewardType === 'percent_commission' ? 'Reward %' : `Reward Amount (${currency})`} required>
-                <input type="number" min="0" step="0.01" className="app-input app-input-mono" value={rewardVal} onChange={e => setRewardVal(e.target.value)} required />
-              </FormField>
-              <FormField label="New Customer Discount Type">
-                <select className="app-input" value={refereeType} onChange={e => setRefereeType(e.target.value as any)}>
-                  <option value="percent">% Off Order</option>
-                  <option value="fixed_amount">Fixed Amount Off</option>
-                </select>
-              </FormField>
-              <FormField label={refereeType === 'percent' ? 'Referee Discount %' : `Discount (${currency})`}>
-                <input type="number" min="0" step="0.01" className="app-input app-input-mono" value={refereeVal} onChange={e => setRefereeVal(e.target.value)} />
+              <FormField label="New Customer Discount Rule">
+                <input type="text" className="app-input" value="5% Off Order (Master Settings #23)" readOnly />
               </FormField>
               <FormField label={`Min Qualifying Spend (${currency})`}>
                 <input type="number" min="0" step="0.01" className="app-input app-input-mono" value={minSpend} onChange={e => setMinSpend(e.target.value)} />

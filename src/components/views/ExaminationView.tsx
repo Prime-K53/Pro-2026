@@ -14,6 +14,13 @@ import { appDialog } from '../../design-system';
 import { AdvancedActionsMenu } from '../actions/AdvancedActionsMenu';
 import { ExamGroupWorkflowModal } from './ExamGroupWorkflowModal';
 import { PageShell, PageHeader, MetricTile } from '../common/ui';
+import { RecordNumberLink } from '../common/RecordNumberLink';
+import {
+  OPEN_EXAM_EVENT,
+  consumePendingExamTarget,
+  openInvoiceRecord,
+  type GenericRecordOpenTarget,
+} from '../../services/recordNavigation';
 import { useExamGroupSelection } from '../../hooks/useExamGroupSelection';
 import { resolveActions } from '../../actions/evaluateActions';
 import type { ActionEligibilityContext, AdvancedActionDefinition } from '../../actions/types';
@@ -120,10 +127,43 @@ export const ExaminationView: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPaperIds, setSelectedPaperIds] = useState<string[]>([]);
+  const [highlightedPaperId, setHighlightedPaperId] = useState<string | null>(null);
   // Selecting a class summary opens its own subject-paper production queue.
   // Keep only the stable group key in state; the authoritative papers continue
   // to come from the current server-backed examination data.
   const [selectedClassQueueKey, setSelectedClassQueueKey] = useState<string | null>(null);
+
+  const applyExamTarget = React.useCallback(
+    (target: GenericRecordOpenTarget) => {
+      const match = examPapers.find((p) => {
+        if (target.recordId && (String(p.id) === String(target.recordId) || Number(p.backendId) === target.recordId)) return true;
+        if (target.recordNumber && p.jobNumber.toLowerCase() === target.recordNumber.toLowerCase()) return true;
+        return false;
+      });
+      if (!match) return;
+      setSelectedSchoolFilter('all');
+      setStatusFilter('all');
+      setSearchQuery('');
+      setSelectedClassQueueKey(null);
+      setHighlightedPaperId(String(match.id));
+      window.setTimeout(() => {
+        const el = document.querySelector(`tr[data-record-id="exam-${match.id}"]`);
+        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 80);
+    },
+    [examPapers]
+  );
+
+  useEffect(() => {
+    const pending = consumePendingExamTarget();
+    if (pending) applyExamTarget(pending);
+    const onOpen = (e: Event) => {
+      const detail = (e as CustomEvent<GenericRecordOpenTarget>).detail;
+      if (detail) applyExamTarget(detail);
+    };
+    window.addEventListener(OPEN_EXAM_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_EXAM_EVENT, onOpen);
+  }, [applyExamTarget]);
 
   // Batch / New Exam Job Modal state
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -1038,9 +1078,32 @@ export const ExaminationView: React.FC = () => {
     if (paper.status === 'cancelled') return <span className={`${base} bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-500/20`}><Ban className="h-3 w-3" />Cancelled</span>;
     if (paper.status === 'delivered') return <span className={`${base} bg-sky-50 text-sky-700 ring-sky-200 dark:bg-sky-500/10 dark:text-sky-300 dark:ring-sky-500/20`}><Truck className="h-3 w-3" />Delivered</span>;
     if (paper.status === 'invoiced') return (
-      <button onClick={() => openLinkedInvoicePreview(paper)} title="Preview Linked Invoice" className={`${base} bg-teal-50 text-teal-700 ring-teal-200 hover:bg-teal-100 dark:bg-teal-500/10 dark:text-teal-300 dark:ring-teal-500/20`}>
-        <FileText className="h-3 w-3" />{paper.linkedInvoiceNumber ? `Invoiced ${paper.linkedInvoiceNumber}` : 'Invoiced'}
-      </button>
+      <span className="inline-flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => openLinkedInvoicePreview(paper)}
+          title="Preview Linked Invoice"
+          className={`${base} bg-teal-50 text-teal-700 ring-teal-200 hover:bg-teal-100 dark:bg-teal-500/10 dark:text-teal-300 dark:ring-teal-500/20`}
+        >
+          <FileText className="h-3 w-3" />Invoiced
+        </button>
+        {paper.linkedInvoiceNumber && (
+          <RecordNumberLink
+            number={paper.linkedInvoiceNumber}
+            showIcon
+            title={`Open invoice list and highlight ${paper.linkedInvoiceNumber}`}
+            onClick={() => {
+              openInvoiceRecord({
+                invoiceId: paper.backendInvoiceId,
+                invoiceNumber: paper.linkedInvoiceNumber,
+                tab: 'invoices',
+                mode: 'highlight',
+              });
+              setCurrentView('invoices');
+            }}
+          />
+        )}
+      </span>
     );
     return <span className={`${base} bg-slate-100 text-slate-700 ring-slate-200`}>{paper.status}</span>;
   };
@@ -1272,8 +1335,21 @@ export const ExaminationView: React.FC = () => {
                   const school = customers.find(c => c.id === paper.schoolCustomerId);
                   const isSelected = selectedPaperIds.includes(paper.id);
                   const canSelect = paper.status === 'delivered';
+                  const isHighlighted = highlightedPaperId === String(paper.id);
                   return (
-                    <tr key={paper.id} className={`transition hover:bg-slate-50/80 dark:hover:bg-white/[0.03] ${isSelected ? 'bg-teal-50/40 dark:bg-teal-500/[0.06]' : ''}`}>
+                    <tr
+                      key={paper.id}
+                      data-record-id={`exam-${paper.id}`}
+                      data-highlighted={isHighlighted ? 'true' : undefined}
+                      onClick={() => setHighlightedPaperId(null)}
+                      className={`transition hover:bg-slate-50/80 dark:hover:bg-white/[0.03] ${
+                        isHighlighted
+                          ? 'bg-brand-50/95 dark:bg-brand-900/35 ring-2 ring-inset ring-brand-500/80 dark:ring-brand-400/80'
+                          : isSelected
+                          ? 'bg-teal-50/40 dark:bg-teal-500/[0.06]'
+                          : ''
+                      }`}
+                    >
                       <td className="px-4 py-3 text-center">
                         <input
                           type="checkbox"
@@ -1284,7 +1360,16 @@ export const ExaminationView: React.FC = () => {
                           title={canSelect ? 'Select for consolidated school invoice' : 'Delivered papers only can be invoiced'}
                         />
                       </td>
-                      <td className="px-4 py-2.5 font-mono text-xs font-semibold text-slate-900 dark:text-white whitespace-nowrap">{paper.jobNumber}</td>
+                      <td className="px-4 py-2.5 font-mono text-xs font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                        <RecordNumberLink
+                          number={paper.jobNumber}
+                          title={`View timeline for ${paper.jobNumber}`}
+                          onClick={() => {
+                            setHighlightedPaperId(String(paper.id));
+                            void openExamTimeline(paper);
+                          }}
+                        />
+                      </td>
                       <td className="px-4 py-2.5">
                         <div className="font-medium text-slate-900 dark:text-white">{school?.companyName || 'Unknown School'}</div>
                         <div className="text-2xs text-slate-500 dark:text-slate-400">{paper.assessmentName}</div>

@@ -1,6 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Eye, Plus } from 'lucide-react';
+import { Eye, Layers, Plus, Sparkles } from 'lucide-react';
 import { useAccounting } from '../../../context/AccountingContext';
+import {
+  formatUnifiedDocumentNumber,
+  normalizeUnifiedDesign,
+} from '../../../shared/settingsSchema';
 import { syncMasterSettingsToBrowserCaches } from '../../../services/settingsApi';
 import { commsApi, CommunicationTemplate } from '../../../services/v2Api';
 import { IntegrationManager } from '../../admin/IntegrationManager';
@@ -63,7 +67,12 @@ export const DocumentsAutomationPanels: React.FC<SettingsPanelProps> = ({
       openPrimePreview(
         'invoice',
         {
-          invoiceNumber: `${docForm.invoicePrefix || 'INV'}-00042`,
+          invoiceNumber: formatUnifiedDocumentNumber(
+            docForm.invoicePrefix || 'INV',
+            docForm.unifiedDesign,
+            42,
+            docForm.zeroPadding
+          ),
           date: new Date().toISOString().slice(0, 10),
           dueDate: new Date(Date.now() + 30 * 86400_000).toISOString().slice(0, 10),
           terms: s.paymentDetails.defaultPaymentTerms || 'Net 30',
@@ -294,24 +303,186 @@ export const DocumentsAutomationPanels: React.FC<SettingsPanelProps> = ({
 
   if (destinationId === 'documents_numbering') {
     const dirty = JSON.stringify(docForm) !== JSON.stringify(s.documentNumbering);
+    const activeDesign = normalizeUnifiedDesign(docForm.unifiedDesign);
     const prefixFields: Array<[keyof typeof docForm, string]> = [
-      ['invoicePrefix', 'Invoice Prefix'],
-      ['salesReceiptPrefix', 'Sales Receipt Prefix'],
-      ['quotePrefix', 'Quotation Prefix'],
-      ['creditNotePrefix', 'Credit Note Prefix'],
-      ['receiptPrefix', 'Payment Receipt Prefix'],
-      ['deliveryNotePrefix', 'Delivery Note Prefix'],
-      ['purchaseOrderPrefix', 'Purchase Order Prefix'],
-      ['billPrefix', 'Vendor Bill Prefix'],
-      ['jobPrefix', 'Production Job Prefix'],
-      ['posPrefix', 'POS Order Prefix'],
+      ['invoicePrefix', 'Invoice Identity'],
+      ['receiptPrefix', 'Receipt Identity'],
+      ['salesReceiptPrefix', 'Sales Receipt Identity'],
+      ['quotePrefix', 'Quotation Identity'],
+      ['creditNotePrefix', 'Credit Note Identity'],
+      ['deliveryNotePrefix', 'Delivery Note Identity'],
+      ['purchaseOrderPrefix', 'Purchase Order Identity'],
+      ['billPrefix', 'Vendor Bill Identity'],
+      ['jobPrefix', 'Production Job Identity'],
+      ['posPrefix', 'POS Order Identity'],
+    ];
+
+    const platformSamples: Array<{ platform: string; identity: string; scopeHint: string }> = [
+      { platform: 'Invoices', identity: docForm.invoicePrefix || 'INV', scopeHint: 'AR Ledger' },
+      { platform: 'Receipts', identity: docForm.receiptPrefix || 'RCP', scopeHint: 'Customer Payments' },
+      { platform: 'Sales Receipts', identity: docForm.salesReceiptPrefix || 'SR', scopeHint: 'Cash Sales' },
+      { platform: 'Quotations / Estimates', identity: docForm.quotePrefix || 'EST', scopeHint: 'Quotes & Estimates' },
+      { platform: 'Credit Memos', identity: docForm.creditNotePrefix || 'CM', scopeHint: 'Credit Notes' },
+      { platform: 'Delivery Notes', identity: docForm.deliveryNotePrefix || 'DN', scopeHint: 'Dispatch' },
+      { platform: 'Purchase Orders', identity: docForm.purchaseOrderPrefix || 'PO', scopeHint: 'Procurement' },
+      { platform: 'Vendor Bills', identity: docForm.billPrefix || 'BILL', scopeHint: 'AP Ledger' },
+      { platform: 'Printing Jobs', identity: docForm.jobPrefix || 'JOB', scopeHint: 'Press & Exam Floor' },
+      { platform: 'POS Orders', identity: docForm.posPrefix || 'POS', scopeHint: 'Retail Counter' },
+      { platform: 'Contracts', identity: 'CTR', scopeHint: 'School Retainers' },
+      { platform: 'Inventory SKUs', identity: 'PRT', scopeHint: 'RAW / PRT / STN / SRV' },
+      { platform: 'Journal Entries', identity: 'JE', scopeHint: 'General Ledger' },
     ];
 
     return (
       <div className="space-y-5">
         <SectionCard
-          title="Transaction Prefixes & Sequential Numbering"
-          subtitle="Consumed server-side by invoice, POS, quotation, delivery note, bill, and production number generators."
+          title="Unified Numbering System Design"
+          subtitle="Define one design code (for example P24-015) once and apply it automatically across every numbering platform while keeping each document's identity prefix."
+        >
+          <div className="grid gap-4 lg:grid-cols-12">
+            <div className="lg:col-span-5 space-y-3">
+              <FieldRow
+                label="Unified Design Code (Applies to All Platforms)"
+                hint="Format generated: {IDENTITY}-{DESIGN}-{SEQUENCE} (leave blank for standard {IDENTITY}-{SEQUENCE})."
+              >
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    maxLength={24}
+                    placeholder="e.g. P24-015"
+                    className="app-input w-full font-mono uppercase text-sm font-semibold"
+                    value={docForm.unifiedDesign || ''}
+                    disabled={!canEdit}
+                    onChange={e =>
+                      setDocForm({
+                        ...docForm,
+                        unifiedDesign: e.target.value.toUpperCase().replace(/[^A-Z0-9/-]/g, ''),
+                      })
+                    }
+                    onBlur={e =>
+                      setDocForm(prev => ({
+                        ...prev,
+                        unifiedDesign: normalizeUnifiedDesign(e.target.value),
+                      }))
+                    }
+                  />
+                  {canEdit && docForm.unifiedDesign && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setDocForm({ ...docForm, unifiedDesign: '' })}
+                    >
+                      Clear
+                    </Button>
+                  )}
+                </div>
+              </FieldRow>
+
+              {canEdit && (
+                <div className="flex flex-wrap items-center gap-1.5 text-2xs">
+                  <span className="text-slate-500 dark:text-slate-400 inline-flex items-center gap-1">
+                    <Sparkles className="h-3 w-3 text-brand-600 dark:text-brand-400" /> Quick examples:
+                  </span>
+                  {['P24-015', `FY${String(new Date().getFullYear()).slice(-2)}`, 'HQ-26'].map(sample => (
+                    <button
+                      key={sample}
+                      type="button"
+                      onClick={() => setDocForm({ ...docForm, unifiedDesign: sample })}
+                      className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono font-semibold text-slate-700 hover:border-brand-400 hover:text-brand-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:border-brand-400"
+                    >
+                      {sample}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="grid gap-3 sm:grid-cols-2 pt-1">
+                <FieldRow label="Sequence Zero Padding (Digits)">
+                  <input
+                    type="number"
+                    min={3}
+                    max={8}
+                    className="app-input w-full font-mono tabular-nums"
+                    value={docForm.zeroPadding}
+                    disabled={!canEdit}
+                    onChange={e =>
+                      setDocForm({
+                        ...docForm,
+                        zeroPadding: Math.min(8, Math.max(3, Number(e.target.value) || 4)),
+                      })
+                    }
+                  />
+                </FieldRow>
+                <FieldRow label="Default Quote Validity (Days)">
+                  <input
+                    type="number"
+                    min={1}
+                    max={365}
+                    className="app-input w-full font-mono tabular-nums"
+                    value={docForm.quoteValidityDays}
+                    disabled={!canEdit}
+                    onChange={e =>
+                      setDocForm({
+                        ...docForm,
+                        quoteValidityDays: Math.min(365, Math.max(1, Number(e.target.value) || 30)),
+                      })
+                    }
+                  />
+                </FieldRow>
+              </div>
+
+              <div className="pt-1">
+                <ToggleRow
+                  label="Enable QR Authenticity Verification"
+                  checked={docForm.enableQrVerification}
+                  disabled={!canEdit}
+                  onChange={v => setDocForm({ ...docForm, enableQrVerification: v })}
+                />
+              </div>
+            </div>
+
+            <div className="lg:col-span-7 rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 dark:border-white/[0.08] dark:bg-white/[0.02]">
+              <div className="mb-2.5 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
+                  <Layers className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" />
+                  <span>Live Cross-Platform Numbering Preview</span>
+                </div>
+                <StatusBadge tone={activeDesign ? 'info' : 'neutral'}>
+                  {activeDesign ? `Design: ${activeDesign}` : 'Standard Prefix Mode'}
+                </StatusBadge>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {platformSamples.map(item => (
+                  <div
+                    key={item.platform}
+                    className="flex items-center justify-between gap-2 rounded-md border border-slate-200/80 bg-white px-2.5 py-1.5 text-xs dark:border-white/[0.08] dark:bg-slate-900/80"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate font-semibold text-slate-800 dark:text-slate-200">
+                        {item.platform}
+                      </div>
+                      <div className="truncate text-2xs text-slate-500 dark:text-slate-400">
+                        {item.scopeHint}
+                      </div>
+                    </div>
+                    <code className="shrink-0 font-mono text-xs font-bold text-brand-700 dark:text-brand-300">
+                      {formatUnifiedDocumentNumber(
+                        item.identity,
+                        activeDesign,
+                        1,
+                        docForm.zeroPadding
+                      )}
+                    </code>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </SectionCard>
+
+        <SectionCard
+          title="Document Type Identity Prefixes"
+          subtitle="Short identity codes prepended before the unified design on each platform (for example INV for Invoices, RCP for Receipts)."
         >
           <div className="grid gap-3 sm:grid-cols-5">
             {prefixFields.map(([k, label]) => (
@@ -328,48 +499,6 @@ export const DocumentsAutomationPanels: React.FC<SettingsPanelProps> = ({
                 />
               </FieldRow>
             ))}
-          </div>
-          <div className="grid gap-4 sm:grid-cols-3 pt-2">
-            <FieldRow label="Sequential Zero Padding (Digits)">
-              <input
-                type="number"
-                min={3}
-                max={8}
-                className="app-input w-full font-mono tabular-nums"
-                value={docForm.zeroPadding}
-                disabled={!canEdit}
-                onChange={e =>
-                  setDocForm({
-                    ...docForm,
-                    zeroPadding: Math.min(8, Math.max(3, Number(e.target.value) || 4)),
-                  })
-                }
-              />
-            </FieldRow>
-            <FieldRow label="Default Quote Validity (Days)">
-              <input
-                type="number"
-                min={1}
-                max={365}
-                className="app-input w-full font-mono tabular-nums"
-                value={docForm.quoteValidityDays}
-                disabled={!canEdit}
-                onChange={e =>
-                  setDocForm({
-                    ...docForm,
-                    quoteValidityDays: Math.min(365, Math.max(1, Number(e.target.value) || 30)),
-                  })
-                }
-              />
-            </FieldRow>
-            <div className="space-y-2.5 pt-2">
-              <ToggleRow
-                label="Enable QR Authenticity Verification"
-                checked={docForm.enableQrVerification}
-                disabled={!canEdit}
-                onChange={v => setDocForm({ ...docForm, enableQrVerification: v })}
-              />
-            </div>
           </div>
         </SectionCard>
 

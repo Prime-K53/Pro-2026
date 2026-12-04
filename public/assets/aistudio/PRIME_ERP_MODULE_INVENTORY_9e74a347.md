@@ -1,4 +1,4 @@
-﻿# PRIME ERP Module Inventory
+# PRIME ERP Module Inventory
 
 **Scope:** Read-only repository audit of `C:\Users\Rhonald Chiwatu\Desktop\Projects\Printing System` (workspace labeled "Printing System"/Prime ERP context).  
 **Evidence basis:** Source inspection of `src/App.tsx`, `src/components/views/*`, `src/components/common/*`, `src/services/*`, `src/server/routes/*`, `src/server/services/*`, `src/server/middleware/*`, `src/server/permissions.ts`, `src/types/*`, `db/migrations/*`, and existing docs/reports.  

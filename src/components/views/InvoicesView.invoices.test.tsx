@@ -89,4 +89,16 @@ describe('InvoicesTable', () => {
     render(<InvoicesTable {...props({ rows: [] })} />);
     expect(screen.getByText('No invoices.')).toBeInTheDocument();
   });
+
+  it('highlights matching row via data-highlighted when highlightedId is set', () => {
+    const rows = [
+      inv({ id: 1, invoiceNumber: 'INV-P24-015-0001' }),
+      inv({ id: 2, invoiceNumber: 'INV-P24-015-0002' }),
+    ];
+    const { container } = render(<InvoicesTable {...props({ rows, highlightedId: 2 })} />);
+    const row1 = container.querySelector('tr[data-record-id="invoice-1"]');
+    const row2 = container.querySelector('tr[data-record-id="invoice-2"]');
+    expect(row1?.getAttribute('data-highlighted')).toBeNull();
+    expect(row2?.getAttribute('data-highlighted')).toBe('true');
+  });
 });

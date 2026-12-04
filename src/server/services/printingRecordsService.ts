@@ -20,7 +20,8 @@ import {
   recordQualityInspection,
   reserveJobMaterials,
 } from './productionService.ts';
-import { divRoundBigInt, resolveWorkflowAccounts } from './commercialHelpers.ts';
+import { divRoundBigInt, resolveUnifiedNumberingConfig, resolveWorkflowAccounts } from './commercialHelpers.ts';
+import { formatUnifiedDocumentNumber } from '../../shared/settingsSchema.ts';
 import { createInvoiceOrSalesReceipt } from './salesService.ts';
 import { readMasterSettingsBundle } from './settingsService.ts';
 import { hasPermission } from '../permissions.ts';
@@ -162,11 +163,21 @@ async function nextPrintingNumber(
     `SELECT next_printing_number($1, $2, $3, $4, $5) AS number`,
     [companyId, scope, year, prefix, minPaddedWidth]
   );
-  const number = String(res.rows[0]?.number || '').trim();
-  if (!number) {
+  const rawNumber = String(res.rows[0]?.number || '').trim();
+  if (!rawNumber) {
     throw new AccountingError(500, 'Failed to allocate a printing document number', 'NUMBERING_FAILED');
   }
-  return number;
+  const { unifiedDesign, zeroPadding, documentNumbering } = await resolveUnifiedNumberingConfig(tx, companyId);
+  if (unifiedDesign) {
+    const tailMatch = rawNumber.match(/(\d+)$/);
+    const seqNum = tailMatch ? Number(tailMatch[1]) : 1;
+    const cleanIdentity =
+      prefix.toUpperCase().startsWith('JOB') && documentNumbering.jobPrefix
+        ? documentNumbering.jobPrefix
+        : prefix.replace(/-+$/g, '');
+    return formatUnifiedDocumentNumber(cleanIdentity, unifiedDesign, seqNum, zeroPadding);
+  }
+  return rawNumber;
 }
 
 /**

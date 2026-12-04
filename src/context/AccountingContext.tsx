@@ -45,8 +45,16 @@ import {
   INITIAL_AUDIT_LOGS,
 } from '../data/initialDemoData';
 import { generateTamperEvidentHash } from '../services/taxCalculation';
-import { accountingApi, ACCOUNTING_UPDATED_EVENT, ApiAccount, ApiJournalEntry } from '../services/accountingApi';
+import {
+  accountingApi,
+  ACCOUNTING_UPDATED_EVENT,
+  ApiAccount,
+  ApiFinancialYear,
+  ApiJournalEntry,
+  FinancialYearStatus,
+} from '../services/accountingApi';
 import { getCurrencySymbol } from '../utils/currency';
+import { formatUnifiedDocumentNumber } from '../shared/settingsSchema';
 import {
   buildPaperStockFromInventoryItem,
   buildTonerSpecFromInventoryItem,
@@ -440,6 +448,40 @@ interface AccountingContextType {
   updateCompanyProfile: (updates: Partial<CompanyProfile>) => void;
   masterSettings: MasterSettingsBundle | null;
   refreshMasterSettings: () => Promise<MasterSettingsPayload | null>;
+
+  // Financial Years & Global Year Switching
+  financialYears: ApiFinancialYear[];
+  financialYearsLoading: boolean;
+  activeFinancialYearId: number | 'all' | null;
+  activeFinancialYear: ApiFinancialYear | null;
+  setActiveFinancialYearId: (id: number | 'all') => void;
+  refreshFinancialYears: () => Promise<ApiFinancialYear[]>;
+  createFinancialYear: (payload: {
+    code: string;
+    label: string;
+    yearNumber?: number;
+    startDate: string;
+    endDate: string;
+    status?: FinancialYearStatus;
+    isCurrent?: boolean;
+    notes?: string | null;
+    autoCreatePeriods?: boolean;
+  }) => Promise<ApiFinancialYear>;
+  updateFinancialYear: (
+    id: number,
+    payload: {
+      code?: string;
+      label?: string;
+      yearNumber?: number;
+      startDate?: string;
+      endDate?: string;
+      status?: FinancialYearStatus;
+      isCurrent?: boolean;
+      notes?: string | null;
+    }
+  ) => Promise<ApiFinancialYear>;
+  setCurrentFinancialYear: (id: number) => Promise<ApiFinancialYear>;
+  deleteFinancialYear: (id: number) => Promise<{ deletedId: number; promotedCurrentId: number | null }>;
 
   accounts: Account[];
   setAccounts: React.Dispatch<React.SetStateAction<Account[]>>;
@@ -942,6 +984,155 @@ export const AccountingProvider: React.FC<{ children: ReactNode }> = ({ children
     }
   }, [applyMasterSettingsToProfile]);
 
+  // -------------------------------------------------------------------------
+  // Financial Years & Global Active-Year Switcher
+  // -------------------------------------------------------------------------
+  const [financialYears, setFinancialYears] = useState<ApiFinancialYear[]>([]);
+  const [financialYearsLoading, setFinancialYearsLoading] = useState(false);
+  const [activeFinancialYearId, setActiveFinancialYearIdState] = useState<number | 'all' | null>(null);
+
+  const fyStorageKey = React.useCallback((companyId?: number | null) => {
+    return companyId ? `pms_active_fy_v1_${companyId}` : 'pms_active_fy_v1';
+  }, []);
+
+  const setActiveFinancialYearId = React.useCallback(
+    (id: number | 'all') => {
+      setActiveFinancialYearIdState(id);
+      const companyId = financialYears[0]?.companyId ?? null;
+      try {
+        localStorage.setItem(fyStorageKey(companyId), id === 'all' ? 'all' : String(id));
+      } catch {
+        // storage unavailable
+      }
+    },
+    [financialYears, fyStorageKey]
+  );
+
+  const activeFinancialYear = React.useMemo(() => {
+    if (activeFinancialYearId === 'all' || financialYears.length === 0) return null;
+    if (typeof activeFinancialYearId === 'number') {
+      const exact = financialYears.find(fy => fy.id === activeFinancialYearId);
+      if (exact) return exact;
+    }
+    return financialYears.find(fy => fy.isCurrent) ?? financialYears[0] ?? null;
+  }, [financialYears, activeFinancialYearId]);
+
+  const refreshFinancialYears = React.useCallback(async (): Promise<ApiFinancialYear[]> => {
+    if (typeof accountingApi.listFinancialYears !== 'function') {
+      return [];
+    }
+    setFinancialYearsLoading(true);
+    try {
+      const list = await accountingApi.listFinancialYears();
+      setFinancialYears(list);
+      const companyId = list[0]?.companyId ?? null;
+      let storedRaw: string | null = null;
+      try {
+        storedRaw = localStorage.getItem(fyStorageKey(companyId));
+      } catch {
+        storedRaw = null;
+      }
+      setActiveFinancialYearIdState(prev => {
+        if (prev === 'all') return 'all';
+        if (typeof prev === 'number' && list.some(fy => fy.id === prev)) return prev;
+        if (storedRaw === 'all') return 'all';
+        if (storedRaw) {
+          const parsed = Number(storedRaw);
+          if (Number.isFinite(parsed) && list.some(fy => fy.id === parsed)) return parsed;
+        }
+        const current = list.find(fy => fy.isCurrent) ?? list[0];
+        return current ? current.id : null;
+      });
+      return list;
+    } catch {
+      return [];
+    } finally {
+      setFinancialYearsLoading(false);
+    }
+  }, [fyStorageKey]);
+
+  const createFinancialYear = React.useCallback(
+    async (payload: {
+      code: string;
+      label: string;
+      yearNumber?: number;
+      startDate: string;
+      endDate: string;
+      status?: FinancialYearStatus;
+      isCurrent?: boolean;
+      notes?: string | null;
+      autoCreatePeriods?: boolean;
+    }) => {
+      const created = await accountingApi.createFinancialYear(payload);
+      await refreshFinancialYears();
+      if (created.isCurrent) {
+        setActiveFinancialYearIdState(created.id);
+        try {
+          localStorage.setItem(fyStorageKey(created.companyId), String(created.id));
+        } catch {
+          // ignore
+        }
+      }
+      return created;
+    },
+    [refreshFinancialYears, fyStorageKey]
+  );
+
+  const updateFinancialYear = React.useCallback(
+    async (
+      id: number,
+      payload: {
+        code?: string;
+        label?: string;
+        yearNumber?: number;
+        startDate?: string;
+        endDate?: string;
+        status?: FinancialYearStatus;
+        isCurrent?: boolean;
+        notes?: string | null;
+      }
+    ) => {
+      const updated = await accountingApi.updateFinancialYear(id, payload);
+      await refreshFinancialYears();
+      return updated;
+    },
+    [refreshFinancialYears]
+  );
+
+  const setCurrentFinancialYear = React.useCallback(
+    async (id: number) => {
+      const updated = await accountingApi.setCurrentFinancialYear(id);
+      await refreshFinancialYears();
+      setActiveFinancialYearIdState(updated.id);
+      try {
+        localStorage.setItem(fyStorageKey(updated.companyId), String(updated.id));
+      } catch {
+        // ignore
+      }
+      return updated;
+    },
+    [refreshFinancialYears, fyStorageKey]
+  );
+
+  const deleteFinancialYear = React.useCallback(
+    async (id: number) => {
+      const result = await accountingApi.deleteFinancialYear(id);
+      const remaining = await refreshFinancialYears();
+      setActiveFinancialYearIdState(prev => {
+        if (prev === id) {
+          const fallback =
+            (result.promotedCurrentId && remaining.find(fy => fy.id === result.promotedCurrentId)) ||
+            remaining.find(fy => fy.isCurrent) ||
+            remaining[0];
+          return fallback ? fallback.id : null;
+        }
+        return prev;
+      });
+      return result;
+    },
+    [refreshFinancialYears]
+  );
+
   /**
    * The chart of accounts is server-owned. It starts empty and is filled only by
    * a successful `/api/accounts` load; a failed load leaves it empty and is
@@ -1438,6 +1629,7 @@ export const AccountingProvider: React.FC<{ children: ReactNode }> = ({ children
     const refreshAll = () => {
       refreshFinancialData();
       void refreshMasterSettings();
+      void refreshFinancialYears();
     };
     refreshAll();
     window.addEventListener(ACCOUNTING_UPDATED_EVENT, refreshAll);
@@ -1928,7 +2120,12 @@ export const AccountingProvider: React.FC<{ children: ReactNode }> = ({ children
     const invoiceTotalCost = round2(validLines.reduce((s, l) => s + (l.totalCost || 0), 0));
     const grossProfit = round2(subtotal - invoiceTotalCost);
 
-    const invoiceNum = invoiceData.invoiceNumber || `INV-${1000 + invoices.length + 1}`;
+    const dn = masterSettings?.documentNumbering;
+    const invoiceNum =
+      invoiceData.invoiceNumber ||
+      (dn?.unifiedDesign
+        ? formatUnifiedDocumentNumber(dn.invoicePrefix || 'INV', dn.unifiedDesign, invoices.length + 1)
+        : `${dn?.invoicePrefix || 'INV'}-${1000 + invoices.length + 1}`);
     const newInvoice: Invoice = {
       ...invoiceData,
       lines: validLines,
@@ -3859,7 +4056,10 @@ export const AccountingProvider: React.FC<{ children: ReactNode }> = ({ children
   const recordPaymentReceived = async (
     paymentData: Omit<PaymentReceived, 'id' | 'paymentNumber'>
   ): Promise<PaymentReceived> => {
-    const pmtNum = `PMT-${2000 + paymentsReceived.length + 1}`;
+    const dn = masterSettings?.documentNumbering;
+    const pmtNum = dn?.unifiedDesign
+      ? formatUnifiedDocumentNumber(dn.receiptPrefix || 'RCP', dn.unifiedDesign, paymentsReceived.length + 1)
+      : `${dn?.receiptPrefix || 'RCP'}-${2000 + paymentsReceived.length + 1}`;
     const newPayment: PaymentReceived = {
       ...paymentData,
       id: `pmt-${Date.now()}`,
@@ -4445,6 +4645,16 @@ export const AccountingProvider: React.FC<{ children: ReactNode }> = ({ children
         updateCompanyProfile,
         masterSettings,
         refreshMasterSettings,
+        financialYears,
+        financialYearsLoading,
+        activeFinancialYearId,
+        activeFinancialYear,
+        setActiveFinancialYearId,
+        refreshFinancialYears,
+        createFinancialYear,
+        updateFinancialYear,
+        setCurrentFinancialYear,
+        deleteFinancialYear,
         accounts,
         setAccounts,
         addAccount,

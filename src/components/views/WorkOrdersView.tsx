@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { RefreshCw, Wrench } from 'lucide-react';
-import { PageHeader } from '../common/ui';
+import { RefreshCw, Search, Wrench } from 'lucide-react';
+import { Button, EmptyState, LoadingState, PageHeader, PageShell } from '../common/ui';
 import { requestJson } from '../../services/http';
 import { useAccounting } from '../../context/AccountingContext';
 import { useAuth } from '../../context/AuthContext';
@@ -51,35 +51,100 @@ export const WorkOrdersView: React.FC = () => {
   };
 
   return (
-    <div className="p-6 space-y-4 max-w-7xl mx-auto">
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <PageHeader title="Work Orders" subtitle="Production work orders generated from Sales Order custom-print lines." icon={<Wrench className="h-5 w-5" />} />
-        <div className="flex gap-2 items-center">
-          <input value={soFilter} onChange={(e) => setSoFilter(e.target.value)} placeholder="Filter by SO #" className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 text-xs bg-white dark:bg-slate-900" />
-          <button onClick={load} className="p-2 rounded-lg border border-slate-200 dark:border-slate-800" title="Refresh"><RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /></button>
+    <PageShell>
+      <PageHeader
+        title="Work Orders"
+        subtitle="Production work orders generated from Sales Order custom-print lines."
+        icon={<Wrench className="h-5 w-5" />}
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={load}
+            disabled={loading}
+            aria-label="Refresh work orders"
+            icon={<RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />}
+          >
+            Refresh
+          </Button>
+        }
+      />
+
+      <div className="register-shell">
+        <div className="register-toolbar">
+          <div className="relative w-full sm:w-72">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+            <input
+              value={soFilter}
+              onChange={(e) => setSoFilter(e.target.value)}
+              placeholder="Filter by SO #"
+              aria-label="Filter work orders by Sales Order number"
+              className="app-input pl-8"
+            />
+          </div>
+          <span className="ml-auto text-2xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+            {filtered.length} work order(s)
+          </span>
         </div>
+
+        {loading && rows.length === 0 ? (
+          <LoadingState label="Loading work orders…" />
+        ) : filtered.length === 0 ? (
+          <EmptyState
+            title="No work orders found"
+            description={soFilter ? 'No work orders match the Sales Order filter.' : 'Custom-print lines on confirmed sales orders will create work orders here.'}
+            icon={<Wrench className="h-5 w-5" />}
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>WO #</th>
+                  <th>SO</th>
+                  <th>Customer</th>
+                  <th className="numeric-cell">Ordered</th>
+                  <th className="numeric-cell">Completed</th>
+                  <th className="numeric-cell">Delivered</th>
+                  <th>Status</th>
+                  <th className="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((r) => (
+                  <tr key={r.id}>
+                    <td className="font-mono font-bold text-brand-700 dark:text-brand-300 whitespace-nowrap">{r.work_order_number}</td>
+                    <td className="font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">{r.sales_order_number || `#${r.sales_order_id}`}</td>
+                    <td className="font-medium">{r.customer_name || `Customer #${r.customer_id}`}</td>
+                    <td className="numeric-cell font-mono">{Number(r.quantity_ordered)}</td>
+                    <td className="numeric-cell font-mono">{Number(r.quantity_completed)}</td>
+                    <td className="numeric-cell font-mono">{Number(r.quantity_delivered)}</td>
+                    <td>
+                      <StatusBadge tone={r.status === 'delivered' ? 'success' : r.status === 'cancelled' ? 'neutral' : r.status === 'ready' ? 'info' : 'warning'}>
+                        {r.status}
+                      </StatusBadge>
+                    </td>
+                    <td className="text-right">
+                      <div className="inline-flex flex-wrap justify-end gap-1">
+                        {canWrite && (NEXT_STATUSES[r.status] || []).map((s) => (
+                          <Button
+                            key={s}
+                            variant={s === 'cancelled' ? 'danger' : 'secondary'}
+                            size="sm"
+                            onClick={() => setStatus(Number(r.id), s)}
+                          >
+                            {s.replace(/_/g, ' ')}
+                          </Button>
+                        ))}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-        <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase tracking-wider font-bold text-2xs border-b border-slate-200 dark:border-slate-800">
-            <tr><th className="px-4 py-3">WO #</th><th className="px-4 py-3">SO</th><th className="px-4 py-3">Customer</th><th className="px-4 py-3 text-right">Ordered</th><th className="px-4 py-3 text-right">Completed</th><th className="px-4 py-3 text-right">Delivered</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Actions</th></tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-            {filtered.length === 0 ? <tr><td colSpan={8} className="px-4 py-8 text-center text-slate-400">No work orders found.</td></tr> : filtered.map((r) => (
-              <tr key={r.id} className="hover:bg-slate-50 dark:hover:bg-slate-850/50">
-                <td className="px-4 py-3 font-mono font-bold text-blue-600">{r.work_order_number}</td>
-                <td className="px-4 py-3 font-mono text-slate-500">{r.sales_order_number || `#${r.sales_order_id}`}</td>
-                <td className="px-4 py-3">{r.customer_name || `Customer #${r.customer_id}`}</td>
-                <td className="px-4 py-3 text-right font-mono">{Number(r.quantity_ordered)}</td>
-                <td className="px-4 py-3 text-right font-mono">{Number(r.quantity_completed)}</td>
-                <td className="px-4 py-3 text-right font-mono">{Number(r.quantity_delivered)}</td>
-                <td className="px-4 py-3"><StatusBadge tone={r.status === 'delivered' ? 'success' : r.status === 'cancelled' ? 'neutral' : r.status === 'ready' ? 'info' : 'warning'}>{r.status}</StatusBadge></td>
-                <td className="px-4 py-3 text-right"><div className="flex justify-end gap-1 flex-wrap">{canWrite && (NEXT_STATUSES[r.status] || []).map((s) => (<button key={s} onClick={() => setStatus(Number(r.id), s)} className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 text-2xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">{s}</button>))}</div></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    </PageShell>
   );
 };

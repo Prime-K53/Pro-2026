@@ -1,7 +1,7 @@
 # PHASE4_LEGACY_TRANSACTION_BACKEND_MIGRATION_REPORT.md
 
 ## 1. Executive summary
-The five legacy transaction modals (NewInvoiceModal, ReceivePaymentModal, EnterBillModal, PayBillsModal, WriteCheckModal) still persist financial transactions exclusively through `AccountingContext` and localStorage. They do not call the authoritative backend APIs. Full migration requires replacing their legacy context data sources (customers, vendors, inventory items, accounts) with backend queries and remapping form submission to backend endpoints. This was not completed in this phase because the modals are tightly coupled to the legacy frontend accounting dataset; a safe migration requires dedicated data-source rewrites and regression testing beyond the scope of a single controlled pass. Verdict: FAIL — NOT COMPLETE.
+The five legacy transaction modals (NewInvoiceModal, ReceivePaymentModal, EnterBillModal, PayBillsModal, WriteCheckModal) still persist financial transactions exclusively through `AccountingContext` and localStorage. They do not call the authoritative backend APIs. Full migration requires replacing their legacy context data sources (customers, vendors, inventory items, accounts) with backend queries and remapping form submission to backend endpoints. This was not completed in this phase because the modals are tightly coupled to the legacy frontend accounting dataset; a safe migration requires dedicated data-source rewrites and regression testing beyond the scope of a single controlled pass. Verdict: FAIL ï¿½ NOT COMPLETE.
 
 ## 2. Original defects
 D-P3-01: legacy modals persist only to frontend context/localStorage; transactions never reach the backend database or reports.
@@ -26,7 +26,7 @@ None in this phase (no modal migration completed). Backend APIs verified to exis
 Not migrated. Each modal would need: backend data fetching (customers/vendors/accounts/items), payload mapping, error handling, ACCOUNTING_UPDATED_EVENT emission, and refresh.
 
 ## 7. Journal posting verification
-Not applicable — no migration performed; legacy modals continue to post only to context.
+Not applicable ï¿½ no migration performed; legacy modals continue to post only to context.
 
 ## 8. AR/AP reconciliation
 Backend views (InvoicesView, BillsView) already provide authoritative AR/AP. Legacy modals do not affect them.
@@ -57,4 +57,4 @@ Legacy localStorage dataset (slowbooks_pro_2026_data_v1) may contain local-only 
 All five modals remain frontend-only. Migration requires replacing legacy context data sources with backend queries. Recommended as a dedicated implementation phase with full regression testing.
 
 ## 15. Final verdict
-FAIL — NOT COMPLETE
+FAIL ï¿½ NOT COMPLETE

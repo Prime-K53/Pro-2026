@@ -1,4 +1,4 @@
-﻿# Phase 2A.2 Hardening Report
+# Phase 2A.2 Hardening Report
 
 **Date:** 2026-11-17  
 **Scope:** Final hardening of Advanced Actions shared infrastructure before module menu adoption (no Phase 2B migrations).

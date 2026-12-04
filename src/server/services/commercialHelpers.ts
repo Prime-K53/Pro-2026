@@ -8,6 +8,12 @@ import {
 } from './accountingEngine.ts';
 import { formatDecimal4, parseDecimal4, RoundingMode } from '../lib/decimal.ts';
 import { readMasterSettingsBundle } from './settingsService.ts';
+import {
+  DEFAULT_MASTER_SETTINGS,
+  DocumentNumberingSettings,
+  formatUnifiedDocumentNumber,
+  normalizeUnifiedDesign,
+} from '../../shared/settingsSchema.ts';
 
 export interface ControlAccountMap {
   bank1010: number;
@@ -439,34 +445,88 @@ export function advanceRecurringDate(
   return dt.toISOString().slice(0, 10);
 }
 
+function escapeRegex(raw: string): string {
+  return raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export async function resolveUnifiedNumberingConfig(
+  tx: Transaction,
+  companyId: number
+): Promise<{ unifiedDesign: string; zeroPadding: number; documentNumbering: DocumentNumberingSettings }> {
+  try {
+    const { settings } = await readMasterSettingsBundle(tx, companyId);
+    const dn = settings.documentNumbering;
+    return {
+      unifiedDesign: normalizeUnifiedDesign(dn.unifiedDesign),
+      zeroPadding: Math.min(8, Math.max(3, Number(dn.zeroPadding) || 4)),
+      documentNumbering: dn,
+    };
+  } catch {
+    return {
+      unifiedDesign: '',
+      zeroPadding: 4,
+      documentNumbering: DEFAULT_MASTER_SETTINGS.documentNumbering,
+    };
+  }
+}
+
 async function resolveDocNumberPolicy(
   tx: Transaction,
   companyId: number,
   fallbackPrefix: string
-): Promise<{ prefix: string; zeroPadding: number }> {
-  try {
-    const { settings } = await readMasterSettingsBundle(tx, companyId);
-    const dn = settings.documentNumbering;
-    const map: Record<string, string> = {
-      INV: dn.invoicePrefix,
-      SR: dn.salesReceiptPrefix,
-      EST: dn.quotePrefix,
-      CM: dn.creditNotePrefix,
-      PMT: dn.receiptPrefix,
-      DN: dn.deliveryNotePrefix,
-      PO: dn.purchaseOrderPrefix,
-      BILL: dn.billPrefix,
-      JOB: dn.jobPrefix,
-      POS: dn.posPrefix,
-    };
-    const configured = map[fallbackPrefix.toUpperCase()];
-    return {
-      prefix: (configured || fallbackPrefix).trim().toUpperCase(),
-      zeroPadding: dn.zeroPadding || 4,
-    };
-  } catch {
-    return { prefix: fallbackPrefix, zeroPadding: 4 };
+): Promise<{ prefix: string; unifiedDesign: string; zeroPadding: number }> {
+  const { unifiedDesign, zeroPadding, documentNumbering: dn } = await resolveUnifiedNumberingConfig(tx, companyId);
+  const map: Record<string, string> = {
+    INV: dn.invoicePrefix,
+    SR: dn.salesReceiptPrefix,
+    EST: dn.quotePrefix,
+    QT: dn.quotePrefix,
+    CM: dn.creditNotePrefix,
+    PMT: dn.receiptPrefix,
+    RCP: dn.receiptPrefix,
+    DN: dn.deliveryNotePrefix,
+    PO: dn.purchaseOrderPrefix,
+    BILL: dn.billPrefix,
+    JOB: dn.jobPrefix,
+    POS: dn.posPrefix,
+  };
+  const configured = map[fallbackPrefix.toUpperCase()];
+  return {
+    prefix: (configured || fallbackPrefix).trim().toUpperCase(),
+    unifiedDesign,
+    zeroPadding,
+  };
+}
+
+async function nextSequenceForDesign(
+  tx: Transaction,
+  companyId: number,
+  tableName: string,
+  columnName: string,
+  prefix: string,
+  unifiedDesign: string,
+  zeroPadding: number
+): Promise<number> {
+  if (unifiedDesign) {
+    const pattern = `^${escapeRegex(prefix)}-${escapeRegex(unifiedDesign)}-([0-9]+)$`;
+    const matchRes = await tx.query<{ max_seq: string | null }>(
+      `SELECT MAX(SUBSTRING(${columnName} FROM $2)::BIGINT)::text AS max_seq
+         FROM ${tableName}
+        WHERE company_id = $1
+          AND ${columnName} ~ $2`,
+      [companyId, pattern]
+    );
+    const maxMatching = Number(matchRes.rows[0]?.max_seq ?? 0);
+    return Number.isFinite(maxMatching) && maxMatching > 0 ? maxMatching + 1 : 1;
   }
+
+  // Legacy path when no unified design is configured: monotonic MAX(id)+1000.
+  const res = await tx.query<{ cnt: string | null }>(
+    `SELECT (COALESCE(MAX(id), 0) + 1)::text AS cnt FROM ${tableName} WHERE company_id = $1`,
+    [companyId]
+  );
+  void zeroPadding;
+  return Number(res.rows[0]?.cnt ?? 1) + 1000;
 }
 
 export async function generateNextDocNumber(
@@ -478,30 +538,36 @@ export async function generateNextDocNumber(
 ): Promise<string> {
   await tx.query(`SELECT id FROM companies WHERE id = $1 FOR UPDATE`, [companyId]);
   const policy = await resolveDocNumberPolicy(tx, companyId, prefix);
-  // Use MAX(id) (monotonic) rather than COUNT(*) so deleting rows can never
-  // lower the sequence and cause a document number to be reused.
-  const res = await tx.query<{ cnt: string }>(
-    `SELECT (MAX(id) + 1)::text AS cnt FROM ${tableName} WHERE company_id = $1`,
-    [companyId]
+  const seq = await nextSequenceForDesign(
+    tx,
+    companyId,
+    tableName,
+    columnName,
+    policy.prefix,
+    policy.unifiedDesign,
+    policy.zeroPadding
   );
-  let seq = Number(res.rows[0].cnt) + 1000;
   for (let i = 0; i < 40; i++) {
-    const numStr = policy.zeroPadding > 4 ? String(seq + i).padStart(policy.zeroPadding, '0') : String(seq + i);
-    const candidate = `${policy.prefix}-${numStr}`;
+    const candidate = policy.unifiedDesign
+      ? formatUnifiedDocumentNumber(policy.prefix, policy.unifiedDesign, seq + i, policy.zeroPadding)
+      : `${policy.prefix}-${
+          policy.zeroPadding > 4 ? String(seq + i).padStart(policy.zeroPadding, '0') : String(seq + i)
+        }`;
     const exists = await tx.query<{ id: number }>(
       `SELECT id FROM ${tableName} WHERE company_id = $1 AND ${columnName} = $2 LIMIT 1`,
       [companyId, candidate]
     );
     if (exists.rows.length === 0) return candidate;
   }
-  return `${policy.prefix}-${Date.now()}`;
+  return policy.unifiedDesign
+    ? formatUnifiedDocumentNumber(policy.prefix, policy.unifiedDesign, Date.now(), policy.zeroPadding)
+    : `${policy.prefix}-${Date.now()}`;
 }
 
 /**
  * Read-only preview of the next number `generateNextDocNumber` would allocate.
- * Mirrors that function's math (MAX(id)+1, then +1000 offset) exactly so the UI
- * shows what the commit path will produce on an idle system. Never inserts or
- * updates any row, so opening a form does not consume a number.
+ * Mirrors that function's math exactly so the UI shows what the commit path will
+ * produce on an idle system. Never inserts or updates any row.
  */
 export async function previewNextDocNumber(
   tx: Transaction,
@@ -510,13 +576,19 @@ export async function previewNextDocNumber(
   columnName: string,
   prefix: string
 ): Promise<string> {
-  void columnName;
   const policy = await resolveDocNumberPolicy(tx, companyId, prefix);
-  const res = await tx.query<{ cnt: string | null }>(
-    `SELECT (MAX(id) + 1)::text AS cnt FROM ${tableName} WHERE company_id = $1`,
-    [companyId]
+  const seq = await nextSequenceForDesign(
+    tx,
+    companyId,
+    tableName,
+    columnName,
+    policy.prefix,
+    policy.unifiedDesign,
+    policy.zeroPadding
   );
-  const seq = Number(res.rows[0]?.cnt ?? 0) + 1000;
+  if (policy.unifiedDesign) {
+    return formatUnifiedDocumentNumber(policy.prefix, policy.unifiedDesign, seq, policy.zeroPadding);
+  }
   const numStr = policy.zeroPadding > 4 ? String(seq).padStart(policy.zeroPadding, '0') : String(seq);
   return `${policy.prefix}-${numStr}`;
 }
@@ -540,25 +612,39 @@ function skuPrefix(itemType: string): string {
 
 /**
  * Read-only preview of the next auto-generated SKU for an item type. Mirrors
- * `generateSkuCode`'s math (MAX(id)+1 over inventory_items) without consuming.
+ * `generateSkuCode`'s math without consuming.
  */
 export async function previewSkuCode(
   tx: Transaction,
   companyId: number,
   itemType: string
 ): Promise<string> {
+  const prefix = skuPrefix(itemType);
+  const { unifiedDesign, zeroPadding } = await resolveUnifiedNumberingConfig(tx, companyId);
+  if (unifiedDesign) {
+    const seq = await nextSequenceForDesign(
+      tx,
+      companyId,
+      'inventory_items',
+      'sku',
+      prefix,
+      unifiedDesign,
+      zeroPadding
+    );
+    return formatUnifiedDocumentNumber(prefix, unifiedDesign, seq, zeroPadding);
+  }
   const res = await tx.query<{ cnt: string | null }>(
-    `SELECT (MAX(id) + 1)::text AS cnt FROM inventory_items WHERE company_id = $1`,
+    `SELECT (COALESCE(MAX(id), 0) + 1)::text AS cnt FROM inventory_items WHERE company_id = $1`,
     [companyId]
   );
-  const seq = Number(res.rows[0]?.cnt ?? 0) + 1;
-  return `${skuPrefix(itemType)}-${String(seq).padStart(4, '0')}`;
+  const seq = Number(res.rows[0]?.cnt ?? 1);
+  return `${prefix}-${String(seq).padStart(4, '0')}`;
 }
 
 /**
  * Allocate the next auto-generated SKU for an item type. Race-safe: locks the
  * company row, then probes for a free case-insensitive code (mirrors
- * `generateNextDocNumber`). Used when the caller leaves the SKU blank.
+ * `generateNextDocNumber`). Used when the caller leaves the SKU blank or requests auto-generation.
  */
 export async function generateSkuCode(
   tx: Transaction,
@@ -566,21 +652,39 @@ export async function generateSkuCode(
   itemType: string
 ): Promise<string> {
   await tx.query(`SELECT id FROM companies WHERE id = $1 FOR UPDATE`, [companyId]);
-  const res = await tx.query<{ cnt: string | null }>(
-    `SELECT (MAX(id) + 1)::text AS cnt FROM inventory_items WHERE company_id = $1`,
-    [companyId]
-  );
-  const start = Number(res.rows[0]?.cnt ?? 0) + 1;
   const prefix = skuPrefix(itemType);
+  const { unifiedDesign, zeroPadding } = await resolveUnifiedNumberingConfig(tx, companyId);
+  let start: number;
+  if (unifiedDesign) {
+    start = await nextSequenceForDesign(
+      tx,
+      companyId,
+      'inventory_items',
+      'sku',
+      prefix,
+      unifiedDesign,
+      zeroPadding
+    );
+  } else {
+    const res = await tx.query<{ cnt: string | null }>(
+      `SELECT (COALESCE(MAX(id), 0) + 1)::text AS cnt FROM inventory_items WHERE company_id = $1`,
+      [companyId]
+    );
+    start = Number(res.rows[0]?.cnt ?? 1);
+  }
   for (let i = 0; i < 40; i++) {
-    const candidate = `${prefix}-${String(start + i).padStart(4, '0')}`;
+    const candidate = unifiedDesign
+      ? formatUnifiedDocumentNumber(prefix, unifiedDesign, start + i, zeroPadding)
+      : `${prefix}-${String(start + i).padStart(4, '0')}`;
     const exists = await tx.query<{ id: number }>(
       `SELECT id FROM inventory_items WHERE company_id = $1 AND LOWER(sku) = LOWER($2) LIMIT 1`,
       [companyId, candidate]
     );
     if (exists.rows.length === 0) return candidate;
   }
-  return `${prefix}-${Date.now()}`;
+  return unifiedDesign
+    ? formatUnifiedDocumentNumber(prefix, unifiedDesign, Date.now(), zeroPadding)
+    : `${prefix}-${Date.now()}`;
 }
 
 export async function checkRouteIdempotency<T>(

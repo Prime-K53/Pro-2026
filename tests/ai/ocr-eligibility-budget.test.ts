@@ -75,7 +75,7 @@ async function main() {
       for (const m of ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-4-carbon']) {
         assert.ok(resolveOcrModel('gemini', m), `${m} allowed`);
       }
-      assert.equal(resolveOcrModel('gemini', 'gemini-4-carbon').provider, 'gemini');
+      assert.equal(resolveOcrModel('gemini', 'gemini-4-carbon')?.provider, 'gemini');
       // Case / prefix normalization.
       assert.ok(resolveOcrModel('Gemini', 'models/gemini-4-carbon'), 'case+prefix normalized');
       // Clearly text-only / unknown Gemini models still rejected.

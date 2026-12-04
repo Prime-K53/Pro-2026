@@ -1,4 +1,4 @@
-﻿export const PLACEHOLDERS = { LOGO: '', SIGNATURE: '' };
+export const PLACEHOLDERS = { LOGO: '', SIGNATURE: '' };
 
 /**
  * Placeholder helper object.

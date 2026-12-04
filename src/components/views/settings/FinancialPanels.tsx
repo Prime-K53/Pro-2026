@@ -1,10 +1,34 @@
 import React, { useEffect, useState } from 'react';
-import { Calendar, Coins, Landmark, Lock, Plus, Trash2 } from 'lucide-react';
+import {
+  ArrowRightLeft,
+  Calendar,
+  CheckCircle2,
+  Coins,
+  Landmark,
+  Lock,
+  Pencil,
+  Plus,
+  Star,
+  Trash2,
+} from 'lucide-react';
 import { useAccounting } from '../../../context/AccountingContext';
+import { useAuth } from '../../../context/AuthContext';
+import { appDialog } from '../../../design-system';
+import type { ApiFinancialYear, FinancialYearStatus } from '../../../services/accountingApi';
 import { financeControlsApi } from '../../../services/financeControlsApi';
 import { commercialApi } from '../../../services/commercialApi';
 import { PaymentAccountConfigRow, settingsApi } from '../../../services/settingsApi';
-import { Button, InlineAlert, StatusBadge } from '../../common/ui';
+import { formatCurrency } from '../../../utils/currency';
+import {
+  Button,
+  FormField,
+  InlineAlert,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
+  ModalShell,
+  StatusBadge,
+} from '../../common/ui';
 import {
   FieldRow,
   SectionCard,
@@ -28,7 +52,23 @@ export const FinancialPanels: React.FC<SettingsPanelProps> = ({
   onSaveSection,
   onRefresh,
 }) => {
-  const { accounts, triggerShortcutNotice, setCurrentView } = useAccounting();
+  const {
+    accounts,
+    companyProfile,
+    triggerShortcutNotice,
+    setCurrentView,
+    financialYears,
+    activeFinancialYear,
+    activeFinancialYearId,
+    setActiveFinancialYearId,
+    createFinancialYear,
+    updateFinancialYear,
+    setCurrentFinancialYear,
+    deleteFinancialYear,
+  } = useAccounting();
+  const { hasPermission } = useAuth();
+  const canManageYears = canEdit || hasPermission('periods:close');
+  const currency = companyProfile.currency || 'K';
   const s = payload.settings;
 
   const [fyForm, setFyForm] = useState(s.financialYears);
@@ -58,6 +98,23 @@ export const FinancialPanels: React.FC<SettingsPanelProps> = ({
   const [acctDefault, setAcctDefault] = useState(false);
   const [acctBusy, setAcctBusy] = useState(false);
 
+  // Financial Years CRUD modal state
+  const [fyModalOpen, setFyModalOpen] = useState(false);
+  const [editingFy, setEditingFy] = useState<ApiFinancialYear | null>(null);
+  const [fyCode, setFyCode] = useState('');
+  const [fyLabel, setFyLabel] = useState('');
+  const [fyNumber, setFyNumber] = useState(1);
+  const [fyStartDate, setFyStartDate] = useState('');
+  const [fyEndDate, setFyEndDate] = useState('');
+  const [fyStatus, setFyStatus] = useState<FinancialYearStatus>('open');
+  const [fyIsCurrent, setFyIsCurrent] = useState(false);
+  const [fyNotes, setFyNotes] = useState('');
+  const [fyAutoPeriods, setFyAutoPeriods] = useState(true);
+  const [fySaving, setFySaving] = useState(false);
+  const [fyError, setFyError] = useState<string | null>(null);
+  const [fyBannerError, setFyBannerError] = useState<string | null>(null);
+  const [fyBusyId, setFyBusyId] = useState<number | null>(null);
+
   useEffect(() => {
     setFyForm(s.financialYears);
     setCurForm(s.currencies);
@@ -80,8 +137,395 @@ export const FinancialPanels: React.FC<SettingsPanelProps> = ({
 
   if (destinationId === 'financial_years') {
     const dirty = JSON.stringify(fyForm) !== JSON.stringify(s.financialYears);
+
+    const buildYearRange = (startYear: number, startMonth: number) => {
+      const m = Math.min(12, Math.max(1, startMonth || 1));
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const startDate = `${startYear}-${pad(m)}-01`;
+      const endYear = m === 1 ? startYear : startYear + 1;
+      const endMonth = m === 1 ? 12 : m - 1;
+      const lastDay = new Date(Date.UTC(endYear, endMonth, 0)).getUTCDate();
+      const endDate = `${endYear}-${pad(endMonth)}-${pad(lastDay)}`;
+      return { startDate, endDate };
+    };
+
+    const openCreateYearModal = (direction: 'next' | 'prior' = 'next') => {
+      setEditingFy(null);
+      setFyError(null);
+      const sorted = [...financialYears].sort((a, b) => a.yearNumber - b.yearNumber);
+      const startMonth = fyForm.fiscalYearStartMonth || companyProfile.fiscalYearStartMonth || 1;
+      if (sorted.length === 0) {
+        const y = new Date().getFullYear();
+        const range = buildYearRange(y, startMonth);
+        setFyNumber(1);
+        setFyCode(`FY-${y}`);
+        setFyLabel(`Year 1 — FY ${y}`);
+        setFyStartDate(range.startDate);
+        setFyEndDate(range.endDate);
+      } else if (direction === 'prior') {
+        const earliest = sorted[0];
+        const earliestStartYear = Number(earliest.startDate.slice(0, 4)) || new Date().getFullYear();
+        const targetYear = earliestStartYear - 1;
+        const range = buildYearRange(targetYear, startMonth);
+        const nextNum = Math.max(0, earliest.yearNumber - 1);
+        setFyNumber(nextNum);
+        setFyCode(`FY-${targetYear}`);
+        setFyLabel(`Year ${nextNum} — FY ${targetYear}`);
+        setFyStartDate(range.startDate);
+        setFyEndDate(range.endDate);
+      } else {
+        const latest = sorted[sorted.length - 1];
+        const latestStartYear = Number(latest.startDate.slice(0, 4)) || new Date().getFullYear();
+        const targetYear = latestStartYear + 1;
+        const range = buildYearRange(targetYear, startMonth);
+        const nextNum = latest.yearNumber + 1;
+        setFyNumber(nextNum);
+        setFyCode(`FY-${targetYear}`);
+        setFyLabel(`Year ${nextNum} — FY ${targetYear}`);
+        setFyStartDate(range.startDate);
+        setFyEndDate(range.endDate);
+      }
+      setFyStatus('open');
+      setFyIsCurrent(false);
+      setFyNotes('');
+      setFyAutoPeriods(true);
+      setFyModalOpen(true);
+    };
+
+    const openEditYearModal = (fy: ApiFinancialYear) => {
+      setEditingFy(fy);
+      setFyError(null);
+      setFyNumber(fy.yearNumber);
+      setFyCode(fy.code);
+      setFyLabel(fy.label);
+      setFyStartDate(fy.startDate);
+      setFyEndDate(fy.endDate);
+      setFyStatus(fy.status);
+      setFyIsCurrent(fy.isCurrent);
+      setFyNotes(fy.notes || '');
+      setFyAutoPeriods(false);
+      setFyModalOpen(true);
+    };
+
+    const handleSaveFinancialYear = async (e: React.FormEvent) => {
+      e.preventDefault();
+      setFySaving(true);
+      setFyError(null);
+      setFyBannerError(null);
+      try {
+        if (editingFy) {
+          await updateFinancialYear(editingFy.id, {
+            code: fyCode.trim(),
+            label: fyLabel.trim(),
+            yearNumber: Number(fyNumber),
+            startDate: fyStartDate,
+            endDate: fyEndDate,
+            status: fyStatus,
+            isCurrent: fyIsCurrent,
+            notes: fyNotes.trim() || null,
+          });
+          triggerShortcutNotice(`Updated ${fyLabel.trim()}`);
+        } else {
+          const created = await createFinancialYear({
+            code: fyCode.trim(),
+            label: fyLabel.trim(),
+            yearNumber: Number(fyNumber),
+            startDate: fyStartDate,
+            endDate: fyEndDate,
+            status: fyStatus,
+            isCurrent: fyIsCurrent,
+            notes: fyNotes.trim() || null,
+            autoCreatePeriods: fyAutoPeriods,
+          });
+          setActiveFinancialYearId(created.id);
+          triggerShortcutNotice(`Created ${created.label}`);
+        }
+        setFyModalOpen(false);
+        financeControlsApi.listPeriods().then(setPeriods).catch(() => {});
+      } catch (err: any) {
+        setFyError(err?.message || 'Unable to save financial year');
+      } finally {
+        setFySaving(false);
+      }
+    };
+
+    const handleSetCurrent = async (fy: ApiFinancialYear) => {
+      setFyBusyId(fy.id);
+      setFyBannerError(null);
+      try {
+        await setCurrentFinancialYear(fy.id);
+        triggerShortcutNotice(`${fy.label} is now the current active financial year`);
+      } catch (err: any) {
+        setFyBannerError(err?.message || 'Unable to set current financial year');
+      } finally {
+        setFyBusyId(null);
+      }
+    };
+
+    const handleDeleteYear = async (fy: ApiFinancialYear) => {
+      const ok = await appDialog.confirm({
+        title: `Delete ${fy.label}?`,
+        message: `Remove financial year ${fy.code} (${fy.startDate} to ${fy.endDate})? Underlying invoices, bills, and journals remain preserved in the ledger.`,
+        confirmLabel: 'Delete Year',
+        cancelLabel: 'Keep Year',
+        destructive: true,
+      });
+      if (!ok) return;
+      setFyBusyId(fy.id);
+      setFyBannerError(null);
+      try {
+        await deleteFinancialYear(fy.id);
+        triggerShortcutNotice(`Deleted ${fy.label}`);
+      } catch (err: any) {
+        setFyBannerError(err?.message || 'Unable to delete financial year');
+      } finally {
+        setFyBusyId(null);
+      }
+    };
+
     return (
       <div className="space-y-5">
+        <SectionCard
+          title="Financial Years & Multi-Year Switching"
+          subtitle="Create, edit, close, or delete financial years and switch the workspace between Year 1, Year 2, or cumulative multi-year history."
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant={activeFinancialYearId === 'all' ? 'primary' : 'secondary'}
+                size="sm"
+                onClick={() => {
+                  setActiveFinancialYearId('all');
+                  triggerShortcutNotice('Workspace scoped to All Financial Years', 'info');
+                }}
+              >
+                All Years View
+              </Button>
+              {canManageYears && (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  icon={<Plus className="h-3.5 w-3.5" />}
+                  onClick={() => openCreateYearModal('next')}
+                >
+                  New Financial Year
+                </Button>
+              )}
+            </div>
+          }
+        >
+          {fyBannerError && (
+            <InlineAlert tone="error" onDismiss={() => setFyBannerError(null)}>
+              {fyBannerError}
+            </InlineAlert>
+          )}
+
+          {financialYears.length > 0 && (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {financialYears.map(fy => {
+                const isViewing = activeFinancialYearId !== 'all' && activeFinancialYear?.id === fy.id;
+                return (
+                  <div
+                    key={fy.id}
+                    className={`rounded-lg border p-3.5 transition-colors ${
+                      isViewing
+                        ? 'border-brand-500/60 bg-brand-50/40 dark:border-brand-400/50 dark:bg-brand-500/10'
+                        : 'border-slate-200 bg-slate-50/50 dark:border-white/10 dark:bg-white/[0.02]'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-sm font-bold text-slate-900 dark:text-white">
+                            {fy.label}
+                          </span>
+                          {fy.isCurrent && <StatusBadge tone="success">Current</StatusBadge>}
+                          {isViewing && <StatusBadge tone="info">Viewing</StatusBadge>}
+                        </div>
+                        <div className="mt-0.5 font-mono text-2xs text-slate-500 dark:text-slate-400">
+                          {fy.code} · {fy.startDate} → {fy.endDate}
+                        </div>
+                      </div>
+                      <StatusBadge
+                        tone={
+                          fy.status === 'closed'
+                            ? 'danger'
+                            : fy.status === 'soft_closed'
+                              ? 'warning'
+                              : 'success'
+                        }
+                      >
+                        {fy.status === 'soft_closed' ? 'Soft-Closed' : fy.status}
+                      </StatusBadge>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-200/80 pt-2.5 text-2xs dark:border-white/10">
+                      <div>
+                        <div className="text-slate-400">Revenue</div>
+                        <div className="font-mono font-bold text-slate-800 dark:text-slate-100 tabular-nums">
+                          {formatCurrency(fy.stats.revenueTotal, currency)}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-slate-400">Expenses</div>
+                        <div className="font-mono font-bold text-slate-800 dark:text-slate-100 tabular-nums">
+                          {formatCurrency(fy.stats.expenseTotal, currency)}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-slate-400">Net Income</div>
+                        <div
+                          className={`font-mono font-bold tabular-nums ${
+                            fy.stats.netIncome >= 0
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : 'text-rose-600 dark:text-rose-400'
+                          }`}
+                        >
+                          {formatCurrency(fy.stats.netIncome, currency)}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-2xs text-slate-500 dark:text-slate-400 tabular-nums">
+                        {fy.stats.invoiceCount} inv · {fy.stats.billCount} bills · {fy.stats.journalCount} JEs
+                      </span>
+                      {!isViewing && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          icon={<ArrowRightLeft className="h-3 w-3" />}
+                          onClick={() => {
+                            setActiveFinancialYearId(fy.id);
+                            triggerShortcutNotice(`Switched workspace to ${fy.label}`, 'info');
+                          }}
+                        >
+                          Switch to Year {fy.yearNumber}
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 text-2xs uppercase text-slate-500 dark:border-white/10 dark:text-slate-400">
+                  <th className="py-2 pr-3 font-semibold">Year</th>
+                  <th className="py-2 pr-3 font-semibold">Code</th>
+                  <th className="py-2 pr-3 font-semibold">Date Range</th>
+                  <th className="py-2 pr-3 font-semibold">Activity</th>
+                  <th className="py-2 pr-3 font-semibold">Status</th>
+                  <th className="py-2 text-right font-semibold">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                {financialYears.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-4 text-center text-slate-400">
+                      No financial years defined yet. Create Year 1 or Year 2 above.
+                    </td>
+                  </tr>
+                ) : (
+                  financialYears.map(fy => {
+                    const isViewing = activeFinancialYearId !== 'all' && activeFinancialYear?.id === fy.id;
+                    const busy = fyBusyId === fy.id;
+                    return (
+                      <tr key={fy.id}>
+                        <td className="py-2.5 pr-3">
+                          <div className="flex items-center gap-1.5 font-semibold text-slate-900 dark:text-slate-100">
+                            <span>{fy.label}</span>
+                            {fy.isCurrent && <StatusBadge tone="success">Current</StatusBadge>}
+                            {isViewing && <StatusBadge tone="info">Viewing</StatusBadge>}
+                          </div>
+                          {fy.notes && (
+                            <div className="text-2xs text-slate-500 dark:text-slate-400">{fy.notes}</div>
+                          )}
+                        </td>
+                        <td className="py-2.5 pr-3 font-mono font-semibold text-slate-700 dark:text-slate-200">
+                          {fy.code}
+                        </td>
+                        <td className="py-2.5 pr-3 font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                          {fy.startDate} → {fy.endDate}
+                        </td>
+                        <td className="py-2.5 pr-3 tabular-nums text-slate-600 dark:text-slate-300">
+                          {fy.stats.invoiceCount} inv · {fy.stats.billCount} bills · {fy.stats.journalCount} JEs
+                        </td>
+                        <td className="py-2.5 pr-3">
+                          <StatusBadge
+                            tone={
+                              fy.status === 'closed'
+                                ? 'danger'
+                                : fy.status === 'soft_closed'
+                                  ? 'warning'
+                                  : 'success'
+                            }
+                            showIcon
+                          >
+                            {fy.status === 'soft_closed' ? 'Soft-Closed' : fy.status}
+                          </StatusBadge>
+                        </td>
+                        <td className="py-2.5 text-right">
+                          <div className="inline-flex flex-wrap items-center justify-end gap-1">
+                            {!isViewing && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={busy}
+                                onClick={() => {
+                                  setActiveFinancialYearId(fy.id);
+                                  triggerShortcutNotice(`Switched workspace to ${fy.label}`, 'info');
+                                }}
+                              >
+                                View
+                              </Button>
+                            )}
+                            {canManageYears && !fy.isCurrent && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={busy}
+                                icon={<Star className="h-3 w-3" />}
+                                onClick={() => void handleSetCurrent(fy)}
+                              >
+                                Set Current
+                              </Button>
+                            )}
+                            {canManageYears && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={busy}
+                                icon={<Pencil className="h-3 w-3" />}
+                                onClick={() => openEditYearModal(fy)}
+                              >
+                                Edit
+                              </Button>
+                            )}
+                            {canManageYears && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={busy}
+                                icon={<Trash2 className="h-3 w-3 text-rose-500" />}
+                                onClick={() => void handleDeleteYear(fy)}
+                              >
+                                Delete
+                              </Button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </SectionCard>
+
         <SectionCard
           title="Financial Year & Period Closing Policy"
           subtitle="Controls fiscal period start month, closing lock date, and mandatory period-close checklist enforcement."
@@ -210,6 +654,174 @@ export const FinancialPanels: React.FC<SettingsPanelProps> = ({
           onReset={() => setFyForm(s.financialYears)}
           onSave={() => void onSaveSection('financialYears', fyForm)}
         />
+
+        <ModalShell
+          open={fyModalOpen}
+          onClose={() => !fySaving && setFyModalOpen(false)}
+          size="md"
+        >
+          <ModalHeader
+            title={editingFy ? `Edit ${editingFy.label}` : 'Create Financial Year'}
+            subtitle="Define the fiscal year boundaries, code, and status."
+            icon={<Calendar className="h-4 w-4" />}
+            onClose={() => !fySaving && setFyModalOpen(false)}
+          />
+          <form onSubmit={handleSaveFinancialYear}>
+            <ModalBody className="space-y-4">
+              {fyError && (
+                <InlineAlert tone="error" onDismiss={() => setFyError(null)}>
+                  {fyError}
+                </InlineAlert>
+              )}
+
+              {!editingFy && financialYears.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-white/10 dark:bg-white/[0.03]">
+                  <span className="text-slate-600 dark:text-slate-300">Quick date preset:</span>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => openCreateYearModal('prior')}
+                    >
+                      Prior Historical Year
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => openCreateYearModal('next')}
+                    >
+                      Next Fiscal Year
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <FormField label="Year #" required>
+                  <input
+                    type="number"
+                    min={0}
+                    max={999}
+                    className="app-input w-full font-mono"
+                    value={fyNumber}
+                    onChange={e => setFyNumber(Number(e.target.value) || 1)}
+                    required
+                  />
+                </FormField>
+                <FormField label="Year Code" required>
+                  <input
+                    type="text"
+                    className="app-input w-full font-mono"
+                    placeholder="FY-2027"
+                    value={fyCode}
+                    onChange={e => setFyCode(e.target.value)}
+                    required
+                  />
+                </FormField>
+                <FormField label="Status" required>
+                  <select
+                    className="app-input w-full"
+                    value={fyStatus}
+                    onChange={e => setFyStatus(e.target.value as FinancialYearStatus)}
+                  >
+                    <option value="open">Open</option>
+                    <option value="soft_closed">Soft-Closed</option>
+                    <option value="closed">Closed</option>
+                  </select>
+                </FormField>
+              </div>
+
+              <FormField label="Display Label" required>
+                <input
+                  type="text"
+                  className="app-input w-full"
+                  placeholder="Year 3 — FY 2027"
+                  value={fyLabel}
+                  onChange={e => setFyLabel(e.target.value)}
+                  required
+                />
+              </FormField>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <FormField label="Start Date" required>
+                  <input
+                    type="date"
+                    className="app-input w-full font-mono"
+                    value={fyStartDate}
+                    onChange={e => setFyStartDate(e.target.value)}
+                    required
+                  />
+                </FormField>
+                <FormField label="End Date" required>
+                  <input
+                    type="date"
+                    className="app-input w-full font-mono"
+                    value={fyEndDate}
+                    onChange={e => setFyEndDate(e.target.value)}
+                    required
+                  />
+                </FormField>
+              </div>
+
+              <FormField label="Notes (optional)">
+                <input
+                  type="text"
+                  className="app-input w-full"
+                  placeholder="Comparative prior year, audit notes, or fiscal transition details"
+                  value={fyNotes}
+                  onChange={e => setFyNotes(e.target.value)}
+                />
+              </FormField>
+
+              <div className="space-y-2 pt-1">
+                <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={fyIsCurrent}
+                    onChange={e => setFyIsCurrent(e.target.checked)}
+                    className="rounded border-slate-300"
+                  />
+                  <span>Set as the company&apos;s current active financial year</span>
+                </label>
+                {!editingFy && (
+                  <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={fyAutoPeriods}
+                      onChange={e => setFyAutoPeriods(e.target.checked)}
+                      className="rounded border-slate-300"
+                    />
+                    <span>Auto-generate 12 monthly fiscal periods for this year</span>
+                  </label>
+                )}
+              </div>
+            </ModalBody>
+            <ModalFooter
+              right={
+                <>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={fySaving}
+                    onClick={() => setFyModalOpen(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    loading={fySaving}
+                    icon={<CheckCircle2 className="h-3.5 w-3.5" />}
+                  >
+                    {editingFy ? 'Save Changes' : 'Create Financial Year'}
+                  </Button>
+                </>
+              }
+            />
+          </form>
+        </ModalShell>
       </div>
     );
   }

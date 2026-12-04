@@ -312,8 +312,16 @@ export const NewInvoiceModal: React.FC<{
     setQuickPrintOpen(false);
     idemKeyRef.current = newIdempotencyKey();
     setLoading(true);
-    // Show the real next invoice number (read-only preview; does not consume it).
-    Promise.resolve(commercialApi.getNextNumber?.('invoice'))
+    // Show the real next document number (read-only preview; does not consume it).
+    const nextScope =
+      docMode === 'quote'
+        ? 'quote'
+        : newInvoiceMode === 'estimate'
+        ? 'estimate'
+        : newInvoiceMode === 'sales_receipt'
+        ? 'sales_receipt'
+        : 'invoice';
+    Promise.resolve(commercialApi.getNextNumber?.(nextScope))
       .then(n => setInvoiceNumber(n || ''))
       .catch(() => setInvoiceNumber(''));
     Promise.all([
@@ -608,7 +616,16 @@ export const NewInvoiceModal: React.FC<{
           preDeliveryInvoiceAllowed: Boolean(l.preDeliveryInvoiceAllowed) || Number(l.depositPercent ?? 0) > 0,
         }));
       if (otherChargesValue > 0) {
-        payloadLines.push({ itemId: null, description: 'Other charges', quantity: '1', rate: String(otherChargesValue), taxable: !isExempt });
+        payloadLines.push({
+          itemId: null,
+          description: 'Other charges',
+          quantity: '1',
+          rate: String(otherChargesValue),
+          taxable: !isExempt,
+          printSpec: null,
+          depositPercent: 0,
+          preDeliveryInvoiceAllowed: false,
+        });
       }
       const q: any = await (quoteApi as any).create({
         customerId: Number(customerId),
@@ -949,16 +966,25 @@ export const NewInvoiceModal: React.FC<{
             </div>
             <div>
               <label className="mb-1.5 block text-2xs font-medium text-slate-600 dark:text-slate-300" htmlFor="inv-number">
-                Invoice number
+                {docMode === 'quote' || isEstimate
+                  ? 'Quote / Estimate number'
+                  : newInvoiceMode === 'sales_receipt'
+                  ? 'Sales receipt number'
+                  : 'Invoice number'}
               </label>
               <input
                 id="inv-number"
                 value={invoiceNumber}
-                onChange={e => setInvoiceNumber(e.target.value)}
+                readOnly
                 placeholder="Auto-generated"
-                disabled
-                className="app-input font-mono"
+                className="app-input font-mono font-semibold text-brand-700 dark:text-brand-300 bg-slate-50 dark:bg-slate-800/60 cursor-default"
               />
+              <p className="mt-1 text-2xs text-slate-500 dark:text-slate-400">
+                Auto-generated number:{' '}
+                <span className="font-mono font-bold text-slate-700 dark:text-slate-200">
+                  {invoiceNumber || 'Fetching…'}
+                </span>
+              </p>
             </div>
             <div>
               <label className="mb-1.5 block text-2xs font-medium text-slate-600 dark:text-slate-300" htmlFor="inv-date">

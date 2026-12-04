@@ -38,6 +38,8 @@ import {
 } from 'lucide-react';
 import { appDialog } from '../../design-system';
 import { Button, InlineAlert, PageHeader, PageShell, StatusBadge, Tabs } from '../common/ui';
+import { RecordNumberLink } from '../common/RecordNumberLink';
+import { openJournalRecord } from '../../services/recordNavigation';
 
 type ReportKey =
   | 'pnl'
@@ -63,6 +65,10 @@ export const ReportsView: React.FC = () => {
     setIsPayBillsOpen,
     setIsEnterBillOpen,
     triggerShortcutNotice,
+    activeFinancialYear,
+    activeFinancialYearId,
+    financialYears,
+    setActiveFinancialYearId,
   } = useAccounting();
   const { activeCompany, hasPermission, authenticated, permissions } = useAuth();
   const currency = companyProfile.currency || 'K';
@@ -76,10 +82,39 @@ export const ReportsView: React.FC = () => {
   const [excludeAdjusting, setExcludeAdjusting] = useState(false);
   const [hideZero, setHideZero] = useState(false);
 
-  const [startDate, setStartDate] = useState('2026-01-01');
-  const [endDate, setEndDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [asOfDate, setAsOfDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [fiscalYear, setFiscalYear] = useState(() => new Date().getFullYear());
+  const [startDate, setStartDate] = useState(
+    () => activeFinancialYear?.startDate ?? `${new Date().getFullYear()}-01-01`
+  );
+  const [endDate, setEndDate] = useState(
+    () => activeFinancialYear?.endDate ?? new Date().toISOString().slice(0, 10)
+  );
+  const [asOfDate, setAsOfDate] = useState(
+    () => activeFinancialYear?.endDate ?? new Date().toISOString().slice(0, 10)
+  );
+  const [fiscalYear, setFiscalYear] = useState(() =>
+    activeFinancialYear
+      ? Number(activeFinancialYear.startDate.slice(0, 4)) || new Date().getFullYear()
+      : new Date().getFullYear()
+  );
+
+  // Sync statement date range whenever the global Financial Year selector changes
+  useEffect(() => {
+    if (activeFinancialYear) {
+      setStartDate(activeFinancialYear.startDate);
+      setEndDate(activeFinancialYear.endDate);
+      setAsOfDate(activeFinancialYear.endDate);
+      const yr = Number(activeFinancialYear.startDate.slice(0, 4));
+      if (Number.isFinite(yr) && yr > 1900) {
+        setFiscalYear(yr);
+      }
+    } else if (activeFinancialYearId === 'all' && financialYears.length > 0) {
+      const sorted = [...financialYears].sort((a, b) => a.startDate.localeCompare(b.startDate));
+      setStartDate(sorted[0].startDate);
+      const latestEnd = sorted[sorted.length - 1].endDate;
+      setEndDate(latestEnd);
+      setAsOfDate(latestEnd);
+    }
+  }, [activeFinancialYear, activeFinancialYearId, financialYears]);
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -563,6 +598,40 @@ export const ReportsView: React.FC = () => {
                   />
                 </div>
               </>
+            )}
+
+            {financialYears.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1 border-l border-slate-200 pl-3 dark:border-white/10">
+                <span className="text-2xs font-semibold text-slate-400 mr-1">FY:</span>
+                {financialYears.map(fy => {
+                  const selected = activeFinancialYearId !== 'all' && activeFinancialYear?.id === fy.id;
+                  return (
+                    <button
+                      key={fy.id}
+                      type="button"
+                      onClick={() => setActiveFinancialYearId(fy.id)}
+                      className={`px-2 py-0.5 rounded text-2xs font-semibold transition-colors ${
+                        selected
+                          ? 'bg-brand-600 text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/[0.06] dark:text-slate-300'
+                      }`}
+                    >
+                      {fy.code}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => setActiveFinancialYearId('all')}
+                  className={`px-2 py-0.5 rounded text-2xs font-semibold transition-colors ${
+                    activeFinancialYearId === 'all'
+                      ? 'bg-brand-600 text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/[0.06] dark:text-slate-300'
+                  }`}
+                >
+                  All
+                </button>
+              </div>
             )}
           </div>
 
@@ -1105,7 +1174,15 @@ export const ReportsView: React.FC = () => {
                       {sec.entries.map(e => (
                         <tr key={e.lineId} className={e.voided ? 'opacity-60' : ''}>
                           <td className="p-2 whitespace-nowrap">{e.txnDate}</td>
-                          <td className="p-2 whitespace-nowrap">{e.entryNumber}</td>
+                          <td className="p-2 whitespace-nowrap">
+                            <RecordNumberLink
+                              number={e.entryNumber}
+                              onClick={() => {
+                                openJournalRecord({ recordNumber: e.entryNumber });
+                                setCurrentView('accounts');
+                              }}
+                            />
+                          </td>
                           <td className="p-2 font-sans text-slate-800">{e.description}</td>
                           <td className="p-2 text-right tabular-nums">
                             {e.debitNum > 0 ? formatCurrency(e.debitNum, currency) : '—'}

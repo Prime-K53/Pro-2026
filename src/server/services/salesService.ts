@@ -1030,11 +1030,12 @@ export async function consumeLineInventory(
 export async function listInvoices(
   tx: Transaction,
   companyId: number,
-  options: { customerId?: number; status?: string; isSalesReceipt?: boolean } = {}
+  options: { customerId?: number; status?: string; isSalesReceipt?: boolean; startDate?: string; endDate?: string } = {}
 ) {
   const conds = ['i.company_id = $1'];
   const params: unknown[] = [companyId];
   let idx = 2;
+  const isoRe = /^\d{4}-\d{2}-\d{2}$/;
   if (options.customerId) {
     conds.push(`i.customer_id = $${idx++}`);
     params.push(options.customerId);
@@ -1046,6 +1047,14 @@ export async function listInvoices(
   if (options.isSalesReceipt !== undefined) {
     conds.push(`i.is_sales_receipt = $${idx++}`);
     params.push(options.isSalesReceipt);
+  }
+  if (options.startDate && isoRe.test(options.startDate)) {
+    conds.push(`i.invoice_date >= $${idx++}::DATE`);
+    params.push(options.startDate);
+  }
+  if (options.endDate && isoRe.test(options.endDate)) {
+    conds.push(`i.invoice_date <= $${idx++}::DATE`);
+    params.push(options.endDate);
   }
 
   const res = await tx.query<any>(
@@ -3847,25 +3856,26 @@ export async function generateCustomerStatement(
     parseDecimal4(priorInv.rows[0].s) - parseDecimal4(priorPmt.rows[0].s) - parseDecimal4(priorCm.rows[0].s);
 
   const periodActivity = await tx.query<{
+    record_id: string;
     doc_date: string;
     doc_type: string;
     doc_number: string;
     description: string;
     amount: string;
   }>(
-    `SELECT invoice_date::text AS doc_date, 'Invoice' AS doc_type, invoice_number AS doc_number,
+    `SELECT id::text AS record_id, invoice_date::text AS doc_date, 'Invoice' AS doc_type, invoice_number AS doc_number,
             COALESCE(notes, 'Invoice') AS description, total::text AS amount
        FROM invoices
       WHERE company_id = $1 AND customer_id = $2 AND is_sales_receipt = FALSE AND status <> 'voided'
         AND invoice_date BETWEEN $3::DATE AND $4::DATE
      UNION ALL
-     SELECT payment_date::text AS doc_date, 'Payment' AS doc_type, payment_number AS doc_number,
+     SELECT id::text AS record_id, payment_date::text AS doc_date, 'Payment' AS doc_type, payment_number AS doc_number,
             COALESCE(memo, payment_method) AS description, (-amount)::text AS amount
        FROM payments
       WHERE company_id = $1 AND customer_id = $2 AND is_voided = FALSE
         AND payment_date BETWEEN $3::DATE AND $4::DATE
      UNION ALL
-     SELECT credit_date::text AS doc_date, 'Credit Memo' AS doc_type, credit_number AS doc_number,
+     SELECT id::text AS record_id, credit_date::text AS doc_date, 'Credit Memo' AS doc_type, credit_number AS doc_number,
             COALESCE(memo, 'Credit Memo') AS description, (-total)::text AS amount
        FROM credit_memos
       WHERE company_id = $1 AND customer_id = $2 AND status <> 'voided'
@@ -3879,6 +3889,8 @@ export async function generateCustomerStatement(
     const amt4 = parseDecimal4(r.amount);
     running4 += amt4;
     return {
+      recordId: Number(r.record_id),
+      recordType: r.doc_type,
       date: r.doc_date,
       type: r.doc_type,
       number: r.doc_number,

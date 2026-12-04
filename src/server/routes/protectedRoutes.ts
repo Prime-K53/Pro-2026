@@ -73,20 +73,42 @@ export function createProtectedBusinessRouter(db: ServerDatabase): Router {
       const auth = req.auth!;
       const scope = String(req.query.scope || '').trim();
       const itemType = String(req.query.itemType || '').trim() || 'raw_material';
-      const number = await db.withCompanyDb(auth.companyId, tx => {
-        if (scope === 'invoice' || scope === 'sales_receipt') {
-          return previewNextDocNumber(
-            tx,
-            auth.companyId,
-            'invoices',
-            'invoice_number',
-            scope === 'sales_receipt' ? 'SR' : 'INV'
-          );
+      const number = await db.withCompanyDb(auth.companyId, async tx => {
+        switch (scope) {
+          case 'invoice':
+            return previewNextDocNumber(tx, auth.companyId, 'invoices', 'invoice_number', 'INV');
+          case 'sales_receipt':
+            return previewNextDocNumber(tx, auth.companyId, 'invoices', 'invoice_number', 'SR');
+          case 'receipt':
+          case 'payment':
+            return previewNextDocNumber(tx, auth.companyId, 'payments', 'payment_number', 'RCP');
+          case 'estimate':
+            return previewNextDocNumber(tx, auth.companyId, 'estimates', 'estimate_number', 'EST');
+          case 'quote':
+            return previewNextDocNumber(tx, auth.companyId, 'quotes', 'quote_number', 'EST');
+          case 'credit_memo':
+            return previewNextDocNumber(tx, auth.companyId, 'credit_memos', 'credit_number', 'CM');
+          case 'delivery_note':
+            return previewNextDocNumber(tx, auth.companyId, 'delivery_notes', 'delivery_number', 'DN');
+          case 'purchase_order':
+            return previewNextDocNumber(tx, auth.companyId, 'purchase_orders', 'po_number', 'PO');
+          case 'bill':
+            return previewNextDocNumber(tx, auth.companyId, 'bills', 'bill_number', 'BILL');
+          case 'vendor_credit':
+            return previewNextDocNumber(tx, auth.companyId, 'vendor_credits', 'credit_number', 'VC');
+          case 'job':
+            return previewNextDocNumber(tx, auth.companyId, 'printing_jobs', 'job_number', 'JOB');
+          case 'pos':
+            return previewNextDocNumber(tx, auth.companyId, 'pos_orders', 'receipt_number', 'POS');
+          case 'expense':
+            return previewNextDocNumber(tx, auth.companyId, 'expense_claims', 'claim_number', 'EXP');
+          case 'journal':
+            return previewNextDocNumber(tx, auth.companyId, 'journal_transactions', 'entry_number', 'JE');
+          case 'sku':
+            return previewSkuCode(tx, auth.companyId, itemType);
+          default:
+            throw new AccountingError(400, `Unknown numbering scope '${scope}'`, 'UNKNOWN_NUMBERING_SCOPE');
         }
-        if (scope === 'sku') {
-          return previewSkuCode(tx, auth.companyId, itemType);
-        }
-        throw new AccountingError(400, `Unknown numbering scope '${scope}'`, 'UNKNOWN_NUMBERING_SCOPE');
       });
       return res.json({ scope, number });
     } catch (err) {
@@ -129,7 +151,8 @@ export function createProtectedBusinessRouter(db: ServerDatabase): Router {
   router.post('/inventory', requirePermission('inventory:write'), async (req: Request, res: Response) => {
     const auth = req.auth!;
     const b = req.body || {};
-    let sku = String(b.sku || '').trim();
+    const autoGenerateSku = Boolean(b.autoGenerateSku);
+    let sku = autoGenerateSku ? '' : String(b.sku || '').trim();
     const name = String(b.name || '').trim();
     const itemType = String(b.itemType || 'raw_material');
     if (!name) return res.status(400).json({ error: 'name is required' });

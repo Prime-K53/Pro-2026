@@ -1,10 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAccounting } from '../../context/AccountingContext';
 import { formatCurrency } from '../../utils/currency';
-import { PageHeader, PageShell } from '../common/ui';
+import {
+  Button,
+  EmptyState,
+  InlineAlert,
+  LoadingState,
+  MetricTile,
+  PageHeader,
+  PageShell,
+  StatusBadge,
+} from '../common/ui';
 import { fixedAssetApi, ApiFixedAsset, ApiFixedAssetType, ApiRollForward } from '../../services/fixedAssetApi';
 import { appDialog } from '../../design-system';
-import { Loader2, Plus, PlayCircle, Archive, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { Plus, PlayCircle, Archive, CheckCircle2, Layers, TrendingDown } from 'lucide-react';
 
 /**
  * Fixed-asset register: asset types, capitalised assets, a monthly depreciation
@@ -172,89 +181,69 @@ export const FixedAssetsView: React.FC = () => {
 
   return (
     <PageShell>
-      <div className="flex flex-wrap items-center justify-between gap-4">
       <PageHeader
         title="Fixed Assets"
         subtitle="Register capitalised assets, run depreciation and retire assets with gain/loss."
         icon={<Archive className="h-5 w-5" />}
-      />
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setShowTypeForm(v => !v)}
-            className="btn btn-secondary text-xs"
-            disabled={busy}
-          >
-            <Plus className="w-4 h-4" /> Asset Type
-          </button>
-          <div className="flex items-center gap-1.5">
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setShowTypeForm(v => !v)}
+              disabled={busy}
+              icon={<Plus className="h-3.5 w-3.5" />}
+            >
+              Asset Type
+            </Button>
             <input
               type="date"
+              aria-label="Depreciation period date"
               value={depPeriod}
               onChange={e => setDepPeriod(e.target.value)}
-              className="bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded-md px-2.5 py-1.5 text-xs"
+              className="app-input w-auto"
             />
-            <button
+            <Button
+              variant="primary"
+              size="sm"
               onClick={handleRunDepreciation}
-              disabled={busy || loading}
-              className="btn btn-primary text-xs disabled:opacity-50"
+              loading={busy}
+              loadingLabel="Posting…"
+              disabled={loading}
+              icon={<PlayCircle className="h-3.5 w-3.5" />}
             >
-              {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <PlayCircle className="w-4 h-4" />}
               Run Depreciation
-            </button>
-          </div>
-        </div>
-      </div>
+            </Button>
+          </>
+        }
+      />
 
       {error && (
-        <div className="flex items-center gap-2 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs">
-          <AlertTriangle className="w-4 h-4 shrink-0" />
-          <span>{error}</span>
-        </div>
+        <InlineAlert tone="error" onDismiss={() => setError(null)}>
+          {error}
+        </InlineAlert>
       )}
 
       {showTypeForm && (
-        <form
-          onSubmit={handleCreateType}
-          className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs"
-        >
-          <label className="space-y-1">
-            <span className="font-semibold text-slate-600 dark:text-slate-300">Asset type name</span>
-            <input
-              value={typeName}
-              onChange={e => setTypeName(e.target.value)}
-              required
-              className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5"
-            />
+        <form onSubmit={handleCreateType} className="surface grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
+          <label className="block">
+            <span className="app-label">Asset type name</span>
+            <input value={typeName} onChange={e => setTypeName(e.target.value)} required className="app-input" />
           </label>
-          <label className="space-y-1">
-            <span className="font-semibold text-slate-600 dark:text-slate-300">Method</span>
-            <select
-              value={typeMethod}
-              onChange={e => setTypeMethod(e.target.value as any)}
-              className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5"
-            >
+          <label className="block">
+            <span className="app-label">Method</span>
+            <select value={typeMethod} onChange={e => setTypeMethod(e.target.value as any)} className="app-input">
               <option value="straight_line">Straight line</option>
               <option value="declining_balance">Declining balance</option>
             </select>
           </label>
-          <label className="space-y-1">
-            <span className="font-semibold text-slate-600 dark:text-slate-300">Useful life (years)</span>
-            <input
-              type="number"
-              min="1"
-              step="0.5"
-              value={typeLife}
-              onChange={e => setTypeLife(e.target.value)}
-              className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5"
-            />
+          <label className="block">
+            <span className="app-label">Useful life (years)</span>
+            <input type="number" min="1" step="0.5" value={typeLife} onChange={e => setTypeLife(e.target.value)} className="app-input app-input-mono" />
           </label>
-          <label className="space-y-1">
-            <span className="font-semibold text-slate-600 dark:text-slate-300">Asset account</span>
-            <select
-              value={typeAssetAcc}
-              onChange={e => setTypeAssetAcc(e.target.value)}
-              className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5"
-            >
+          <label className="block">
+            <span className="app-label">Asset account</span>
+            <select value={typeAssetAcc} onChange={e => setTypeAssetAcc(e.target.value)} className="app-input">
               <option value="">(default 1500)</option>
               {activeAccounts.map(a => (
                 <option key={a.id} value={a.id}>
@@ -263,13 +252,9 @@ export const FixedAssetsView: React.FC = () => {
               ))}
             </select>
           </label>
-          <label className="space-y-1">
-            <span className="font-semibold text-slate-600 dark:text-slate-300">Accumulated depreciation account</span>
-            <select
-              value={typeAccumAcc}
-              onChange={e => setTypeAccumAcc(e.target.value)}
-              className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5"
-            >
+          <label className="block">
+            <span className="app-label">Accumulated depreciation account</span>
+            <select value={typeAccumAcc} onChange={e => setTypeAccumAcc(e.target.value)} className="app-input">
               <option value="">(default 1590)</option>
               {activeAccounts.map(a => (
                 <option key={a.id} value={a.id}>
@@ -278,13 +263,9 @@ export const FixedAssetsView: React.FC = () => {
               ))}
             </select>
           </label>
-          <label className="space-y-1">
-            <span className="font-semibold text-slate-600 dark:text-slate-300">Depreciation expense account</span>
-            <select
-              value={typeExpenseAcc}
-              onChange={e => setTypeExpenseAcc(e.target.value)}
-              className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5"
-            >
+          <label className="block">
+            <span className="app-label">Depreciation expense account</span>
+            <select value={typeExpenseAcc} onChange={e => setTypeExpenseAcc(e.target.value)} className="app-input">
               <option value="">(default 6300)</option>
               {activeAccounts.map(a => (
                 <option key={a.id} value={a.id}>
@@ -294,54 +275,50 @@ export const FixedAssetsView: React.FC = () => {
             </select>
           </label>
           <div className="flex items-end">
-            <button type="submit" disabled={busy} className="btn btn-primary w-full disabled:opacity-50">
+            <Button type="submit" variant="primary" loading={busy} loadingLabel="Saving…" className="w-full">
               Save Asset Type
-            </button>
+            </Button>
           </div>
         </form>
       )}
 
       {/* Roll-forward KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
-          <div className="text-2xs uppercase font-bold text-slate-500">Total Cost</div>
-          <div className="text-lg font-black tabular-nums font-mono text-slate-900 dark:text-white mt-1">
-            {formatCurrency(Number(rollForward?.totalCost ?? 0), currency)}
-          </div>
-        </div>
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
-          <div className="text-2xs uppercase font-bold text-slate-500">Accumulated Depreciation</div>
-          <div className="text-lg font-black tabular-nums font-mono text-amber-700 dark:text-amber-400 mt-1">
-            {formatCurrency(Number(rollForward?.totalAccumulatedDepreciation ?? 0), currency)}
-          </div>
-        </div>
-        <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-800 rounded-xl p-4">
-          <div className="text-2xs uppercase font-bold text-emerald-800 dark:text-emerald-300">Net Book Value</div>
-          <div className="text-lg font-black tabular-nums font-mono text-emerald-900 dark:text-emerald-200 mt-1">
-            {formatCurrency(Number(rollForward?.totalNetBookValue ?? 0), currency)}
-          </div>
-        </div>
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
-          <div className="text-2xs uppercase font-bold text-slate-500">Active / Disposed</div>
-          <div className="text-lg font-black tabular-nums font-mono text-slate-900 dark:text-white mt-1">
-            {rollForward?.activeCount ?? 0} / {rollForward?.disposedCount ?? 0}
-          </div>
-        </div>
+      <div className="kpi-strip">
+        <MetricTile
+          compact
+          label="Total Cost"
+          value={formatCurrency(Number(rollForward?.totalCost ?? 0), currency)}
+          tone="blue"
+          icon={<Layers className="h-4 w-4" />}
+        />
+        <MetricTile
+          compact
+          label="Accumulated Depreciation"
+          value={formatCurrency(Number(rollForward?.totalAccumulatedDepreciation ?? 0), currency)}
+          tone="amber"
+          icon={<TrendingDown className="h-4 w-4" />}
+        />
+        <MetricTile
+          compact
+          label="Net Book Value"
+          value={formatCurrency(Number(rollForward?.totalNetBookValue ?? 0), currency)}
+          tone="emerald"
+          icon={<CheckCircle2 className="h-4 w-4" />}
+        />
+        <MetricTile
+          compact
+          label="Active / Disposed"
+          value={`${rollForward?.activeCount ?? 0} / ${rollForward?.disposedCount ?? 0}`}
+          tone="neutral"
+          icon={<Archive className="h-4 w-4" />}
+        />
       </div>
 
       {/* Register asset */}
-      <form
-        onSubmit={handleRegister}
-        className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs"
-      >
-        <label className="space-y-1">
-          <span className="font-semibold text-slate-600 dark:text-slate-300">Asset type</span>
-          <select
-            value={assetTypeId}
-            onChange={e => setAssetTypeId(e.target.value)}
-            required
-            className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5"
-          >
+      <form onSubmit={handleRegister} className="surface grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
+        <label className="block">
+          <span className="app-label">Asset type</span>
+          <select value={assetTypeId} onChange={e => setAssetTypeId(e.target.value)} required className="app-input">
             {types.length === 0 && <option value="">(create an asset type first)</option>}
             {types.map(t => (
               <option key={t.id} value={t.id}>
@@ -350,131 +327,92 @@ export const FixedAssetsView: React.FC = () => {
             ))}
           </select>
         </label>
-        <label className="space-y-1">
-          <span className="font-semibold text-slate-600 dark:text-slate-300">Asset number</span>
-          <input
-            value={assetNumber}
-            onChange={e => setAssetNumber(e.target.value)}
-            required
-            className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5"
-          />
+        <label className="block">
+          <span className="app-label">Asset number</span>
+          <input value={assetNumber} onChange={e => setAssetNumber(e.target.value)} required className="app-input app-input-mono" />
         </label>
-        <label className="space-y-1">
-          <span className="font-semibold text-slate-600 dark:text-slate-300">Name</span>
-          <input
-            value={assetName}
-            onChange={e => setAssetName(e.target.value)}
-            required
-            className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5"
-          />
+        <label className="block">
+          <span className="app-label">Name</span>
+          <input value={assetName} onChange={e => setAssetName(e.target.value)} required className="app-input" />
         </label>
-        <label className="space-y-1">
-          <span className="font-semibold text-slate-600 dark:text-slate-300">Purchase date</span>
-          <input
-            type="date"
-            value={purchaseDate}
-            onChange={e => setPurchaseDate(e.target.value)}
-            className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5"
-          />
+        <label className="block">
+          <span className="app-label">Purchase date</span>
+          <input type="date" value={purchaseDate} onChange={e => setPurchaseDate(e.target.value)} className="app-input" />
         </label>
-        <label className="space-y-1">
-          <span className="font-semibold text-slate-600 dark:text-slate-300">Purchase price</span>
-          <input
-            type="number"
-            min="0"
-            step="0.01"
-            value={purchasePrice}
-            onChange={e => setPurchasePrice(e.target.value)}
-            required
-            className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5"
-          />
+        <label className="block">
+          <span className="app-label">Purchase price</span>
+          <input type="number" min="0" step="0.01" value={purchasePrice} onChange={e => setPurchasePrice(e.target.value)} required className="app-input app-input-mono" />
         </label>
-        <label className="space-y-1">
-          <span className="font-semibold text-slate-600 dark:text-slate-300">Salvage value</span>
-          <input
-            type="number"
-            min="0"
-            step="0.01"
-            value={salvageValue}
-            onChange={e => setSalvageValue(e.target.value)}
-            className="w-full bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5"
-          />
+        <label className="block">
+          <span className="app-label">Salvage value</span>
+          <input type="number" min="0" step="0.01" value={salvageValue} onChange={e => setSalvageValue(e.target.value)} className="app-input app-input-mono" />
         </label>
         <div className="flex items-end lg:col-span-3">
-          <button
-            type="submit"
-            disabled={busy || types.length === 0}
-            className="btn btn-primary disabled:opacity-50"
-          >
-            <Plus className="w-4 h-4" /> Register Asset
-          </button>
+          <Button type="submit" variant="primary" disabled={types.length === 0} loading={busy} loadingLabel="Registering…" icon={<Plus className="h-3.5 w-3.5" />}>
+            Register Asset
+          </Button>
         </div>
       </form>
 
       {/* Assets table */}
-      {loading ? (
-        <div className="p-10 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-center gap-2 text-xs text-slate-500">
-          <Loader2 className="w-4 h-4 animate-spin" /> Loading fixed assets…
-        </div>
-      ) : assets.length === 0 ? (
-        <div className="p-10 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col items-center gap-2 text-xs text-slate-500">
-          <Archive className="w-6 h-6" />
-          <span>No fixed assets registered yet.</span>
-        </div>
-      ) : (
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 text-2xs uppercase font-bold text-slate-500 border-b border-slate-200 dark:border-slate-800">
-              <tr>
-                <th className="px-4 py-2.5">Number</th>
-                <th className="px-4 py-2.5">Name</th>
-                <th className="px-4 py-2.5">Type</th>
-                <th className="px-4 py-2.5 text-right">Cost</th>
-                <th className="px-4 py-2.5 text-right">Accum. Dep.</th>
-                <th className="px-4 py-2.5 text-right">NBV</th>
-                <th className="px-4 py-2.5">Status</th>
-                <th className="px-4 py-2.5"></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {assets.map(a => (
-                <tr key={a.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                  <td className="px-4 py-2 font-mono font-bold">{a.asset_number}</td>
-                  <td className="px-4 py-2">{a.name}</td>
-                  <td className="px-4 py-2 text-slate-500">{a.asset_type_name}</td>
-                  <td className="px-4 py-2 text-right tabular-nums font-mono">{formatCurrency(Number(a.purchase_price), currency)}</td>
-                  <td className="px-4 py-2 text-right tabular-nums font-mono text-amber-700 dark:text-amber-400">
-                    {formatCurrency(Number(a.accumulated_depreciation), currency)}
-                  </td>
-                  <td className="px-4 py-2 text-right tabular-nums font-mono">{formatCurrency(Number(a.net_book_value), currency)}</td>
-                  <td className="px-4 py-2">
-                    {a.status === 'disposed' ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-2xs font-bold text-slate-500">
-                        <CheckCircle2 className="w-3 h-3" /> Disposed
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-900/40 px-2 py-0.5 text-2xs font-bold text-emerald-700 dark:text-emerald-300">
-                        Active
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-2 text-right">
-                    {a.status === 'registered' && (
-                      <button
-                        onClick={() => handleDispose(a)}
-                        disabled={busy}
-                        className="text-2xs font-semibold text-rose-600 hover:text-rose-500 disabled:opacity-50"
-                      >
-                        Dispose
-                      </button>
-                    )}
-                  </td>
+      <div className="register-shell">
+        {loading ? (
+          <LoadingState label="Loading fixed assets…" />
+        ) : assets.length === 0 ? (
+          <EmptyState
+            title="No fixed assets registered yet"
+            description="Create an asset type and register capitalised equipment to track depreciation."
+            icon={<Archive className="h-5 w-5" />}
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Number</th>
+                  <th>Name</th>
+                  <th>Type</th>
+                  <th className="numeric-cell">Cost</th>
+                  <th className="numeric-cell">Accum. Dep.</th>
+                  <th className="numeric-cell">NBV</th>
+                  <th>Status</th>
+                  <th className="text-right">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              </thead>
+              <tbody>
+                {assets.map(a => (
+                  <tr key={a.id}>
+                    <td className="font-mono font-bold">{a.asset_number}</td>
+                    <td className="font-medium">{a.name}</td>
+                    <td className="text-slate-500 dark:text-slate-400">{a.asset_type_name}</td>
+                    <td className="numeric-cell font-mono">{formatCurrency(Number(a.purchase_price), currency)}</td>
+                    <td className="numeric-cell font-mono text-amber-700 dark:text-amber-400">
+                      {formatCurrency(Number(a.accumulated_depreciation), currency)}
+                    </td>
+                    <td className="numeric-cell font-mono font-semibold">{formatCurrency(Number(a.net_book_value), currency)}</td>
+                    <td>
+                      {a.status === 'disposed' ? (
+                        <StatusBadge tone="neutral" icon={<CheckCircle2 className="h-3 w-3" />}>
+                          Disposed
+                        </StatusBadge>
+                      ) : (
+                        <StatusBadge tone="success">Active</StatusBadge>
+                      )}
+                    </td>
+                    <td className="text-right">
+                      {a.status === 'registered' && (
+                        <Button variant="danger" size="sm" onClick={() => handleDispose(a)} disabled={busy}>
+                          Dispose
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </PageShell>
   );
 };

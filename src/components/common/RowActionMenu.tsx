@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import type { AdvancedActionDefinition, ResolvedAdvancedAction } from '../../actions/types';
 import { evaluateAction } from '../../actions/evaluateActions';
 import { AdvancedActionsMenu } from '../actions/AdvancedActionsMenu';

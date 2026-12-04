@@ -59,7 +59,13 @@ import {
   writeOffInvoiceBalance,
   toggleInvoiceDispute,
 } from '../services/salesService.ts';
-import { checkCustomerAccess } from '../services/customerCenterService.ts';
+import {
+  checkCustomerAccess,
+  createDepartment,
+  getSchoolConsolidated,
+  getSchoolConsolidatedStatement,
+  listDepartments,
+} from '../services/customerCenterService.ts';
 import {
   listFxRevaluationRuns,
   postFxRevaluation,
@@ -304,6 +310,62 @@ export function createSalesRouter(db: ServerDatabase): Router {
     }
   });
 
+  router.get('/customers/:id/departments', requirePermission('customers:consolidated'), async (req: Request, res: Response) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid customer id' });
+      const departments = await db.withCompanyDb(req.auth!.companyId, tx =>
+        listDepartments(tx, req.auth!.companyId, id)
+      );
+      return res.json({ departments });
+    } catch (err) {
+      return handleSalesError(res, err);
+    }
+  });
+
+  router.post('/customers/:id/departments', requirePermission('customers:manage_departments'), async (req: Request, res: Response) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid customer id' });
+      const body = req.body || {};
+      const department = await db.withCompanyDb(req.auth!.companyId, tx =>
+        createDepartment(tx, req.auth!.companyId, toActor(req), id, body)
+      );
+      return res.status(201).json({ department });
+    } catch (err) {
+      return handleSalesError(res, err);
+    }
+  });
+
+  router.get('/customers/:id/consolidated', requirePermission('customers:consolidated'), async (req: Request, res: Response) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid customer id' });
+      const asOfDate = req.query.asOfDate ? String(req.query.asOfDate) : new Date().toISOString().slice(0, 10);
+      const consolidated = await db.withCompanyDb(req.auth!.companyId, tx =>
+        getSchoolConsolidated(tx, req.auth!.companyId, id, asOfDate)
+      );
+      return res.json({ consolidated });
+    } catch (err) {
+      return handleSalesError(res, err);
+    }
+  });
+
+  router.get('/customers/:id/consolidated-statement', requirePermission('customers:consolidated'), async (req: Request, res: Response) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid customer id' });
+      const periodStart = req.query.periodStart ? String(req.query.periodStart) : `${new Date().getFullYear()}-01-01`;
+      const periodEnd = req.query.periodEnd ? String(req.query.periodEnd) : new Date().toISOString().slice(0, 10);
+      const statement = await db.withCompanyDb(req.auth!.companyId, tx =>
+        getSchoolConsolidatedStatement(tx, req.auth!.companyId, toActor(req), id, periodStart, periodEnd)
+      );
+      return res.json({ statement });
+    } catch (err) {
+      return handleSalesError(res, err);
+    }
+  });
+
   router.get('/reseller-permits', requirePermission('customers:read'), async (req: Request, res: Response) => {
     try {
       const customerId = req.query.customerId ? Number(req.query.customerId) : undefined;
@@ -331,6 +393,8 @@ export function createSalesRouter(db: ServerDatabase): Router {
   router.get('/invoices', requirePermission('invoices:read'), async (req: Request, res: Response) => {
     try {
       const customerId = req.query.customerId ? Number(req.query.customerId) : undefined;
+      const startDate = req.query.startDate ? String(req.query.startDate) : undefined;
+      const endDate = req.query.endDate ? String(req.query.endDate) : undefined;
       const isSalesReceipt =
         req.query.isSalesReceipt === 'true'
           ? true
@@ -338,7 +402,7 @@ export function createSalesRouter(db: ServerDatabase): Router {
           ? false
           : undefined;
       const raw = await db.withCompanyDb(req.auth!.companyId, tx =>
-        listInvoices(tx, req.auth!.companyId, { customerId, isSalesReceipt })
+        listInvoices(tx, req.auth!.companyId, { customerId, isSalesReceipt, startDate, endDate })
       );
       // Include snake_case alias invoice_number for security test backwards compatibility
       const invoices = raw.map(inv => ({ ...inv, invoice_number: inv.invoiceNumber }));

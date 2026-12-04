@@ -1,4 +1,4 @@
-﻿# PRIME ERP — Phase 2A Implementation Report
+# PRIME ERP — Phase 2A Implementation Report
 ## Shared Advanced Actions Infrastructure
 
 **Date:** 2026-11-17  

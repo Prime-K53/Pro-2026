@@ -46,6 +46,14 @@ import {
   getPeriodChecklist,
   setPeriodCloseChecklistPolicy,
 } from '../services/periodCloseService.ts';
+import {
+  createFinancialYear,
+  deleteFinancialYear,
+  getFinancialYearById,
+  listFinancialYears,
+  setCurrentFinancialYear,
+  updateFinancialYear,
+} from '../services/financialYearService.ts';
 
 function toActor(req: Request): ActorContext {
   const auth = req.auth!;
@@ -529,6 +537,126 @@ export function createAccountingRouter(db: ServerDatabase): Router {
         reopenFiscalPeriod(tx, auth.companyId, toActor(req), periodId, String(req.body?.reason || ''))
       );
       return res.json({ companyId: auth.companyId, period });
+    } catch (err) {
+      return handleAccountingError(res, err);
+    }
+  });
+
+  // ============================================================================
+  // FINANCIAL YEARS (MULTI-YEAR SWITCHING & FULL CRUD LIFECYCLE)
+  // ============================================================================
+
+  router.get('/financial-years', requirePermission('periods:read'), async (req: Request, res: Response) => {
+    try {
+      const auth = req.auth!;
+      const financialYears = await db.withCompanyDb(auth.companyId, tx =>
+        listFinancialYears(tx, auth.companyId)
+      );
+      return res.json({ companyId: auth.companyId, financialYears });
+    } catch (err) {
+      return handleAccountingError(res, err);
+    }
+  });
+
+  router.get('/financial-years/:id', requirePermission('periods:read'), async (req: Request, res: Response) => {
+    try {
+      const auth = req.auth!;
+      const fyId = Number(req.params.id);
+      if (!Number.isInteger(fyId) || fyId <= 0) {
+        return res.status(400).json({ error: 'Invalid financial year id' });
+      }
+      const financialYear = await db.withCompanyDb(auth.companyId, tx =>
+        getFinancialYearById(tx, auth.companyId, fyId)
+      );
+      return res.json({ companyId: auth.companyId, financialYear });
+    } catch (err) {
+      return handleAccountingError(res, err);
+    }
+  });
+
+  router.post('/financial-years', requirePermission('periods:close'), async (req: Request, res: Response) => {
+    try {
+      const auth = req.auth!;
+      const body = req.body || {};
+      const financialYear = await db.withCompanyDb(auth.companyId, tx =>
+        createFinancialYear(tx, auth.companyId, toActor(req), {
+          code: String(body.code || ''),
+          label: String(body.label || ''),
+          yearNumber: body.yearNumber !== undefined ? Number(body.yearNumber) : undefined,
+          startDate: String(body.startDate || ''),
+          endDate: String(body.endDate || ''),
+          status: body.status,
+          isCurrent: body.isCurrent !== undefined ? Boolean(body.isCurrent) : undefined,
+          notes: body.notes ?? null,
+          autoCreatePeriods: Boolean(body.autoCreatePeriods),
+        })
+      );
+      return res.status(201).json({ companyId: auth.companyId, financialYear });
+    } catch (err) {
+      return handleAccountingError(res, err);
+    }
+  });
+
+  const handleUpdateFinancialYear = async (req: Request, res: Response) => {
+    try {
+      const auth = req.auth!;
+      const fyId = Number(req.params.id);
+      if (!Number.isInteger(fyId) || fyId <= 0) {
+        return res.status(400).json({ error: 'Invalid financial year id' });
+      }
+      const body = req.body || {};
+      const financialYear = await db.withCompanyDb(auth.companyId, tx =>
+        updateFinancialYear(tx, auth.companyId, toActor(req), fyId, {
+          code: body.code,
+          label: body.label,
+          yearNumber: body.yearNumber !== undefined ? Number(body.yearNumber) : undefined,
+          startDate: body.startDate,
+          endDate: body.endDate,
+          status: body.status,
+          isCurrent: body.isCurrent !== undefined ? Boolean(body.isCurrent) : undefined,
+          notes: body.notes,
+        })
+      );
+      return res.json({ companyId: auth.companyId, financialYear });
+    } catch (err) {
+      return handleAccountingError(res, err);
+    }
+  };
+
+  router.put('/financial-years/:id', requirePermission('periods:close'), handleUpdateFinancialYear);
+  router.patch('/financial-years/:id', requirePermission('periods:close'), handleUpdateFinancialYear);
+
+  router.post(
+    '/financial-years/:id/set-current',
+    requirePermission('periods:close'),
+    async (req: Request, res: Response) => {
+      try {
+        const auth = req.auth!;
+        const fyId = Number(req.params.id);
+        if (!Number.isInteger(fyId) || fyId <= 0) {
+          return res.status(400).json({ error: 'Invalid financial year id' });
+        }
+        const financialYear = await db.withCompanyDb(auth.companyId, tx =>
+          setCurrentFinancialYear(tx, auth.companyId, toActor(req), fyId)
+        );
+        return res.json({ companyId: auth.companyId, financialYear });
+      } catch (err) {
+        return handleAccountingError(res, err);
+      }
+    }
+  );
+
+  router.delete('/financial-years/:id', requirePermission('periods:close'), async (req: Request, res: Response) => {
+    try {
+      const auth = req.auth!;
+      const fyId = Number(req.params.id);
+      if (!Number.isInteger(fyId) || fyId <= 0) {
+        return res.status(400).json({ error: 'Invalid financial year id' });
+      }
+      const result = await db.withCompanyDb(auth.companyId, tx =>
+        deleteFinancialYear(tx, auth.companyId, toActor(req), fyId)
+      );
+      return res.json({ companyId: auth.companyId, ...result });
     } catch (err) {
       return handleAccountingError(res, err);
     }

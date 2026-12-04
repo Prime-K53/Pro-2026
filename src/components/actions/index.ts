@@ -1,1 +1,1 @@
-﻿export { AdvancedActionsMenu } from './AdvancedActionsMenu';
+export { AdvancedActionsMenu } from './AdvancedActionsMenu';

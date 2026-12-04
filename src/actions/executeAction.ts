@@ -1,4 +1,4 @@
-﻿import { createActionIdempotencyKey } from './idempotency';
+import { createActionIdempotencyKey } from './idempotency';
 import { evaluateAction, isActionExecutable } from './evaluateActions';
 import type {
   ActionConfirmation,

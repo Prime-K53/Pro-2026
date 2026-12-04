@@ -51,6 +51,12 @@ import {
 import { InventoryItemDrawer } from '../inventory/InventoryItemDrawer';
 import { NewItemModal } from '../modals/NewItemModal';
 import { Button, ModalHeader, ModalShell, PageHeader, PageShell } from '../common/ui';
+import { RecordNumberLink } from '../common/RecordNumberLink';
+import {
+  OPEN_INVENTORY_EVENT,
+  consumePendingInventoryTarget,
+  type GenericRecordOpenTarget,
+} from '../../services/recordNavigation';
 
 type DrawerTabId =
   | 'overview'
@@ -93,6 +99,7 @@ interface InventoryTableProps<TRow extends { id: string | number }> {
   onRowClick: (row: TRow) => void;
   onRowContextMenu: (row: TRow, point: { x: number; y: number }) => void;
   selectedId: string | number | null;
+  highlightedId?: string | number | null;
   notify: (message: string, tone?: 'success' | 'error' | 'warning' | 'info') => void;
   exportName: string;
   exportHeader: string[];
@@ -108,6 +115,7 @@ function InventoryTableInner<TRow extends { id: string | number }>({
   onRowClick,
   onRowContextMenu,
   selectedId,
+  highlightedId = null,
   notify,
   exportName,
   exportHeader,
@@ -171,16 +179,25 @@ function InventoryTableInner<TRow extends { id: string | number }>({
             ) : (
               rows.map((row) => {
                 const isSelected = selection.isSelected(row.id);
+                const isHighlighted = highlightedId != null && String(highlightedId) === String(row.id);
                 return (
                   <tr
                     key={row.id}
+                    data-record-id={`inv-item-${row.id}`}
+                    data-highlighted={isHighlighted ? 'true' : undefined}
                     onClick={() => onRowClick(row)}
                     onContextMenu={(e) => {
                       e.preventDefault();
                       onRowContextMenu(row, { x: e.clientX, y: e.clientY });
                     }}
                     className={`cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-850/50 ${
-                      isSelected ? 'bg-blue-50/70 dark:bg-blue-900/20' : selectedId === row.id ? 'bg-blue-50/70 dark:bg-blue-900/20 ring-1 ring-inset ring-blue-200 dark:ring-blue-800' : ''
+                      isHighlighted
+                        ? 'bg-brand-50/95 dark:bg-brand-900/35 ring-2 ring-inset ring-brand-500/80 dark:ring-brand-400/80'
+                        : isSelected
+                        ? 'bg-blue-50/70 dark:bg-blue-900/20'
+                        : selectedId === row.id
+                        ? 'bg-blue-50/70 dark:bg-blue-900/20 ring-1 ring-inset ring-blue-200 dark:ring-blue-800'
+                        : ''
                     }`}
                   >
                     <td className="px-3 py-3 align-top" onClick={(e) => e.stopPropagation()}>
@@ -244,10 +261,42 @@ export const InventoryView: React.FC = () => {
   const [countItemId, setCountItemId] = useState<string | number | null>(null);
   const [receiveTransferOpen, setReceiveTransferOpen] = useState(false);
   const [selectedItemId, setSelectedItemId] = useState<string | number | null>(null);
+  const [highlightedItemId, setHighlightedItemId] = useState<string | null>(null);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; item: InventoryItem } | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<string>('all');
+
+  const applyInventoryTarget = React.useCallback(
+    (target: GenericRecordOpenTarget) => {
+      const match = inventoryItems.find((item) => {
+        if (target.recordId && String(item.id) === String(target.recordId)) return true;
+        if (target.recordNumber && item.sku.toLowerCase() === target.recordNumber.toLowerCase()) return true;
+        return false;
+      });
+      if (!match) return;
+      setSearchQuery('');
+      setFilterType('all');
+      setSelectedItemId(Number(match.id));
+      setHighlightedItemId(String(match.id));
+      window.setTimeout(() => {
+        const el = document.querySelector(`tr[data-record-id="inv-item-${match.id}"]`);
+        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 80);
+    },
+    [inventoryItems]
+  );
+
+  useEffect(() => {
+    const pending = consumePendingInventoryTarget();
+    if (pending) applyInventoryTarget(pending);
+    const onOpen = (e: Event) => {
+      const detail = (e as CustomEvent<GenericRecordOpenTarget>).detail;
+      if (detail) applyInventoryTarget(detail);
+    };
+    window.addEventListener(OPEN_INVENTORY_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_INVENTORY_EVENT, onOpen);
+  }, [applyInventoryTarget]);
   const [itemToAdjust, setItemToAdjust] = useState<InventoryItem | null>(null);
   const [adjustmentQty, setAdjustmentQty] = useState<number>(0);
   const [adjustmentReason, setAdjustmentReason] = useState('Physical count audit adjustment');
@@ -775,6 +824,7 @@ export const InventoryView: React.FC = () => {
           colSpan={9}
           emptyMessage="No inventory items match the current filter."
           selectedId={selectedItemId}
+          highlightedId={highlightedItemId}
           notify={(m, t) => triggerShortcutNotice(m, t)}
           exportName="inventory-selection.csv"
           exportHeader={['SKU', 'Item', 'Category', 'Selling', 'On Hand', 'Reorder']}
@@ -782,6 +832,7 @@ export const InventoryView: React.FC = () => {
             rows.map((i) => [i.sku, i.name, ITEM_TYPE_LABELS[i.type], i.salesPrice, i.onHand, i.reorderPoint])
           }
           onRowClick={(item) => {
+            setHighlightedItemId(null);
             setSelectedItemId(Number(item.id));
             setDetailItemId(Number(item.id));
           }}
@@ -813,7 +864,13 @@ export const InventoryView: React.FC = () => {
             const usageCost = item.type === 'raw_material' ? getRawUsageUnitCost(item.id) : 0;
             return (
               <>
-                <td className="px-4 py-3 font-bold text-slate-900 dark:text-white whitespace-nowrap">{item.sku}</td>
+                <td className="px-4 py-3 font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                  <RecordNumberLink
+                    number={item.sku}
+                    title={`Inspect catalog item ${item.sku}`}
+                    onClick={() => openDetail(item.id, item.sku, item.name, 'overview', setDetailItemId, setDetailItemLabel, setDetailTab)}
+                  />
+                </td>
                 <td className="px-4 py-3 font-sans">
                   <div className="font-semibold text-slate-900 dark:text-white">{item.name}</div>
                   <div className="text-2xs text-slate-500">{item.description}</div>

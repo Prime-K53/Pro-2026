@@ -25,10 +25,10 @@ function alertTargetView(key: string): string {
   return 'reports';
 }
 
-const SEVERITY_DOT: Record<string, string> = {
-  critical: 'bg-rose-500 dark:bg-rose-400',
-  warning: 'bg-amber-500 dark:bg-amber-400',
-  info: 'bg-blue-500 dark:bg-blue-400',
+const SEVERITY_TILE: Record<string, string> = {
+  critical: 'bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300',
+  warning: 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300',
+  info: 'bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300',
 };
 
 const SEVERITY_ICON: Record<string, React.ElementType> = {
@@ -178,7 +178,7 @@ export const NotificationsBell: React.FC<NotificationsBellProps> = ({ open, onOp
         {alerts &&
           list.map(alert => {
             const SeverityIcon = SEVERITY_ICON[alert.severity] ?? Info;
-            const dotClass = SEVERITY_DOT[alert.severity] ?? SEVERITY_DOT.info;
+            const tileClass = SEVERITY_TILE[alert.severity] ?? SEVERITY_TILE.info;
             return (
               <button
                 key={alert.key}
@@ -188,8 +188,8 @@ export const NotificationsBell: React.FC<NotificationsBellProps> = ({ open, onOp
                 onClick={() => handleSelect(alertTargetView(alert.key))}
                 title={alert.detail ?? alert.title}
               >
-                <span className="relative flex h-4 w-4 shrink-0 items-center justify-center" aria-hidden="true">
-                  <span className={`absolute h-2 w-2 rounded-full ${dotClass}`} />
+                <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${tileClass}`} aria-hidden="true">
+                  <SeverityIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
                 </span>
                 <span className="hdr-menu-item-label min-w-0 flex-1">
                   <span className="block truncate font-semibold">{alert.title}</span>
@@ -200,7 +200,6 @@ export const NotificationsBell: React.FC<NotificationsBellProps> = ({ open, onOp
                 <span className="flex shrink-0 flex-col items-end gap-0.5 text-2xs tabular-nums opacity-80">
                   {typeof alert.count === 'number' && <span>{alert.count} item(s)</span>}
                   {alert.amount && <span className="font-semibold">{formatCurrency(Number(alert.amount), currency)}</span>}
-                  <SeverityIcon className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
                 </span>
               </button>
             );

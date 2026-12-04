@@ -10,5 +10,5 @@ playwright/.cache/
 .env*
 !.env.example
 .data/
-data/
+/data/
 .stage1b-backups/

@@ -1,4 +1,4 @@
-# PHASE 6C — PRODUCTION SECURITY & API RATE LIMITING REPORT
+# PHASE 6C ï¿½ PRODUCTION SECURITY & API RATE LIMITING REPORT
 
 ## 1. Executive summary
 Implemented in-memory rate limiting: strict limiter on /api/auth (30 req/15min per IP) and general limiter on /api (600 req/min per IP). Preserves idempotency and does not block legitimate financial operations at normal volumes. Company isolation and RBAC remain the primary authorization mechanisms.
@@ -21,4 +21,4 @@ Implemented in-memory rate limiting: strict limiter on /api/auth (30 req/15min p
 - Brute-force account lockout not implemented (rate limit covers IP-level only).
 
 ## 6. Final verdict
-PASS WITH CONDITIONS — Basic rate limiting implemented; distributed/advanced protections remain for future hardening.
+PASS WITH CONDITIONS ï¿½ Basic rate limiting implemented; distributed/advanced protections remain for future hardening.

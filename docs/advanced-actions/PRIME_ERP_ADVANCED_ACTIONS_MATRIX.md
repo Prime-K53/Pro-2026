@@ -1,4 +1,4 @@
-﻿# PRIME ERP Advanced Actions Matrix
+# PRIME ERP Advanced Actions Matrix
 
 **Purpose:** Recommended contextual actions by discovered module/record type.  
 **Design principle:** Actions must be **status-aware, permission-aware, transaction-aware**, and must invoke **existing verified backend/service workflows** where available. Actions not backed by verified capabilities are marked `MISSING`, `PARTIAL`, or `UNVERIFIED`.

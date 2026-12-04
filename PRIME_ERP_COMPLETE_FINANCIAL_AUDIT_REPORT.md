@@ -1,4 +1,4 @@
-﻿# PRIME ERP — COMPLETE FINANCIAL SYSTEM, CHART OF ACCOUNTS & ACCOUNTING ENGINE AUDIT
+# PRIME ERP — COMPLETE FINANCIAL SYSTEM, CHART OF ACCOUNTS & ACCOUNTING ENGINE AUDIT
 
 **Audit Type:** Comprehensive Financial Integrity, Accounting Accuracy & Functional Testing  
 **Application:** Prime ERP / Prime Printing ERP  

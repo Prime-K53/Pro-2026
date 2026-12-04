@@ -34,30 +34,61 @@ export interface CashierPerformance {
   totalSales: string;
 }
 
-export async function getSalesTrends(tx: Transaction, companyId: number, period: string): Promise<SalesTrend[]> {
+function buildDateRangeFilter(
+  col: string,
+  startIdx: number,
+  range?: { startDate?: string; endDate?: string }
+): { clause: string; params: unknown[] } {
+  const isoRe = /^\d{4}-\d{2}-\d{2}$/;
+  const clauses: string[] = [];
+  const params: unknown[] = [];
+  let idx = startIdx;
+  if (range?.startDate && isoRe.test(range.startDate)) {
+    clauses.push(`${col} >= $${idx++}::DATE`);
+    params.push(range.startDate);
+  }
+  if (range?.endDate && isoRe.test(range.endDate)) {
+    clauses.push(`${col} <= $${idx++}::DATE`);
+    params.push(range.endDate);
+  }
+  return { clause: clauses.length > 0 ? ` AND ${clauses.join(' AND ')}` : '', params };
+}
+
+export async function getSalesTrends(
+  tx: Transaction,
+  companyId: number,
+  period: string,
+  range?: { startDate?: string; endDate?: string }
+): Promise<SalesTrend[]> {
   const truncMap: Record<string, string> = {
     daily: 'day', weekly: 'week', monthly: 'month', quarterly: 'quarter', yearly: 'year',
   };
   const trunc = truncMap[period] || 'month';
+  const df = buildDateRangeFilter('invoice_date', 3, range);
   const res = await tx.query<any>(
     `SELECT DATE_TRUNC($2, invoice_date)::date AS period,
             COUNT(*)::text AS invoice_count,
             COALESCE(SUM(total), 0)::text AS revenue,
             COALESCE(SUM(total_cost), 0)::text AS cost,
             COALESCE(SUM(total - total_cost), 0)::text AS margin
-     FROM invoices WHERE company_id = $1 AND status NOT IN ('voided', 'draft')
+     FROM invoices WHERE company_id = $1 AND status NOT IN ('voided', 'draft')${df.clause}
      GROUP BY 1 ORDER BY 1`,
-    [companyId, trunc]
+    [companyId, trunc, ...df.params]
   );
   return res.rows.map((r: any) => ({ period: r.period, invoiceCount: Number(r.invoice_count), revenue: r.revenue, cost: r.cost, margin: r.margin }));
 }
 
-export async function getKpiScorecard(tx: Transaction, companyId: number): Promise<KpiScorecard> {
+export async function getKpiScorecard(
+  tx: Transaction,
+  companyId: number,
+  range?: { startDate?: string; endDate?: string }
+): Promise<KpiScorecard> {
+  const df = buildDateRangeFilter('invoice_date', 2, range);
   const [inv, cust, items, receivables, target] = await Promise.all([
-    tx.query<any>(`SELECT COUNT(*)::text AS cnt, COALESCE(SUM(total), 0)::text AS total, COALESCE(SUM(total_cost), 0)::text AS cost FROM invoices WHERE company_id = $1 AND status NOT IN ('voided', 'draft')`, [companyId]),
+    tx.query<any>(`SELECT COUNT(*)::text AS cnt, COALESCE(SUM(total), 0)::text AS total, COALESCE(SUM(total_cost), 0)::text AS cost FROM invoices WHERE company_id = $1 AND status NOT IN ('voided', 'draft')${df.clause}`, [companyId, ...df.params]),
     tx.query<any>(`SELECT COUNT(*)::text AS cnt FROM customers WHERE company_id = $1 AND is_active = TRUE`, [companyId]),
     tx.query<any>(`SELECT COUNT(*)::text AS cnt FROM inventory_items WHERE company_id = $1 AND is_active = TRUE`, [companyId]),
-    tx.query<any>(`SELECT COALESCE(SUM(balance_due), 0)::text AS total FROM invoices WHERE company_id = $1 AND balance_due > 0`, [companyId]),
+    tx.query<any>(`SELECT COALESCE(SUM(balance_due), 0)::text AS total FROM invoices WHERE company_id = $1 AND balance_due > 0${df.clause}`, [companyId, ...df.params]),
     tx.query<any>(`SELECT target_value::text AS target FROM bi_kpi_targets WHERE company_id = $1 AND kpi_key = 'revenue' ORDER BY effective_from DESC LIMIT 1`, [companyId]),
   ]);
   const revenue = Number(inv.rows[0].total);
@@ -284,17 +315,19 @@ export async function upsertKpiTarget(
 export async function getRevenueDrilldown(
   tx: Transaction,
   companyId: number,
-  limit = 50
+  limit = 50,
+  range?: { startDate?: string; endDate?: string }
 ): Promise<Array<{ id: number; number: string; customer: string; date: string; total: string; status: string }>> {
+  const df = buildDateRangeFilter('i.invoice_date', 3, range);
   const res = await tx.query<any>(
     `SELECT i.id, i.invoice_number, COALESCE(c.name, '') AS customer_name,
             i.invoice_date::text AS invoice_date, i.total::text, i.status
        FROM invoices i
        LEFT JOIN customers c ON c.company_id = i.company_id AND c.id = i.customer_id
-      WHERE i.company_id = $1 AND i.status NOT IN ('voided', 'draft')
+      WHERE i.company_id = $1 AND i.status NOT IN ('voided', 'draft')${df.clause}
       ORDER BY i.invoice_date DESC, i.id DESC
       LIMIT $2`,
-    [companyId, limit]
+    [companyId, limit, ...df.params]
   );
   return res.rows.map((r: any) => ({
     id: Number(r.id),
@@ -314,14 +347,19 @@ export interface SalesSplit {
   total: string;
 }
 
-export async function getSalesSplit(tx: Transaction, companyId: number): Promise<SalesSplit> {
+export async function getSalesSplit(
+  tx: Transaction,
+  companyId: number,
+  range?: { startDate?: string; endDate?: string }
+): Promise<SalesSplit> {
+  const df = buildDateRangeFilter('invoice_date', 2, range);
   const res = await tx.query<{ settled: string; outstanding: string; total: string }>(
     `SELECT COALESCE(SUM(total) FILTER (WHERE balance_due = 0), 0)::text AS settled,
             COALESCE(SUM(balance_due), 0)::text AS outstanding,
             COALESCE(SUM(total), 0)::text AS total
        FROM invoices
-      WHERE company_id = $1 AND status NOT IN ('voided', 'draft')`,
-    [companyId]
+      WHERE company_id = $1 AND status NOT IN ('voided', 'draft')${df.clause}`,
+    [companyId, ...df.params]
   );
   const r = res.rows[0];
   return { settled: r.settled, outstanding: r.outstanding, total: r.total };

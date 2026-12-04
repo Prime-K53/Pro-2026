@@ -58,4 +58,4 @@ None critical. Automated depreciation not implemented (out of scope).
 Run migration 0016 down: reverts 1590 normal_balance to debit and drops is_contra column.
 
 ## 18. Final implementation verdict
-PASS — COMPLETE
+PASS ï¿½ COMPLETE

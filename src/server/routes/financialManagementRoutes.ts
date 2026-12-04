@@ -193,8 +193,10 @@ export function createFinancialManagementRouter(db: ServerDatabase): Router {
   // Financial Analytics Dashboard Overview
   router.get('/analytics/overview', requirePermission('reports:read'), async (req: Request, res: Response) => {
     try {
+      const startDate = req.query.startDate ? String(req.query.startDate) : undefined;
+      const endDate = req.query.endDate ? String(req.query.endDate) : undefined;
       const overview = await db.withCompanyDb(req.auth!.companyId, tx =>
-        getFinancialAnalyticsDashboard(tx, req.auth!.companyId)
+        getFinancialAnalyticsDashboard(tx, req.auth!.companyId, { startDate, endDate })
       );
       return res.json({ companyId: req.auth!.companyId, overview });
     } catch (err) {

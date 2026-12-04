@@ -1,4 +1,4 @@
-# PHASE 6D — DEPLOYMENT & OPERATIONS RUNBOOK
+# PHASE 6D ï¿½ DEPLOYMENT & OPERATIONS RUNBOOK
 
 ## 1. Production installation
 1. Install Node.js 22+.
@@ -12,7 +12,7 @@
 Required env vars:
 - NODE_ENV=production
 - PORT (default 3000)
-- PMS_PG_DATA_DIR (default .data/pms-pg) — MUST point to a persistent, backed-up directory outside the app source tree for updates.
+- PMS_PG_DATA_DIR (default .data/pms-pg) ï¿½ MUST point to a persistent, backed-up directory outside the app source tree for updates.
 - PMS_ATTACHMENTS_DIR (default .data/attachments)
 - SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY, SUPABASE_JWKS_URL
 - AUTH_SESSION_SECRET (generate a strong random value; do not use fallback)
@@ -61,4 +61,4 @@ Not currently provided. Deployment is Node.js + PGlite file storage on Windows. 
 - Rate limiting is in-memory (single instance).
 
 ## Final verdict
-PASS WITH CONDITIONS — Deployment procedure documented; operator must configure backups and verify restore drill in production environment.
+PASS WITH CONDITIONS ï¿½ Deployment procedure documented; operator must configure backups and verify restore drill in production environment.

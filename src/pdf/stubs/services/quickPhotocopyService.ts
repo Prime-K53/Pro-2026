@@ -1,4 +1,4 @@
-﻿export const isQuickPhotocopyItem = (_item: any) => false;
+export const isQuickPhotocopyItem = (_item: any) => false;
 export const getQuickPhotocopyTotals = (item: any) => ({ lineTotal: 0, totalPages: 0 });
 export const getQuickPhotocopyLineDisplay = (item: any, _currency: string) => ({
   name: item?.desc || '',

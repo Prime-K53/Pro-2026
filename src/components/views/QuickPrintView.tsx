@@ -24,7 +24,7 @@ import {
   Eye,
   Settings,
 } from 'lucide-react';
-import { Button, PageHeader } from '../common/ui';
+import { Button, MetricTile, PageHeader, PageShell, Tabs } from '../common/ui';
 import { computeQuickPrintEstimate } from '../../utils/quickPrintCalc';
 
 const JOB_TYPE_LABELS: Record<QuickPrintJobType, string> = {
@@ -419,107 +419,69 @@ export const QuickPrintView: React.FC = () => {
   const totalSheetsConsumed = quickPrintJobs.reduce((s, j) => s + j.sheetsUsed, 0);
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <PageHeader
-          title="Quick Photocopy, Type & Printing Desk"
-          subtitle="Paper and toner costs are automatically driven from Raw Material unit conversions. Selling price per sheet and the typing rate come from Master Settings Centre → Production & Manufacturing."
-          icon={<Printer className="h-5 w-5" />}
-          actions={
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => openSettingsDestination('production_manufacturing')}
-              icon={<Settings className="h-3.5 w-3.5" />}
-            >
-              Configure Desk Pricing &amp; Production
-            </Button>
-          }
-        />
-      </div>
+    <PageShell>
+      <PageHeader
+        title="Quick Photocopy, Type & Printing Desk"
+        subtitle="Paper and toner costs are automatically driven from Raw Material unit conversions. Selling price per sheet and the typing rate come from Master Settings Centre → Production & Manufacturing."
+        icon={<Printer className="h-5 w-5" />}
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => openSettingsDestination('production_manufacturing')}
+            icon={<Settings className="h-3.5 w-3.5" />}
+          >
+            Configure Desk Pricing &amp; Production
+          </Button>
+        }
+      />
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div>
-            <div className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">
-              Desk Revenue
-            </div>
-            <div className="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 tabular-nums">
-              {formatCurrency(totalRevenue, currency)}
-            </div>
-            <div className="text-2xs text-slate-500 mt-1">
-              {quickPrintJobs.length} completed jobs
-            </div>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-            <Printer className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div>
-            <div className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">
-              Material &amp; Finishing Cost
-            </div>
-            <div className="text-xl font-bold font-mono text-amber-600 dark:text-amber-400 mt-1 tabular-nums">
-              {formatCurrency(totalMaterialAndExtra, currency)}
-            </div>
-            <div className="text-2xs text-slate-500 mt-1">
-              Paper, toner &amp; physical finishing
-            </div>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-            <Layers className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div>
-            <div className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">
-              Real Gross Profit
-            </div>
-            <div className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
-              {formatCurrency(totalRealProfit, currency)}
-            </div>
-            <div className="text-2xs text-slate-500 mt-1 font-mono">
-              {totalRevenue > 0 ? ((totalRealProfit / totalRevenue) * 100).toFixed(1) : '0.0'}% net margin
-            </div>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-            <TrendingUp className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div>
-            <div className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">
-              Sheets Consumed
-            </div>
-            <div className="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 tabular-nums">
-              {totalSheetsConsumed.toLocaleString()}
-            </div>
-            <div className="text-2xs text-slate-500 mt-1 font-mono">
-              ~{(totalSheetsConsumed / 500).toFixed(2)} standard reams
-            </div>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
-            <Calculator className="w-5 h-5" />
-          </div>
-        </div>
+      <div className="kpi-strip">
+        <MetricTile
+          compact
+          label="Desk Revenue"
+          value={formatCurrency(totalRevenue, currency)}
+          hint={`${quickPrintJobs.length} completed jobs`}
+          tone="blue"
+          icon={<Printer className="h-4 w-4" />}
+        />
+        <MetricTile
+          compact
+          label="Material & Finishing Cost"
+          value={formatCurrency(totalMaterialAndExtra, currency)}
+          hint="Paper, toner & physical finishing"
+          tone="amber"
+          icon={<Layers className="h-4 w-4" />}
+        />
+        <MetricTile
+          compact
+          label="Real Gross Profit"
+          value={formatCurrency(totalRealProfit, currency)}
+          hint={`${totalRevenue > 0 ? ((totalRealProfit / totalRevenue) * 100).toFixed(1) : '0.0'}% net margin`}
+          tone="emerald"
+          icon={<TrendingUp className="h-4 w-4" />}
+        />
+        <MetricTile
+          compact
+          label="Sheets Consumed"
+          value={totalSheetsConsumed.toLocaleString()}
+          hint={`~${(totalSheetsConsumed / 500).toFixed(2)} standard reams`}
+          tone="neutral"
+          icon={<Calculator className="h-4 w-4" />}
+        />
       </div>
 
       {/* Job Costing Calculator & Posting Panel */}
       <form
         onSubmit={handleSubmitJob}
-        className="grid grid-cols-1 lg:grid-cols-12 gap-5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5"
+        className="surface grid grid-cols-1 gap-5 p-5 lg:grid-cols-12"
       >
         {/* Left: Production Specs */}
         <div className="lg:col-span-8 space-y-4 text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
-            <div className="flex items-center gap-2 font-bold text-sm text-slate-900 dark:text-white">
-              <Keyboard className="w-4 h-4 text-blue-600" />
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 dark:border-white/10">
+            <div className="flex items-center gap-2 section-title">
+              <Keyboard className="h-4 w-4 text-brand-600 dark:text-brand-400" />
               <span>New Quick Photocopy / Type & Printing Job</span>
             </div>
 
@@ -803,61 +765,49 @@ export const QuickPrintView: React.FC = () => {
             </div>
           </div>
 
-          <button
+          <Button
             type="submit"
-            disabled={submitting || !canInvoice}
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white font-bold text-xs shadow-sm transition-all active:scale-95"
+            variant="primary"
+            disabled={!canInvoice}
+            loading={submitting}
+            loadingLabel="Posting to production…"
+            icon={<CheckCircle2 className="h-4 w-4" />}
+            className="w-full"
           >
-            <CheckCircle2 className="w-4 h-4" />
-            <span>
-              {submitting
-                ? 'Posting to production…'
-                : createInvoice && customerId
-                ? 'Post Job to WIP & Create Invoice'
-                : 'Post Job to WIP & Record Cash Sale'}
-            </span>
-          </button>
+            {createInvoice && customerId
+              ? 'Post Job to WIP & Create Invoice'
+              : 'Post Job to WIP & Record Cash Sale'}
+          </Button>
         </div>
       </form>
 
-      {/* Filter Tabs */}
-      <div className="flex items-center gap-1 p-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl w-fit text-xs">
-        {(
-          [
-            { id: 'all', label: `All Jobs (${quickPrintJobs.length})` },
-            { id: 'quick_photocopy', label: 'Quick Photocopy' },
-            { id: 'type_and_printing', label: 'Type & Printing' },
-            { id: 'general_print', label: 'General Print' },
-          ] as const
-        ).map(tab => (
-          <button
-            key={tab.id}
-            onClick={() => setFilterType(tab.id)}
-            className={`px-3 py-1.5 rounded-lg transition-colors ${
-              filterType === tab.id
-                ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 font-bold'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
       {/* Job History Table */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+      <div className="register-shell">
+        <div className="register-toolbar">
+          <Tabs
+            tabs={[
+              { id: 'all', label: 'All Jobs', badge: quickPrintJobs.length },
+              { id: 'quick_photocopy', label: 'Quick Photocopy' },
+              { id: 'type_and_printing', label: 'Type & Printing' },
+              { id: 'general_print', label: 'General Print' },
+            ]}
+            value={filterType}
+            onChange={setFilterType}
+            ariaLabel="Quick print job type filter"
+          />
+        </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase tracking-wider font-bold text-2xs border-b border-slate-200 dark:border-slate-800">
+          <table className="data-table">
+            <thead>
               <tr>
-                <th className="px-4 py-3">JOB # / DATE</th>
-                <th className="px-4 py-3">SERVICE & DESCRIPTION</th>
-                <th className="px-4 py-3">CUSTOMER</th>
-                <th className="px-4 py-3 text-right">SHEETS / IMP</th>
-                <th className="px-4 py-3 text-right">PAPER + TONER COST</th>
-                <th className="px-4 py-3 text-right">SELLING PRICE</th>
-                <th className="px-4 py-3 text-right">REAL PROFIT</th>
-                <th className="px-4 py-3 text-right">ACTIONS</th>
+                <th>JOB # / DATE</th>
+                <th>SERVICE &amp; DESCRIPTION</th>
+                <th>CUSTOMER</th>
+                <th className="numeric-cell">SHEETS / IMP</th>
+                <th className="numeric-cell">PAPER + TONER COST</th>
+                <th className="numeric-cell">SELLING PRICE</th>
+                <th className="numeric-cell">REAL PROFIT</th>
+                <th className="text-right">ACTIONS</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono">
@@ -932,6 +882,6 @@ export const QuickPrintView: React.FC = () => {
           </table>
         </div>
       </div>
-    </div>
+    </PageShell>
   );
 };

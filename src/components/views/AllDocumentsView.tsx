@@ -38,9 +38,22 @@ import {
   X,
   ShieldCheck,
 } from 'lucide-react';
-import { PageHeader } from '../common/ui';
+import {
+  Button,
+  EmptyState,
+  InlineAlert,
+  LoadingState,
+  MetricTile,
+  PageHeader,
+  PageShell,
+  StatusBadge,
+  Tabs,
+  type Tone,
+} from '../common/ui';
 import { appDialog } from '../../design-system';
 import { SecureUploadModal } from '../modals/SecureUploadModal';
+import { RecordNumberLink } from '../common/RecordNumberLink';
+import { navigateByRecordReference } from '../../services/recordNavigation';
 
 const KIND_LABELS: Record<DocumentPreviewKind, string> = {
   invoice: 'Invoice',
@@ -57,21 +70,21 @@ const KIND_LABELS: Record<DocumentPreviewKind, string> = {
   attachment: 'Uploaded File',
 };
 
-function getStatusColorClass(status: string): string {
+function getStatusTone(status: string): Tone {
   const s = (status || '').toLowerCase();
   if (s === 'paid' || s === 'completed' || s === 'active' || s === 'posted' || s === 'stored') {
-    return 'text-emerald-700 dark:text-emerald-400';
+    return 'success';
   }
   if (s === 'invoiced' || s === 'sent') {
-    return 'text-blue-700 dark:text-blue-400';
+    return 'info';
   }
   if (s === 'partial' || s === 'pending' || s === 'pending_invoice' || s === 'printing' || s === 'queued') {
-    return 'text-amber-700 dark:text-amber-400';
+    return 'warning';
   }
   if (s === 'voided' || s === 'cancelled' || s === 'overdue' || s === 'rejected') {
-    return 'text-rose-700 dark:text-rose-400';
+    return 'danger';
   }
-  return 'text-slate-600 dark:text-slate-400';
+  return 'neutral';
 }
 
 function formatStatusLabel(status: string): string {
@@ -95,6 +108,7 @@ export const AllDocumentsView: React.FC = () => {
     linkExamPapersInvoice,
     linkQuickPrintInvoice,
     getInvoiceById,
+    setCurrentView,
     triggerShortcutNotice,
   } = useAccounting();
   const { activeCompany, hasPermission, authenticated, permissions } = useAuth();
@@ -824,277 +838,246 @@ export const AllDocumentsView: React.FC = () => {
     }
   };
 
-  const categoryTabs: Array<{ id: 'all' | UnifiedDocumentCategory; label: string; count: number }> = [
-    { id: 'all', label: 'All Documents', count: counts.all },
-    { id: 'sales', label: 'Invoices & Receipts', count: counts.sales },
-    { id: 'quotes', label: 'Quotations & Estimates', count: counts.quotes },
-    { id: 'contracts_exams', label: 'Contracts & Exams', count: counts.contracts_exams },
+  const categoryTabs: Array<{ id: 'all' | UnifiedDocumentCategory; label: string; badge: number }> = [
+    { id: 'all', label: 'All Documents', badge: counts.all },
+    { id: 'sales', label: 'Invoices & Receipts', badge: counts.sales },
+    { id: 'quotes', label: 'Quotations & Estimates', badge: counts.quotes },
+    { id: 'contracts_exams', label: 'Contracts & Exams', badge: counts.contracts_exams },
     ...(canReadBills
-      ? [{ id: 'purchasing' as const, label: 'Bills & Purchasing', count: counts.purchasing }]
+      ? [{ id: 'purchasing' as const, label: 'Bills & Purchasing', badge: counts.purchasing }]
       : []),
-    { id: 'files', label: 'Uploaded Files', count: counts.files },
+    { id: 'files', label: 'Uploaded Files', badge: counts.files },
   ];
 
-  const cellPad = tableDensity === 'compact' ? 'px-4 py-2' : 'px-4 py-3';
+  const densityPad = tableDensity === 'compact' ? 'py-1.5' : '';
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
+    <PageShell>
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <PageHeader
-          title="All Documents & File Vault"
-          subtitle="Unified repository of Invoices, Sales Receipts, Estimates, School Contracts, Examination Sheets, Vendor Bills, and Uploaded Files."
-          icon={<FileText className="h-5 w-5" />}
-        />
-
-        {canWriteAttachments && (
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setIsSecureUploadOpen(true)}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xs hover:bg-slate-50 dark:hover:bg-slate-700"
-            >
-              <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              <span>Secure Upload</span>
-            </button>
-            <button
-              onClick={() => setIsUploadOpen(true)}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-xs"
-            >
-              <Upload className="w-4 h-4" />
-              <span>Upload & Attach Document</span>
-            </button>
-          </div>
-        )}
-      </div>
+      <PageHeader
+        title="All Documents & File Vault"
+        subtitle="Unified repository of Invoices, Sales Receipts, Estimates, School Contracts, Examination Sheets, Vendor Bills, and Uploaded Files."
+        icon={<FileText className="h-5 w-5" />}
+        actions={
+          canWriteAttachments ? (
+            <>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setIsSecureUploadOpen(true)}
+                icon={<ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />}
+              >
+                Secure Upload
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => setIsUploadOpen(true)}
+                icon={<Upload className="h-3.5 w-3.5" />}
+              >
+                Upload &amp; Attach Document
+              </Button>
+            </>
+          ) : undefined
+        }
+      />
 
       {errorMsg && (
-        <div
-          role="alert"
-          className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs flex items-center justify-between"
-        >
-          <span className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4" />
-            <span>{errorMsg}</span>
-          </span>
-          <button onClick={() => setErrorMsg(null)} className="underline font-semibold">
-            Dismiss
-          </button>
-        </div>
+        <InlineAlert tone="error" onDismiss={() => setErrorMsg(null)}>
+          {errorMsg}
+        </InlineAlert>
       )}
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div>
-            <div className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">
-              Total Indexed Documents
-            </div>
-            <div className="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 tabular-nums">
-              {counts.all}
-            </div>
-            <div className="text-2xs text-slate-500 mt-1">Company-isolated ledger & vault</div>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-            <FolderOpen className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div>
-            <div className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">
-              Invoices & Receipts Value
-            </div>
-            <div className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
-              {formatCurrency(salesTotalValue, currency)}
-            </div>
-            <div className="text-2xs text-slate-500 mt-1 font-mono">
-              {counts.sales} commercial documents
-            </div>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-            <FileText className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div>
-            <div className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">
-              Contracts & Exam Sheets
-            </div>
-            <div className="text-xl font-bold font-mono text-indigo-600 dark:text-indigo-400 mt-1 tabular-nums">
-              {contractsAndExamsCount}
-            </div>
-            <div className="text-2xs text-slate-500 mt-1">
-              Ready for preview & invoicing
-            </div>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
-            <BookOpen className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div>
-            <div className="text-2xs font-semibold text-slate-500 uppercase tracking-wider">
-              Uploaded Vault Files
-            </div>
-            <div className="text-xl font-bold font-mono text-amber-600 dark:text-amber-400 mt-1 tabular-nums">
-              {vaultFilesCount}
-            </div>
-            <div className="text-2xs text-slate-500 mt-1">
-              PDFs, scans, snapshots & files
-            </div>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-            <Paperclip className="w-5 h-5" />
-          </div>
-        </div>
+      <div className="kpi-strip">
+        <MetricTile
+          compact
+          label="Total Indexed Documents"
+          value={counts.all}
+          hint="Company-isolated ledger & vault"
+          tone="blue"
+          icon={<FolderOpen className="h-4 w-4" />}
+        />
+        <MetricTile
+          compact
+          label="Invoices & Receipts Value"
+          value={formatCurrency(salesTotalValue, currency)}
+          hint={`${counts.sales} commercial documents`}
+          tone="emerald"
+          icon={<FileText className="h-4 w-4" />}
+        />
+        <MetricTile
+          compact
+          label="Contracts & Exam Sheets"
+          value={contractsAndExamsCount}
+          hint="Ready for preview & invoicing"
+          tone="blue"
+          icon={<BookOpen className="h-4 w-4" />}
+        />
+        <MetricTile
+          compact
+          label="Uploaded Vault Files"
+          value={vaultFilesCount}
+          hint="PDFs, scans, snapshots & files"
+          tone="amber"
+          icon={<Paperclip className="h-4 w-4" />}
+        />
       </div>
 
-      {/* Category Tabs, Kind Filter & Search */}
-      <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg text-xs font-semibold">
-          {categoryTabs.map(tab => (
-            <button
-              key={tab.id}
-              onClick={() => setCategoryFilter(tab.id)}
-              className={`px-3 py-1.5 rounded-md transition-colors ${
-                categoryFilter === tab.id
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
+      {/* Unified Documents Register */}
+      <div className="register-shell">
+        <div className="register-toolbar justify-between gap-3">
+          <Tabs
+            tabs={categoryTabs}
+            value={categoryFilter}
+            onChange={setCategoryFilter}
+            ariaLabel="Document categories"
+          />
+
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <select
+              aria-label="Filter by document type"
+              value={kindFilter}
+              onChange={e => setKindFilter(e.target.value as any)}
+              className="app-input w-auto"
             >
-              {tab.label} ({tab.count})
-            </button>
-          ))}
-        </div>
+              <option value="all">All Document Types</option>
+              {Object.entries(KIND_LABELS).map(([k, label]) => {
+                if (!canReadBills && (k === 'bill' || k === 'purchase_order')) return null;
+                return (
+                  <option key={k} value={k}>
+                    {label}
+                  </option>
+                );
+              })}
+            </select>
 
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <select
-            value={kindFilter}
-            onChange={e => setKindFilter(e.target.value as any)}
-            className="bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-900 dark:text-slate-100 outline-none"
-          >
-            <option value="all">All Document Types</option>
-            {Object.entries(KIND_LABELS).map(([k, label]) => {
-              if (!canReadBills && (k === 'bill' || k === 'purchase_order')) return null;
-              return (
-                <option key={k} value={k}>
-                  {label}
-                </option>
-              );
-            })}
-          </select>
-
-          <div className="relative flex-1 sm:w-64">
-            <Search className="w-4 h-4 absolute left-3 top-2 text-slate-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              placeholder="Search doc #, title, school, customer..."
-              className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-850 text-xs text-slate-900 dark:text-slate-100 outline-none"
-            />
+            <div className="relative flex-1 sm:w-64">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+              <input
+                type="text"
+                aria-label="Search documents"
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                placeholder="Search doc #, title, school, customer..."
+                className="app-input pl-8"
+              />
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Unified Documents Table */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
         {loading ? (
-          <div className="py-12 flex items-center justify-center gap-2 text-xs text-slate-500">
-            <Loader2 className="w-4 h-4 animate-spin" /> Loading unified document index...
-          </div>
+          <LoadingState label="Loading unified document index…" />
+        ) : filteredDocuments.length === 0 ? (
+          <EmptyState
+            title="No documents match the current filter"
+            description="Adjust the category tab, document type filter, or search text."
+            icon={<FolderOpen className="h-5 w-5" />}
+          />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase tracking-wider font-bold text-2xs border-b border-slate-200 dark:border-slate-800">
+            <table className="data-table">
+              <thead>
                 <tr>
-                  <th className="px-4 py-3">DOCUMENT #</th>
-                  <th className="px-4 py-3">TYPE</th>
-                  <th className="px-4 py-3">TITLE & REFERENCE</th>
-                  <th className="px-4 py-3">COUNTERPARTY</th>
-                  <th className="px-4 py-3">DATE</th>
-                  <th className="px-4 py-3 text-right">AMOUNT</th>
-                  <th className="px-4 py-3 text-center">STATUS</th>
-                  <th className="px-4 py-3 text-right">ACTIONS</th>
+                  <th>DOCUMENT #</th>
+                  <th>TYPE</th>
+                  <th>TITLE &amp; REFERENCE</th>
+                  <th>COUNTERPARTY</th>
+                  <th>DATE</th>
+                  <th className="numeric-cell">AMOUNT</th>
+                  <th className="text-center">STATUS</th>
+                  <th className="text-right">ACTIONS</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono">
-                {filteredDocuments.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="px-4 py-10 text-center text-slate-500 font-sans">
-                      No documents match the current filter.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredDocuments.map(doc => {
-                    const isBusy = busyId === doc.uid;
-                    return (
-                      <tr key={doc.uid} className="hover:bg-slate-50 dark:hover:bg-slate-850/50">
-                        <td className={`${cellPad} font-bold text-blue-600 dark:text-blue-400 whitespace-nowrap`}>
-                          <button
-                            type="button"
+              <tbody>
+                {filteredDocuments.map(doc => {
+                  const isBusy = busyId === doc.uid;
+                  return (
+                    <tr key={doc.uid}>
+                      <td className={`${densityPad} font-mono font-bold whitespace-nowrap text-brand-700 dark:text-brand-300`}>
+                        <RecordNumberLink
+                          number={doc.documentNumber}
+                          showIcon={doc.kind !== 'attachment'}
+                          title={doc.kind === 'attachment' ? `Preview ${doc.documentNumber}` : `Open list & highlight ${doc.documentNumber}`}
+                          onClick={() => {
+                            if (doc.kind === 'attachment' || doc.kind === 'printing_job') {
+                              void handlePreviewDocument(doc);
+                              return;
+                            }
+                            navigateByRecordReference({
+                              number: doc.documentNumber,
+                              recordId: typeof doc.id === 'number' ? doc.id : undefined,
+                              recordType: doc.kind,
+                              setCurrentView,
+                            });
+                          }}
+                        />
+                      </td>
+                      <td className={`${densityPad} whitespace-nowrap text-slate-600 dark:text-slate-300`}>
+                        {KIND_LABELS[doc.kind]}
+                      </td>
+                      <td className={`${densityPad} max-w-xs`}>
+                        <div className="truncate font-semibold text-slate-900 dark:text-white">
+                          {doc.title}
+                        </div>
+                        {(doc.linkedInvoiceNumber || doc.notes) && (
+                          <div className="truncate text-2xs text-slate-500 dark:text-slate-400">
+                            {doc.linkedInvoiceNumber ? (
+                              <span>
+                                Linked Invoice:{' '}
+                                <RecordNumberLink
+                                  number={doc.linkedInvoiceNumber}
+                                  showIcon
+                                  onClick={() =>
+                                    navigateByRecordReference({
+                                      number: doc.linkedInvoiceNumber,
+                                      recordId: typeof doc.linkedInvoiceId === 'number' ? doc.linkedInvoiceId : undefined,
+                                      recordType: 'invoice',
+                                      setCurrentView,
+                                    })
+                                  }
+                                />
+                              </span>
+                            ) : (
+                              doc.notes
+                            )}
+                          </div>
+                        )}
+                      </td>
+                      <td className={`${densityPad} font-medium text-slate-800 dark:text-slate-200`}>
+                        {doc.counterpartyName}
+                      </td>
+                      <td className={`${densityPad} font-mono whitespace-nowrap tabular-nums text-slate-500 dark:text-slate-400`}>
+                        {doc.documentDate}
+                      </td>
+                      <td className={`${densityPad} numeric-cell font-mono font-bold text-slate-900 dark:text-white`}>
+                        {doc.kind === 'attachment' && doc.fileInfo
+                          ? `${(doc.fileInfo.sizeBytes / 1024).toFixed(1)} KB`
+                          : formatCurrency(doc.amount || 0, currency)}
+                      </td>
+                      <td className={`${densityPad} text-center`}>
+                        <StatusBadge tone={getStatusTone(doc.status)}>
+                          {formatStatusLabel(doc.status)}
+                        </StatusBadge>
+                      </td>
+                      <td className={`${densityPad} text-right whitespace-nowrap`}>
+                        <div className="inline-flex items-center gap-1.5">
+                          <Button
+                            variant="secondary"
+                            size="sm"
                             onClick={() => handlePreviewDocument(doc)}
-                            className="hover:underline text-left"
+                            loading={isBusy}
+                            icon={<Eye className="h-3 w-3 text-brand-600 dark:text-brand-300" />}
                           >
-                            {doc.documentNumber}
-                          </button>
-                        </td>
-                        <td className={`${cellPad} font-sans text-slate-600 dark:text-slate-300 whitespace-nowrap`}>
-                          {KIND_LABELS[doc.kind]}
-                        </td>
-                        <td className={`${cellPad} font-sans max-w-xs`}>
-                          <div className="font-semibold text-slate-900 dark:text-white truncate">
-                            {doc.title}
-                          </div>
-                          {(doc.linkedInvoiceNumber || doc.notes) && (
-                            <div className="text-2xs text-slate-500 truncate">
-                              {doc.linkedInvoiceNumber
-                                ? `Linked Invoice: ${doc.linkedInvoiceNumber}`
-                                : doc.notes}
-                            </div>
-                          )}
-                        </td>
-                        <td className={`${cellPad} font-sans font-medium text-slate-800 dark:text-slate-200`}>
-                          {doc.counterpartyName}
-                        </td>
-                        <td className={`${cellPad} text-slate-500 whitespace-nowrap tabular-nums`}>
-                          {doc.documentDate}
-                        </td>
-                        <td className={`${cellPad} text-right font-bold tabular-nums text-slate-900 dark:text-white`}>
-                          {doc.kind === 'attachment' && doc.fileInfo
-                            ? `${(doc.fileInfo.sizeBytes / 1024).toFixed(1)} KB`
-                            : formatCurrency(doc.amount || 0, currency)}
-                        </td>
-                        <td className={`${cellPad} text-center font-sans text-2xs font-semibold`}>
-                          <span className={getStatusColorClass(doc.status)}>
-                            {formatStatusLabel(doc.status)}
-                          </span>
-                        </td>
-                        <td className={`${cellPad} text-right font-sans whitespace-nowrap`}>
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => handlePreviewDocument(doc)}
-                              disabled={isBusy}
-                              className="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-2xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1"
-                            >
-                              {isBusy ? (
-                                <Loader2 className="w-3 h-3 animate-spin" />
-                              ) : (
-                                <Eye className="w-3 h-3 text-blue-600" />
-                              )}
-                              <span>Preview</span>
-                            </button>
+                            Preview
+                          </Button>
 
-                            {renderDocActions(doc)}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
+                          {renderDocActions(doc)}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -1219,6 +1202,6 @@ export const AllDocumentsView: React.FC = () => {
           await loadDocuments();
         }}
       />
-    </div>
+    </PageShell>
   );
 };

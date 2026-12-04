@@ -3,8 +3,8 @@ import { printingApi, ApiPrintingJob } from '../../services/printingApi';
 import { commercialApi } from '../../services/commercialApi';
 import { useAccounting } from '../../context/AccountingContext';
 import { formatCurrency } from '../../utils/currency';
-import { Loader2, Printer, Wrench, X, TrendingUp } from 'lucide-react';
-import { PageHeader, ModalHeader, ModalShell } from '../common/ui';
+import { Loader2, Printer, RefreshCw, Wrench, X, TrendingUp } from 'lucide-react';
+import { Button, PageHeader, PageShell, ModalHeader, ModalShell } from '../common/ui';
 import { appDialog } from '../../design-system';
 
 /** Preferred left-to-right column order; any other statuses append in alpha order. */
@@ -118,20 +118,26 @@ export const ProductionScheduleView: React.FC = () => {
   }, [jobs]);
 
   return (
-    <div className="p-6 space-y-5 max-w-[1600px] mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageHeader
-          title="Production Schedule"
-          subtitle={`${jobs.length} job(s) across ${columns.length} stage(s). Select a job to see its live profitability.`}
-          icon={<Printer className="h-5 w-5" />}
-        />
-        <button onClick={load} className="btn btn-secondary text-xs" disabled={loading}>
-          {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />}
-          Refresh
-        </button>
-      </div>
+    <PageShell>
+      <PageHeader
+        title="Production Schedule"
+        subtitle={`${jobs.length} job(s) across ${columns.length} stage(s). Select a job to see its live profitability.`}
+        icon={<Printer className="h-5 w-5" />}
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={load}
+            loading={loading}
+            loadingLabel="Refreshing…"
+            icon={<RefreshCw className="h-3.5 w-3.5" />}
+          >
+            Refresh
+          </Button>
+        }
+      />
 
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-3">
+      <div className="surface p-3">
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1"><Wrench className="w-3.5 h-3.5" />Machine Ops</span>
           <button
@@ -533,7 +539,7 @@ export const ProductionScheduleView: React.FC = () => {
             </div>
         </ModalShell>
       )}
-    </div>
+    </PageShell>
   );
 };
 

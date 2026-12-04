@@ -61,6 +61,13 @@ import {
   BookOpen,
   Layers,
 } from 'lucide-react';
+import { RecordNumberLink } from '../common/RecordNumberLink';
+import {
+  OPEN_JOURNAL_EVENT,
+  consumePendingJournalTarget,
+  navigateByRecordReference,
+  type GenericRecordOpenTarget,
+} from '../../services/recordNavigation';
 
 type CoaTab = 'accounts' | 'journals' | 'opening' | 'periods';
 
@@ -145,8 +152,10 @@ interface JournalLedgerTableProps {
   role: string | null;
   companyId: number | null;
   canWriteJournals: boolean;
+  highlightedId?: number | null;
   isPeriodRestricted: (txnDate: string) => boolean;
   onOpenAccount: (accountId: number) => void;
+  onOpenReference?: (reference: string) => void;
   onReverse: (entry: ApiJournalEntry) => void;
   notify: (message: string, tone?: 'success' | 'error' | 'warning' | 'info') => void;
 }
@@ -291,8 +300,10 @@ function JournalLedgerInner({
   role,
   companyId,
   canWriteJournals,
+  highlightedId = null,
   isPeriodRestricted,
   onOpenAccount,
+  onOpenReference,
   onReverse,
   notify,
 }: JournalLedgerTableProps) {
@@ -498,9 +509,12 @@ function JournalLedgerInner({
                   const ctx = ctxFor(je);
                   const resolved = resolveActions(buildActions(je), ctx);
                   const isSelected = selection.isSelected(je.id);
+                  const isHighlighted = highlightedId === je.id;
                   return (
                     <tr
                       key={je.id}
+                      data-record-id={`journal-${je.id}`}
+                      data-highlighted={isHighlighted ? 'true' : undefined}
                       onClick={() => setDetail(je)}
                       onContextMenu={(e) => {
                         e.preventDefault();
@@ -508,7 +522,13 @@ function JournalLedgerInner({
                       }}
                       className={`cursor-pointer transition-colors ${
                         je.status === 'voided' ? 'bg-slate-50/70 dark:bg-slate-850/40 opacity-75' : ''
-                      } ${isSelected ? 'bg-blue-50 dark:bg-blue-950/40' : 'hover:bg-slate-50 dark:hover:bg-slate-850/50'}`}
+                      } ${
+                        isHighlighted
+                          ? 'bg-brand-50/95 dark:bg-brand-900/35 ring-2 ring-inset ring-brand-500/80 dark:ring-brand-400/80'
+                          : isSelected
+                          ? 'bg-blue-50 dark:bg-blue-950/40'
+                          : 'hover:bg-slate-50 dark:hover:bg-slate-850/50'
+                      }`}
                     >
                       <td className="px-3 py-3 align-top" onClick={(e) => e.stopPropagation()}>
                         <input
@@ -519,7 +539,13 @@ function JournalLedgerInner({
                         />
                       </td>
                       <td className="px-4 py-3 font-mono font-bold text-slate-900 dark:text-white align-top whitespace-nowrap">
-                        <div>{je.entryNumber}</div>
+                        <div>
+                          <RecordNumberLink
+                            number={je.entryNumber}
+                            title={`Inspect journal ${je.entryNumber}`}
+                            onClick={() => setDetail(je)}
+                          />
+                        </div>
                         <div className="text-2xs font-normal text-slate-500">
                           {je.status.toUpperCase()}
                           {je.isAdjusting ? ' · ADJ' : ''}
@@ -527,7 +553,19 @@ function JournalLedgerInner({
                       </td>
                       <td className="px-4 py-3 font-mono text-slate-600 dark:text-slate-300 align-top whitespace-nowrap">
                         <div>{je.txnDate}</div>
-                        {je.reference && <div className="text-2xs text-slate-400">Ref: {je.reference}</div>}
+                        {je.reference && (
+                          <div className="text-2xs text-slate-400">
+                            Ref:{' '}
+                            {onOpenReference ? (
+                              <RecordNumberLink
+                                number={je.reference}
+                                onClick={() => onOpenReference(je.reference || '')}
+                              />
+                            ) : (
+                              je.reference
+                            )}
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3 align-top max-w-xs">
                         <div className="font-semibold text-slate-900 dark:text-white">{je.description || '—'}</div>
@@ -658,7 +696,17 @@ export const JournalLedgerTable: React.FC<JournalLedgerTableProps> = (props) => 
 );
 
 export const ChartOfAccountsView: React.FC = () => {
-  const { companyProfile, setIsJournalEntryOpen, triggerShortcutNotice } = useAccounting();
+  const {
+    companyProfile,
+    setCurrentView,
+    setIsJournalEntryOpen,
+    triggerShortcutNotice,
+    activeFinancialYear,
+    activeFinancialYearId,
+    financialYears,
+    setActiveFinancialYearId,
+    openSettingsDestination,
+  } = useAccounting();
   const { activeCompany, hasPermission, authenticated, permissions } = useAuth();
   const currency = companyProfile.currency || 'K';
 
@@ -674,6 +722,8 @@ export const ChartOfAccountsView: React.FC = () => {
   const [journals, setJournals] = useState<ApiJournalEntry[]>([]);
   const [periods, setPeriods] = useState<ApiFiscalPeriod[]>([]);
   const [selectedAccountId, setSelectedAccountId] = useState<number | null>(null);
+  const [highlightedJournalId, setHighlightedJournalId] = useState<number | null>(null);
+  const pendingJournalTargetRef = React.useRef<GenericRecordOpenTarget | null>(null);
   const [accountRegister, setAccountRegister] = useState<ApiGeneralLedgerReport['accounts'][0] | null>(null);
 
   const [loading, setLoading] = useState(true);
@@ -756,7 +806,58 @@ export const ChartOfAccountsView: React.FC = () => {
     return () => window.removeEventListener(ACCOUNTING_UPDATED_EVENT, handler);
   }, [loadWorkspaceData]);
 
-  // Load GL Register for selected account
+  const applyJournalTarget = useCallback(
+    (target: GenericRecordOpenTarget) => {
+      if (journals.length === 0) {
+        pendingJournalTargetRef.current = target;
+        if (canReadJournals) setActiveTab('journals');
+        return;
+      }
+      const match = journals.find((je) => {
+        if (target.recordId && je.id === target.recordId) return true;
+        if (target.recordNumber && je.entryNumber.toLowerCase() === target.recordNumber.toLowerCase()) return true;
+        return false;
+      });
+      if (!match) return;
+      if (
+        activeFinancialYear &&
+        (match.txnDate < activeFinancialYear.startDate || match.txnDate > activeFinancialYear.endDate)
+      ) {
+        setActiveFinancialYearId('all');
+      }
+      if (canReadJournals) setActiveTab('journals');
+      setHighlightedJournalId(match.id);
+      window.setTimeout(() => {
+        const el = document.querySelector(`tr[data-record-id="journal-${match.id}"]`);
+        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 90);
+    },
+    [journals, canReadJournals, activeFinancialYear, setActiveFinancialYearId]
+  );
+
+  useEffect(() => {
+    const pending = consumePendingJournalTarget() || pendingJournalTargetRef.current;
+    if (pending) {
+      if (journals.length > 0) {
+        pendingJournalTargetRef.current = null;
+        applyJournalTarget(pending);
+      } else {
+        pendingJournalTargetRef.current = pending;
+        if (canReadJournals) setActiveTab('journals');
+      }
+    }
+  }, [journals, canReadJournals, applyJournalTarget]);
+
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const detail = (e as CustomEvent<GenericRecordOpenTarget>).detail;
+      if (detail) applyJournalTarget(detail);
+    };
+    window.addEventListener(OPEN_JOURNAL_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_JOURNAL_EVENT, onOpen);
+  }, [applyJournalTarget]);
+
+  // Load GL Register for selected account scoped to active Financial Year
   useEffect(() => {
     if (!selectedAccountId || activeTab !== 'accounts') {
       setAccountRegister(null);
@@ -766,8 +867,8 @@ export const ChartOfAccountsView: React.FC = () => {
     accountingApi
       .getGeneralLedger({
         accountId: selectedAccountId,
-        startDate: '2026-01-01',
-        endDate: '2099-12-31',
+        startDate: activeFinancialYear ? activeFinancialYear.startDate : '2000-01-01',
+        endDate: activeFinancialYear ? activeFinancialYear.endDate : '2099-12-31',
       })
       .then(rep => {
         if (!cancelled) setAccountRegister(rep.accounts[0] ?? null);
@@ -778,7 +879,14 @@ export const ChartOfAccountsView: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [selectedAccountId, activeTab, journals.length, accounts.length]);
+  }, [
+    selectedAccountId,
+    activeTab,
+    journals.length,
+    accounts.length,
+    activeFinancialYear?.startDate,
+    activeFinancialYear?.endDate,
+  ]);
 
   const filteredAccounts = useMemo(
     () =>
@@ -797,6 +905,13 @@ export const ChartOfAccountsView: React.FC = () => {
   );
 
   const selectedAccount = accounts.find(a => a.id === selectedAccountId) || filteredAccounts[0] || null;
+
+  const yearScopedJournals = useMemo(() => {
+    if (!activeFinancialYear) return journals;
+    return journals.filter(
+      je => je.txnDate >= activeFinancialYear.startDate && je.txnDate <= activeFinancialYear.endDate
+    );
+  }, [journals, activeFinancialYear]);
 
   const openCreateAccountModal = () => {
     setAccountModalMode('create');
@@ -1082,7 +1197,7 @@ export const ChartOfAccountsView: React.FC = () => {
   const coaTabs = [
     { id: 'accounts', label: 'Chart of Accounts', icon: <BookOpen className="h-3.5 w-3.5" />, badge: accounts.length },
     ...(canReadJournals
-      ? [{ id: 'journals', label: 'General Journal', icon: <Layers className="h-3.5 w-3.5" />, badge: journals.length }]
+      ? [{ id: 'journals', label: 'General Journal', icon: <Layers className="h-3.5 w-3.5" />, badge: yearScopedJournals.length }]
       : []),
     ...(canWriteJournals
       ? [{ id: 'opening', label: 'Opening Balances', icon: <Scale className="h-3.5 w-3.5" /> }]
@@ -1294,7 +1409,11 @@ export const ChartOfAccountsView: React.FC = () => {
                               {line.description}
                             </div>
                             <div className="font-mono text-2xs text-slate-400">
-                              {line.txnDate} · {line.entryNumber}
+                              {line.txnDate} ·{' '}
+                              <RecordNumberLink
+                                number={line.entryNumber}
+                                onClick={() => applyJournalTarget({ recordNumber: line.entryNumber })}
+                              />
                               {line.isAdjusting ? ' · ADJ' : ''}
                               {line.voided ? ' · VOID' : ''}
                             </div>
@@ -1326,23 +1445,41 @@ export const ChartOfAccountsView: React.FC = () => {
 
       {/* TAB 2: GENERAL JOURNAL & TRACEABLE REVERSALS */}
       {activeTab === 'journals' && (
-        <JournalLedgerTable
-          journals={journals}
-          currency={currency}
-          authenticated={authenticated}
-          permissions={permissions}
-          role={activeCompany?.role || null}
-          companyId={activeCompany?.id ?? null}
-          canWriteJournals={canWriteJournals}
-          isPeriodRestricted={isPeriodRestricted}
-          onOpenAccount={handleOpenLedgerAccount}
-          onReverse={(entry) => {
-            setReversingEntry(entry);
-            setReversalDate(entry.txnDate);
-            setReversalReason('');
-          }}
-          notify={(msg, tone) => triggerShortcutNotice(msg, tone)}
-        />
+        <div className="space-y-3">
+          {activeFinancialYear && (
+            <div className="surface px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-slate-600 dark:text-slate-300">
+                Showing journal entries for{' '}
+                <strong className="text-slate-900 dark:text-white">{activeFinancialYear.label}</strong>{' '}
+                <span className="font-mono text-2xs text-slate-500">
+                  ({activeFinancialYear.startDate} to {activeFinancialYear.endDate})
+                </span>
+              </span>
+              <Button variant="ghost" size="sm" onClick={() => setActiveFinancialYearId('all')}>
+                Show All Years ({journals.length})
+              </Button>
+            </div>
+          )}
+          <JournalLedgerTable
+            journals={yearScopedJournals}
+            currency={currency}
+            authenticated={authenticated}
+            permissions={permissions}
+            role={activeCompany?.role || null}
+            companyId={activeCompany?.id ?? null}
+            canWriteJournals={canWriteJournals}
+            highlightedId={highlightedJournalId}
+            isPeriodRestricted={isPeriodRestricted}
+            onOpenAccount={handleOpenLedgerAccount}
+            onOpenReference={(ref) => navigateByRecordReference({ number: ref, setCurrentView })}
+            onReverse={(entry) => {
+              setReversingEntry(entry);
+              setReversalDate(entry.txnDate);
+              setReversalReason('');
+            }}
+            notify={(msg, tone) => triggerShortcutNotice(msg, tone)}
+          />
+        </div>
       )}
 
       {/* TAB 3: OPENING BALANCES WIZARD */}
@@ -1461,6 +1598,46 @@ export const ChartOfAccountsView: React.FC = () => {
       {/* TAB 4: FISCAL PERIODS & CLOSING LOCKS */}
       {activeTab === 'periods' && (
         <div className="space-y-4">
+          <div className="surface p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-bold text-slate-900 dark:text-white">
+                Financial Years &amp; Historical Switching
+              </div>
+              <div className="text-2xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Switch active workspace year or configure Financial Year start/end boundaries, closing locks, and new years.
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {financialYears.map(fy => {
+                const selected = activeFinancialYearId !== 'all' && activeFinancialYear?.id === fy.id;
+                return (
+                  <Button
+                    key={fy.id}
+                    variant={selected ? 'primary' : 'secondary'}
+                    size="sm"
+                    onClick={() => setActiveFinancialYearId(fy.id)}
+                  >
+                    {fy.code}
+                  </Button>
+                );
+              })}
+              <Button
+                variant={activeFinancialYearId === 'all' ? 'primary' : 'secondary'}
+                size="sm"
+                onClick={() => setActiveFinancialYearId('all')}
+              >
+                All Years
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => openSettingsDestination('financial_years')}
+              >
+                Manage Financial Years
+              </Button>
+            </div>
+          </div>
+
           {canClosePeriods && (
             <form
               onSubmit={handleCreatePeriod}

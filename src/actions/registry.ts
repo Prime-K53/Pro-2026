@@ -1,4 +1,4 @@
-﻿import type { AdvancedActionDefinition } from './types';
+import type { AdvancedActionDefinition } from './types';
 
 /**
  * Central in-memory action registry for opt-in advanced actions.

@@ -248,4 +248,14 @@ describe('NewInvoiceModal', () => {
     expect(taxInput).toBeDisabled();
     expect(taxInput).toHaveAttribute('readOnly');
   });
+
+  it('displays auto-generated invoice number as read-only and underneath the text box', async () => {
+    (commercialApi.getNextNumber as any).mockResolvedValue('INV-P24-015-0001');
+    await openAndLoad();
+    const numInput = screen.getByLabelText(/Invoice number/i) as HTMLInputElement;
+    expect(numInput).toHaveAttribute('readOnly');
+    expect(numInput.value).toBe('INV-P24-015-0001');
+    expect(screen.getByText(/Auto-generated number:/i)).toBeInTheDocument();
+    expect(screen.getByText('INV-P24-015-0001')).toBeInTheDocument();
+  });
 });

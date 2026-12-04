@@ -1,4 +1,4 @@
-# PHASE 6 — PRODUCTION DEPLOYMENT & OPERATIONAL READINESS REPORT
+# PHASE 6 ï¿½ PRODUCTION DEPLOYMENT & OPERATIONAL READINESS REPORT
 
 ## 1. Executive summary
 Prime ERP has a functional health endpoint, PGlite file-based storage, migrations, audit logging, scheduler, and role-based permissions. Gaps for production: no automated backup/restore mechanism, health endpoint does not check DB, no documented runbook. Recommended to add backup verification and DB health check before production. Accounting engine certified (Phase 5).
@@ -55,11 +55,11 @@ All suites pass (accounting 10/10, commercial 8/8, controls 10/10, documents 7/7
 - No deployment runbook/container (MEDIUM).
 
 ## 12. Final verdict
-PASS WITH CONDITIONS — Core accounting certified; operational gaps (backup, health check, rate limiting, runbook) must be addressed before production deployment.
+PASS WITH CONDITIONS ï¿½ Core accounting certified; operational gaps (backup, health check, rate limiting, runbook) must be addressed before production deployment.
 
 ---
 
-## Phase 6A Completion Update — Backup & Disaster Recovery
+## Phase 6A Completion Update ï¿½ Backup & Disaster Recovery
 
 Implemented:
 - src/server/services/backupService.ts: createDatabaseBackup() using PGlite dumpDataDir() (tar), integrity check (non-empty file), retention pruning.

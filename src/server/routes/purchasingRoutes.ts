@@ -493,7 +493,11 @@ export function createPurchasingRouter(db: ServerDatabase): Router {
   router.get('/bills', requirePermission('bills:read'), async (req: Request, res: Response) => {
     try {
       const vendorId = req.query.vendorId ? Number(req.query.vendorId) : undefined;
-      const bills = await db.withCompanyDb(req.auth!.companyId, tx => listBills(tx, req.auth!.companyId, vendorId));
+      const startDate = req.query.startDate ? String(req.query.startDate) : undefined;
+      const endDate = req.query.endDate ? String(req.query.endDate) : undefined;
+      const bills = await db.withCompanyDb(req.auth!.companyId, tx =>
+        listBills(tx, req.auth!.companyId, vendorId, { startDate, endDate })
+      );
       return res.json({ companyId: req.auth!.companyId, bills });
     } catch (err) {
       return handlePurchasingError(res, err);

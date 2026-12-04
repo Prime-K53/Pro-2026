@@ -114,13 +114,16 @@ export interface BiReconciliation {
 }
 
 export const biApi = {
-  salesTrends: (period = 'monthly') =>
-    requestJson<{ trends: SalesTrend[] }>(`/api/bi/sales-trends${buildQuery({ period })}`),
+  salesTrends: (period = 'monthly', params?: { startDate?: string; endDate?: string }) =>
+    requestJson<{ trends: SalesTrend[] }>(
+      `/api/bi/sales-trends${buildQuery({ period, ...(params || {}) })}`
+    ),
   salesTrendsGrouped: (groupBy: 'product' | 'category' | 'customer', period = 'monthly') =>
     requestJson<{ trends: GroupedSalesTrend[] }>(
       `/api/bi/sales-trends${buildQuery({ period, groupBy })}`
     ),
-  kpiScorecard: () => requestJson<{ kpis: KpiScorecard }>('/api/bi/kpi-scorecard'),
+  kpiScorecard: (params?: { startDate?: string; endDate?: string }) =>
+    requestJson<{ kpis: KpiScorecard }>(`/api/bi/kpi-scorecard${buildQuery(params || {})}`),
   kpiTargets: () => requestJson<{ targets: KpiTarget[] }>('/api/bi/kpi-targets'),
   upsertKpiTarget: (payload: { kpiKey: string; targetValue: number; period?: string }) =>
     requestJson<{ target: KpiTarget }>('/api/bi/kpi-targets', {
@@ -128,14 +131,15 @@ export const biApi = {
       body: JSON.stringify(payload),
     }),
   arAgeing: () => requestJson<{ buckets: ArAgeingBucket[] }>('/api/bi/ar-ageing'),
-  salesSplit: () => requestJson<SalesSplit>('/api/bi/sales-split'),
+  salesSplit: (params?: { startDate?: string; endDate?: string }) =>
+    requestJson<SalesSplit>(`/api/bi/sales-split${buildQuery(params || {})}`),
   stockValuation: () => requestJson<{ items: StockValuationItem[] }>('/api/bi/stock-valuation'),
   jobEfficiency: () =>
     requestJson<{ jobs: PrintingJobEfficiency[] }>('/api/bi/printing-job-efficiency'),
   payrollCost: () => requestJson<PayrollCostSummary>('/api/bi/payroll-cost-analysis'),
-  drilldownRevenue: (limit = 50) =>
+  drilldownRevenue: (limit = 50, params?: { startDate?: string; endDate?: string }) =>
     requestJson<{ rows: RevenueDrilldownRow[] }>(
-      `/api/bi/drilldown/revenue${buildQuery({ limit })}`
+      `/api/bi/drilldown/revenue${buildQuery({ limit, ...(params || {}) })}`
     ),
   reconciliation: () => requestJson<BiReconciliation>('/api/bi/reconciliation'),
   inventoryTurnover: () =>

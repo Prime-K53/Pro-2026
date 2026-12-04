@@ -1,4 +1,4 @@
-# PHASE 6B — DATABASE HEALTH, MONITORING & STRUCTURED LOGGING REPORT
+# PHASE 6B ï¿½ DATABASE HEALTH, MONITORING & STRUCTURED LOGGING REPORT
 
 ## 1. Executive summary
 Implemented structured JSON logging with sensitive-field redaction, request correlation IDs (X-Request-Id), request/response logging middleware, DB health check in /api/health, and backup job logging. Scheduler failures continue to log via console.error (now structured through logger where updated). No accounting changes.
@@ -24,4 +24,4 @@ Implemented structured JSON logging with sensitive-field redaction, request corr
 - Rate limiting not yet implemented (Phase 6C).
 
 ## 6. Final verdict
-PASS WITH CONDITIONS — Structured logging and DB health implemented; rate limiting and centralized aggregation remain for later phases.
+PASS WITH CONDITIONS ï¿½ Structured logging and DB health implemented; rate limiting and centralized aggregation remain for later phases.

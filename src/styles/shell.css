@@ -1780,6 +1780,243 @@
   }
 }
 
+/* ---- Financial Year Switcher -------------------------------------------- */
+.hdr-fy {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.hdr-fy-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(15, 84, 76, 0.04);
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.hdr-fy-trigger:hover,
+.hdr-fy-trigger[aria-expanded='true'] {
+  background: var(--surface-inset);
+  border-color: var(--border-strong);
+}
+
+.hdr-fy-trigger-historical {
+  border-color: rgba(217, 154, 63, 0.55);
+  background: rgba(217, 154, 63, 0.10);
+  color: #92400e;
+}
+
+.dark .hdr-fy-trigger-historical {
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.14);
+  color: #fcd34d;
+}
+
+.hdr-fy-icon {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  color: var(--brand);
+}
+
+.hdr-fy-trigger-historical .hdr-fy-icon {
+  color: inherit;
+}
+
+.hdr-fy-label {
+  font-variant-numeric: tabular-nums;
+}
+
+.hdr-fy-tag {
+  display: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(217, 154, 63, 0.22);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+@media (min-width: 1024px) {
+  .hdr-fy-tag {
+    display: inline-block;
+  }
+}
+
+.hdr-fy-chevron {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 auto;
+  opacity: 0.7;
+  transition: transform 140ms ease;
+}
+
+.hdr-fy-trigger[aria-expanded='true'] .hdr-fy-chevron {
+  transform: rotate(180deg);
+}
+
+.hdr-fy-panel {
+  width: 340px;
+  max-width: calc(100vw - 24px);
+  padding: 6px;
+}
+
+.hdr-fy-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px 8px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 4px;
+}
+
+.hdr-fy-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.hdr-fy-subtitle {
+  font-size: 10.5px;
+  color: var(--text-3);
+  margin-top: 1px;
+}
+
+.hdr-fy-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--surface-inset);
+  color: var(--text-2);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.hdr-fy-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.hdr-fy-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.hdr-fy-option:hover,
+.hdr-fy-option:focus-visible {
+  background: var(--surface-inset);
+}
+
+.hdr-fy-option-active {
+  background: var(--brand-tint);
+}
+
+.hdr-fy-option-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--brand);
+}
+
+.hdr-fy-option-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.hdr-fy-option-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.hdr-fy-option-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.hdr-fy-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--surface-inset);
+  color: var(--text-3);
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+.hdr-fy-pill-current {
+  background: var(--brand-tint);
+  color: var(--brand);
+}
+
+.hdr-fy-pill-closed {
+  background: rgba(180, 35, 24, 0.10);
+  color: #b42318;
+}
+
+.dark .hdr-fy-pill-closed {
+  background: rgba(248, 113, 113, 0.16);
+  color: #fca5a5;
+}
+
+.hdr-fy-pill-soft {
+  background: rgba(217, 154, 63, 0.14);
+  color: #b45309;
+}
+
+.dark .hdr-fy-pill-soft {
+  color: #fcd34d;
+}
+
+.hdr-fy-option-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10.5px;
+  color: var(--text-3);
+}
+
 @keyframes hdrPulse {
   0%,
   100% {

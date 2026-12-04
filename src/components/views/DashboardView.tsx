@@ -23,6 +23,8 @@ import {
   PieChart,
   AlertTriangle,
   RefreshCw,
+  History,
+  Calendar,
 } from 'lucide-react';
 
 export const DashboardView: React.FC = () => {
@@ -31,6 +33,11 @@ export const DashboardView: React.FC = () => {
     setCurrentView,
     setIsNewInvoiceOpen,
     setIsEnterBillOpen,
+    activeFinancialYear,
+    activeFinancialYearId,
+    financialYears,
+    setActiveFinancialYearId,
+    openSettingsDestination,
   } = useAccounting();
   const { activeCompany, hasPermission } = useAuth();
   const currency = getCurrencySymbol(companyProfile.currency);
@@ -44,12 +51,25 @@ export const DashboardView: React.FC = () => {
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const fyStartDate =
+    activeFinancialYearId === 'all'
+      ? '2000-01-01'
+      : activeFinancialYear?.startDate;
+  const fyEndDate =
+    activeFinancialYearId === 'all'
+      ? '2099-12-31'
+      : activeFinancialYear?.endDate;
+
   const loadDashboard = useCallback(async () => {
     setLoading(true);
     setAlertsError(null);
     try {
+      const ovPromise =
+        fyStartDate && fyEndDate
+          ? commercialApi.getAnalyticsOverview({ startDate: fyStartDate, endDate: fyEndDate })
+          : commercialApi.getAnalyticsOverview();
       const [ov, txns, alertFeed] = await Promise.all([
-        commercialApi.getAnalyticsOverview().catch(err => { setOverviewError(err?.message || 'Dashboard data unavailable'); return null; }),
+        ovPromise.catch(err => { setOverviewError(err?.message || 'Dashboard data unavailable'); return null; }),
         commercialApi.listBankTransactions({ status: 'posted' }).catch(() => []),
         canReadReports
           ? financeControlsApi.dashboardAlerts().catch(err => {
@@ -59,13 +79,19 @@ export const DashboardView: React.FC = () => {
           : Promise.resolve(null),
       ]);
       if (ov) { setOverview(ov); setOverviewError(null); }
-      setRecentBankTxns(txns.slice(0, 6));
+      const filteredTxns = activeFinancialYear
+        ? txns.filter(
+            (t: ApiBankTransaction) =>
+              t.date >= activeFinancialYear.startDate && t.date <= activeFinancialYear.endDate
+          )
+        : txns;
+      setRecentBankTxns(filteredTxns.slice(0, 6));
       setAlerts(alertFeed);
       setLastUpdated(new Date().toLocaleTimeString());
     } finally {
       setLoading(false);
     }
-  }, [activeCompany?.id, canReadReports]);
+  }, [activeCompany?.id, canReadReports, fyStartDate, fyEndDate, activeFinancialYear]);
 
   useEffect(() => {
     loadDashboard();
@@ -175,11 +201,77 @@ export const DashboardView: React.FC = () => {
         </div>
       </div>
 
+      {/* Active Financial Year Context Banner */}
+      {activeFinancialYear && !activeFinancialYear.isCurrent && (
+        <InlineAlert
+          tone="warning"
+          action={
+            <div className="flex flex-wrap items-center gap-1.5">
+              {financialYears.find(fy => fy.isCurrent) && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    const current = financialYears.find(fy => fy.isCurrent);
+                    if (current) setActiveFinancialYearId(current.id);
+                  }}
+                >
+                  Return to Current Year
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => openSettingsDestination('financial_years')}
+              >
+                Manage Years
+              </Button>
+            </div>
+          }
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <History className="h-3.5 w-3.5 shrink-0" />
+            <span>
+              <strong>Historical Year View:</strong> Showing performance for{' '}
+              <strong>{activeFinancialYear.label}</strong> ({activeFinancialYear.startDate} to{' '}
+              {activeFinancialYear.endDate}).
+            </span>
+          </span>
+        </InlineAlert>
+      )}
+
+      {activeFinancialYearId === 'all' && financialYears.length > 0 && (
+        <div className="surface px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+            <Calendar className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" />
+            Viewing cumulative multi-year metrics across all {financialYears.length} financial years.
+          </span>
+          {financialYears.find(fy => fy.isCurrent) && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                const current = financialYears.find(fy => fy.isCurrent);
+                if (current) setActiveFinancialYearId(current.id);
+              }}
+            >
+              Switch to {financialYears.find(fy => fy.isCurrent)?.code}
+            </Button>
+          )}
+        </div>
+      )}
+
       {/* PrimeERP Signature Hero Row: 2x2 Frosted KPI Grid (Left) + Tall Chart Card (Right) */}
       <div className="dashboard-grid dashboard-grid-hero">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <StatCard
-            label="Total Revenue (YTD)"
+            label={
+              activeFinancialYear
+                ? `Total Revenue (${activeFinancialYear.code})`
+                : activeFinancialYearId === 'all'
+                  ? 'Total Revenue (All Years)'
+                  : 'Total Revenue (YTD)'
+            }
             tone="emerald"
             icon={<TrendingUp className="w-4 h-4" />}
             loading={loading && !overview}
@@ -259,9 +351,15 @@ export const DashboardView: React.FC = () => {
         </div>
 
         <SalesOverviewChart
-          title="Revenue & Cost Trend"
+          title={
+            activeFinancialYear
+              ? `Revenue & Cost Trend (${activeFinancialYear.code})`
+              : 'Revenue & Cost Trend'
+          }
           reportLabel="Open P&L Report →"
           currency={currency}
+          startDate={fyStartDate}
+          endDate={fyEndDate}
           onOpenReport={() => setCurrentView('reports')}
           className="h-full"
         />
@@ -381,7 +479,9 @@ export const DashboardView: React.FC = () => {
               <PieChart className="w-4 h-4 text-brand-600 dark:text-brand-400" aria-hidden="true" />
               <h2 className="section-title">Cost &amp; Operating Expense Mix</h2>
             </div>
-            <span className="dashboard-panel-meta font-mono">YTD GL</span>
+            <span className="dashboard-panel-meta font-mono">
+              {activeFinancialYear ? activeFinancialYear.code : activeFinancialYearId === 'all' ? 'ALL FY' : 'YTD GL'}
+            </span>
           </div>
 
           <div className="dashboard-panel-body flex flex-1 items-center">

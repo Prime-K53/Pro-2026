@@ -27,6 +27,8 @@ export const StatusBar: React.FC = () => {
     triggerShortcutNotice,
     financialData,
     refreshFinancialData,
+    activeFinancialYear,
+    activeFinancialYearId,
   } = useAccounting();
   const { activeCompany, hasPermission } = useAuth();
   const currency = companyProfile.currency || 'K';
@@ -68,16 +70,23 @@ export const StatusBar: React.FC = () => {
     }
     setState(prev => (prev === 'ready' ? prev : 'loading'));
     const today = new Date().toISOString().slice(0, 10);
-    const startDate = `${new Date().getFullYear()}-01-01`;
+    const startDate =
+      activeFinancialYearId === 'all'
+        ? '2000-01-01'
+        : activeFinancialYear?.startDate ?? `${new Date().getFullYear()}-01-01`;
+    const endDate =
+      activeFinancialYearId === 'all'
+        ? today
+        : activeFinancialYear?.endDate ?? today;
     try {
-      const report = await accountingApi.getTrialBalance({ startDate, endDate: today });
+      const report = await accountingApi.getTrialBalance({ startDate, endDate });
       setTrialBalance(report);
       setState('ready');
     } catch {
       setState('error');
       setTrialBalance(null);
     }
-  }, [canVerify]);
+  }, [canVerify, activeFinancialYear?.startDate, activeFinancialYear?.endDate, activeFinancialYearId]);
 
   useEffect(() => {
     loadVerification();
@@ -323,10 +332,20 @@ export const StatusBar: React.FC = () => {
 
         <div
           className="hidden items-center gap-1 whitespace-nowrap tabular-nums xl:flex"
-          title={`Fiscal year ${fiscalStartYear} starts ${fiscalMonthName}`}
+          title={
+            activeFinancialYear
+              ? `${activeFinancialYear.label} (${activeFinancialYear.startDate} to ${activeFinancialYear.endDate})`
+              : `Fiscal year ${fiscalStartYear} starts ${fiscalMonthName}`
+          }
         >
           <span className="text-slate-400">FY</span>
-          <span className="font-semibold text-slate-600 dark:text-slate-300">{fiscalStartYear}</span>
+          <span className="font-semibold text-slate-600 dark:text-slate-300">
+            {activeFinancialYearId === 'all'
+              ? 'All'
+              : activeFinancialYear
+                ? activeFinancialYear.code
+                : fiscalStartYear}
+          </span>
         </div>
       </div>
     </footer>

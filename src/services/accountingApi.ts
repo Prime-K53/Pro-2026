@@ -109,6 +109,38 @@ export interface ApiFiscalPeriod {
   reopened_at: string | null;
 }
 
+export type FinancialYearStatus = 'open' | 'soft_closed' | 'closed';
+
+export interface ApiFinancialYearStats {
+  invoiceCount: number;
+  billCount: number;
+  journalCount: number;
+  revenueTotal: number;
+  expenseTotal: number;
+  netIncome: number;
+}
+
+export interface ApiFinancialYear {
+  id: number;
+  companyId: number;
+  code: string;
+  label: string;
+  yearNumber: number;
+  startDate: string;
+  endDate: string;
+  status: FinancialYearStatus;
+  isCurrent: boolean;
+  notes: string | null;
+  closingTxnId: number | null;
+  closedBy: number | null;
+  closedAt: string | null;
+  reopenedBy: number | null;
+  reopenedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  stats: ApiFinancialYearStats;
+}
+
 export interface ApiStatementLine {
   accountId: number | null;
   accountCode: string | null;
@@ -491,6 +523,76 @@ export const accountingApi = {
     });
     emitAccountingUpdated();
     return data.period;
+  },
+
+  async listFinancialYears(): Promise<ApiFinancialYear[]> {
+    const data = await requestJson<{ financialYears: ApiFinancialYear[] }>('/api/financial-years');
+    return data.financialYears;
+  },
+
+  async getFinancialYear(id: number): Promise<ApiFinancialYear> {
+    const data = await requestJson<{ financialYear: ApiFinancialYear }>(`/api/financial-years/${id}`);
+    return data.financialYear;
+  },
+
+  async createFinancialYear(payload: {
+    code: string;
+    label: string;
+    yearNumber?: number;
+    startDate: string;
+    endDate: string;
+    status?: FinancialYearStatus;
+    isCurrent?: boolean;
+    notes?: string | null;
+    autoCreatePeriods?: boolean;
+  }): Promise<ApiFinancialYear> {
+    const data = await requestJson<{ financialYear: ApiFinancialYear }>('/api/financial-years', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    emitAccountingUpdated();
+    return data.financialYear;
+  },
+
+  async updateFinancialYear(
+    id: number,
+    payload: {
+      code?: string;
+      label?: string;
+      yearNumber?: number;
+      startDate?: string;
+      endDate?: string;
+      status?: FinancialYearStatus;
+      isCurrent?: boolean;
+      notes?: string | null;
+    }
+  ): Promise<ApiFinancialYear> {
+    const data = await requestJson<{ financialYear: ApiFinancialYear }>(`/api/financial-years/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    emitAccountingUpdated();
+    return data.financialYear;
+  },
+
+  async setCurrentFinancialYear(id: number): Promise<ApiFinancialYear> {
+    const data = await requestJson<{ financialYear: ApiFinancialYear }>(
+      `/api/financial-years/${id}/set-current`,
+      { method: 'POST', body: '{}' }
+    );
+    emitAccountingUpdated();
+    return data.financialYear;
+  },
+
+  async deleteFinancialYear(
+    id: number
+  ): Promise<{ deletedId: number; promotedCurrentId: number | null }> {
+    const data = await requestJson<{ deletedId: number; promotedCurrentId: number | null }>(
+      `/api/financial-years/${id}`,
+      { method: 'DELETE' }
+    );
+    emitAccountingUpdated();
+    return data;
   },
 
   async getGeneralLedger(params: {

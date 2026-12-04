@@ -1,45 +1,102 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAccounting } from '../../context/AccountingContext';
 import { useAuth } from '../../context/AuthContext';
 import { ACCOUNTING_UPDATED_EVENT } from '../../services/accountingApi';
-import { OPEN_CUSTOMER_EVENT, consumePendingCustomer } from '../../services/recordNavigation';
+import {
+  OPEN_CUSTOMER_EVENT,
+  consumePendingCustomer,
+  navigateByRecordReference,
+  openInvoiceRecord,
+} from '../../services/recordNavigation';
+import { RecordNumberLink } from '../common/RecordNumberLink';
 import { ApiCustomer, ApiInvoice, commercialApi } from '../../services/commercialApi';
-import { documentsApi } from '../../services/documentsApi';
+import { AttachmentItem, documentsApi } from '../../services/documentsApi';
+import { CustomerBranch, customerBranchApi } from '../../services/v2Api';
 import { DocumentPreviewKind, mapApiPreviewToModel } from '../../types/documents';
 import { formatCurrency } from '../../utils/currency';
 import { appDialog } from '../../design-system';
 import { AdvancedActionsMenu } from '../actions/AdvancedActionsMenu';
-import { resolveActions, isActionExecutable } from '../../actions/evaluateActions';
+import { resolveActions } from '../../actions/evaluateActions';
 import type { ActionEligibilityContext, AdvancedActionDefinition } from '../../actions/types';
 import { CustomerContactsTab } from '../customers/CustomerContactsTab';
 import { CustomerBranchesTab } from '../customers/CustomerBranchesTab';
+import { SecureUploadModal } from '../modals/SecureUploadModal';
 import {
   Button,
+  EmptyState,
   FormField,
   InlineAlert,
+  LoadingState,
+  MetricTile,
   ModalBody,
   ModalFooter,
   ModalHeader,
   ModalShell,
   PageHeader,
   PageShell,
+  StatusBadge,
+  Tabs,
+  type Tone,
 } from '../common/ui';
 
 import {
+  ArrowLeft,
+  ArrowUpRight,
+  Building2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Copy,
+  Download,
+  Eye,
+  FileText,
+  FolderOpen,
+  Hash,
+  Loader2,
+  Mail,
+  MapPin,
+  Pencil,
+  Phone,
   Plus,
   Search,
-  Mail,
-  Phone,
-  FileText,
-  MapPin,
-  Clock,
   ShieldCheck,
-  Copy,
-  ArrowUpRight,
-  X,
-  Loader2,
+  Truck,
+  User,
   Users,
 } from 'lucide-react';
+
+type DetailTab = 'invoices' | 'statements' | 'open' | 'contacts_branches' | 'permits_fx';
+type ListFilter = 'all' | 'active' | 'balance' | 'hold';
+
+function initialsFor(name: string): string {
+  const parts = String(name || 'C').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'CU';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+}
+
+function customerStatusTone(status: string): Tone {
+  const s = (status || '').toLowerCase();
+  if (s === 'active') return 'success';
+  if (s === 'blocked') return 'danger';
+  return 'neutral';
+}
+
+function invoicePaymentTone(inv: ApiInvoice, today: string): { label: string; tone: Tone } {
+  if (inv.status === 'voided') return { label: 'Voided', tone: 'neutral' };
+  if (inv.balanceDue <= 0 || inv.status === 'paid') return { label: 'Paid', tone: 'success' };
+  if (inv.dueDate && inv.dueDate < today && !inv.isSalesReceipt) return { label: 'Overdue', tone: 'danger' };
+  if (inv.amountPaid > 0 && inv.balanceDue > 0) return { label: 'Partial', tone: 'warning' };
+  return { label: inv.isSalesReceipt ? 'Receipt' : 'Unpaid', tone: 'warning' };
+}
+
+function formatFileSize(bytes: number): string {
+  if (!bytes || bytes < 1024) return `${bytes || 0} B`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${kb.toFixed(1)} KB`;
+  return `${(kb / 1024).toFixed(2)} MB`;
+}
 
 export const CustomersView: React.FC = () => {
   const {
@@ -48,6 +105,8 @@ export const CustomersView: React.FC = () => {
     triggerShortcutNotice,
     openDocumentPreview,
     setIsNewCustomerOpen,
+    activeFinancialYear,
+    setActiveFinancialYearId,
   } = useAccounting();
   const { activeCompany, hasPermission, authenticated, permissions } = useAuth();
   const currency = companyProfile.currency || 'K';
@@ -56,19 +115,43 @@ export const CustomersView: React.FC = () => {
   const canAllocate = hasPermission('payments:allocate');
   const canSendStatements = hasPermission('statements:send');
   const canRevalueFx = hasPermission('fx:revalue');
+  const canUpload = hasPermission('attachments:write');
 
   const [customers, setCustomers] = useState<ApiCustomer[]>([]);
   const [invoices, setInvoices] = useState<ApiInvoice[]>([]);
   const [permits, setPermits] = useState<any[]>([]);
   const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null);
+  const [viewMode, setViewMode] = useState<'list' | 'detail'>('list');
+
+  // Directory filters, pagination, and hover preview card
   const [searchQuery, setSearchQuery] = useState('');
+  const [listFilter, setListFilter] = useState<ListFilter>('all');
+  const [listPage, setListPage] = useState(1);
+  const LIST_PAGE_SIZE = 15;
+  const [hoveredCustomer, setHoveredCustomer] = useState<ApiCustomer | null>(null);
+  const [hoverPos, setHoverPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+  const hoverTimerRef = useRef<number | null>(null);
+
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Credit exposure, open cash, statements, and FX revaluation
+  // Detail state
+  const [detailTab, setDetailTab] = useState<DetailTab>('invoices');
+  const [invoiceSearch, setInvoiceSearch] = useState('');
+  const [invoiceSort, setInvoiceSort] = useState<'date_desc' | 'date_asc' | 'total_desc' | 'balance_desc'>('date_desc');
+  const [invoicePage, setInvoicePage] = useState(1);
+  const INV_PAGE_SIZE = 8;
+
+  const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
+  const actionsMenuRef = useRef<HTMLDivElement | null>(null);
+
   const [creditProfile, setCreditProfile] = useState<any | null>(null);
+  const [customerBranches, setCustomerBranches] = useState<CustomerBranch[]>([]);
+  const [customerAttachments, setCustomerAttachments] = useState<AttachmentItem[]>([]);
+  const [uploadOpen, setUploadOpen] = useState(false);
+
   const [editingCust, setEditingCust] = useState(false);
-  const [editForm, setEditForm] = useState({ name: '', email: '', phone: '', creditLimit: '' });
+  const [editForm, setEditForm] = useState({ name: '', email: '', phone: '', creditLimit: '', billingAddress: '', shippingAddress: '' });
   const [unappliedPayments, setUnappliedPayments] = useState<any[]>([]);
   const [statements, setStatements] = useState<any[]>([]);
   const [allocation, setAllocation] = useState({ paymentId: '', invoiceId: '', amount: '' });
@@ -88,6 +171,8 @@ export const CustomersView: React.FC = () => {
   // Live Statement Modal
   const [statementData, setStatementData] = useState<any | null>(null);
   const [statementPeriod, setStatementPeriod] = useState({ start: '', end: '' });
+
+  const todayStr = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -121,12 +206,14 @@ export const CustomersView: React.FC = () => {
     return () => window.removeEventListener(ACCOUNTING_UPDATED_EVENT, onUpdated);
   }, [loadData]);
 
-  // Cross-view record open (e.g. a quotation linking to its customer). Covers
-  // both the already-mounted case (event) and the not-yet-mounted case (pending
-  // id consumed once the list has loaded).
+  // Cross-view record open (e.g. a quotation or invoice linking to its customer).
   useEffect(() => {
     const applyOpen = (customerId: number) => {
-      if (Number.isInteger(customerId) && customerId > 0) setSelectedCustomerId(customerId);
+      if (Number.isInteger(customerId) && customerId > 0) {
+        setSelectedCustomerId(customerId);
+        setViewMode('detail');
+        setHoveredCustomer(null);
+      }
     };
     const onOpen = (e: Event) => applyOpen(Number((e as CustomEvent).detail?.customerId));
     window.addEventListener(OPEN_CUSTOMER_EVENT, onOpen);
@@ -137,16 +224,31 @@ export const CustomersView: React.FC = () => {
     return () => window.removeEventListener(OPEN_CUSTOMER_EVENT, onOpen);
   }, [customers]);
 
+  useEffect(() => {
+    if (!actionsMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (actionsMenuRef.current && !actionsMenuRef.current.contains(e.target as Node)) {
+        setActionsMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [actionsMenuOpen]);
+
   const loadCustomerDetail = useCallback(async (customerId: number) => {
     try {
-      const [profile, unapplied, history] = await Promise.all([
+      const [profile, unapplied, history, branchesRes, attachments] = await Promise.all([
         commercialApi.getCustomerCreditProfile(customerId).catch(() => null),
         commercialApi.listUnappliedPayments(customerId).catch(() => []),
         commercialApi.listCustomerStatements(customerId).catch(() => []),
+        customerBranchApi.list(customerId, false).catch(() => ({ branches: [] as CustomerBranch[] })),
+        documentsApi.listAttachments('customer', customerId).catch(() => [] as AttachmentItem[]),
       ]);
       setCreditProfile(profile);
       setUnappliedPayments(unapplied);
       setStatements(history);
+      setCustomerBranches(branchesRes.branches || []);
+      setCustomerAttachments(attachments);
       setAllocation({ paymentId: '', invoiceId: '', amount: '' });
     } catch (err: any) {
       setErrorMsg(err?.message || 'Unable to load customer credit details');
@@ -154,14 +256,16 @@ export const CustomersView: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (selectedCustomerId) {
+    if (selectedCustomerId && viewMode === 'detail') {
       loadCustomerDetail(selectedCustomerId);
-    } else {
+    } else if (!selectedCustomerId) {
       setCreditProfile(null);
       setUnappliedPayments([]);
       setStatements([]);
+      setCustomerBranches([]);
+      setCustomerAttachments([]);
     }
-  }, [selectedCustomerId, loadCustomerDetail]);
+  }, [selectedCustomerId, viewMode, loadCustomerDetail]);
 
   useEffect(() => {
     if (!showFxPanel || !canRevalueFx) return;
@@ -171,21 +275,197 @@ export const CustomersView: React.FC = () => {
       .catch(() => undefined);
   }, [showFxPanel, canRevalueFx]);
 
-  const filteredCustomers = customers.filter(
-    c =>
-      c.companyName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.email.toLowerCase().includes(searchQuery.toLowerCase())
+  // Directory calculations
+  const invoiceCountsByCustomer = useMemo(() => {
+    const map = new Map<number, { total: number; open: number; overdue: number }>();
+    for (const inv of invoices) {
+      if (inv.status === 'voided') continue;
+      if (
+        activeFinancialYear &&
+        (inv.invoiceDate < activeFinancialYear.startDate || inv.invoiceDate > activeFinancialYear.endDate)
+      ) {
+        continue;
+      }
+      const entry = map.get(inv.customerId) || { total: 0, open: 0, overdue: 0 };
+      entry.total += 1;
+      if (inv.balanceDue > 0) {
+        entry.open += 1;
+        if (inv.dueDate && inv.dueDate < todayStr && !inv.isSalesReceipt) entry.overdue += 1;
+      }
+      map.set(inv.customerId, entry);
+    }
+    return map;
+  }, [invoices, todayStr, activeFinancialYear]);
+
+  const filteredCustomers = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return customers.filter(c => {
+      const matchesQ =
+        !q ||
+        c.companyName.toLowerCase().includes(q) ||
+        c.name.toLowerCase().includes(q) ||
+        c.email.toLowerCase().includes(q) ||
+        c.phone.toLowerCase().includes(q) ||
+        c.customerCode.toLowerCase().includes(q);
+      if (!matchesQ) return false;
+      if (listFilter === 'active') return c.customerStatus === 'active';
+      if (listFilter === 'balance') return c.balance > 0;
+      if (listFilter === 'hold') return c.customerStatus === 'blocked' || c.customerStatus === 'inactive';
+      return true;
+    });
+  }, [customers, searchQuery, listFilter]);
+
+  useEffect(() => {
+    setListPage(1);
+  }, [searchQuery, listFilter]);
+
+  const totalListPages = Math.max(1, Math.ceil(filteredCustomers.length / LIST_PAGE_SIZE));
+  const pagedCustomers = filteredCustomers.slice((listPage - 1) * LIST_PAGE_SIZE, listPage * LIST_PAGE_SIZE);
+
+  const selectedCustomer = customers.find(c => c.id === selectedCustomerId) || null;
+  const custCurrency = selectedCustomer?.currencyCode || currency;
+
+  const customerInvoices = useMemo(
+    () =>
+      selectedCustomer
+        ? invoices.filter(
+            i =>
+              i.customerId === selectedCustomer.id &&
+              i.status !== 'voided' &&
+              (!activeFinancialYear ||
+                (i.invoiceDate >= activeFinancialYear.startDate && i.invoiceDate <= activeFinancialYear.endDate))
+          )
+        : [],
+    [invoices, selectedCustomer, activeFinancialYear]
   );
 
-  const selectedCustomer = customers.find(c => c.id === selectedCustomerId) || customers[0] || null;
-  const customerInvoices = selectedCustomer
-    ? invoices.filter(i => i.customerId === selectedCustomer.id && i.status !== 'voided')
-    : [];
-  const customerPermits = selectedCustomer
-    ? permits.filter(p => p.customerId === selectedCustomer.id)
-    : [];
-  const totalOutstanding = customers.reduce((sum, c) => sum + c.balance, 0);
+  const openInvoices = useMemo(
+    () => customerInvoices.filter(i => i.balanceDue > 0 && !i.isSalesReceipt),
+    [customerInvoices]
+  );
+
+  const customerPermits = useMemo(
+    () => (selectedCustomer ? permits.filter(p => p.customerId === selectedCustomer.id) : []),
+    [permits, selectedCustomer]
+  );
+
+  // Segmented invoice breakdown (Paid vs Due vs Overdue) for the top summary card
+  const invoiceBreakdown = useMemo(() => {
+    let totalValue = 0;
+    let paidValue = 0;
+    let paidCount = 0;
+    let dueValue = 0;
+    let dueCount = 0;
+    let overdueValue = 0;
+    let overdueCount = 0;
+    let totalGrossProfit = 0;
+
+    for (const inv of customerInvoices) {
+      totalValue += Number(inv.total || 0);
+      totalGrossProfit += Number(inv.grossProfit || 0);
+      const paidAmt = Number(inv.amountPaid || 0);
+      const dueAmt = Math.max(0, Number(inv.balanceDue || 0));
+      if (dueAmt <= 0 || inv.status === 'paid') {
+        paidCount += 1;
+        paidValue += Number(inv.total || 0);
+      } else if (inv.dueDate && inv.dueDate < todayStr && !inv.isSalesReceipt) {
+        overdueCount += 1;
+        overdueValue += dueAmt;
+        if (paidAmt > 0) paidValue += paidAmt;
+      } else {
+        dueCount += 1;
+        dueValue += dueAmt;
+        if (paidAmt > 0) paidValue += paidAmt;
+      }
+    }
+
+    const sumSegments = Math.max(0.01, paidValue + dueValue + overdueValue);
+    return {
+      totalValue,
+      totalGrossProfit,
+      paidValue,
+      paidCount,
+      dueValue,
+      dueCount,
+      overdueValue,
+      overdueCount,
+      paidPct: (paidValue / sumSegments) * 100,
+      duePct: (dueValue / sumSegments) * 100,
+      overduePct: (overdueValue / sumSegments) * 100,
+    };
+  }, [customerInvoices, todayStr]);
+
+  const activeDetailInvoices = useMemo(() => {
+    const base = detailTab === 'open' ? openInvoices : customerInvoices;
+    const q = invoiceSearch.trim().toLowerCase();
+    const filtered = base.filter(inv => {
+      if (!q) return true;
+      return (
+        inv.invoiceNumber.toLowerCase().includes(q) ||
+        inv.notes.toLowerCase().includes(q) ||
+        inv.status.toLowerCase().includes(q)
+      );
+    });
+    return [...filtered].sort((a, b) => {
+      if (invoiceSort === 'date_asc') return a.invoiceDate.localeCompare(b.invoiceDate);
+      if (invoiceSort === 'total_desc') return b.total - a.total;
+      if (invoiceSort === 'balance_desc') return b.balanceDue - a.balanceDue;
+      return b.invoiceDate.localeCompare(a.invoiceDate);
+    });
+  }, [detailTab, openInvoices, customerInvoices, invoiceSearch, invoiceSort]);
+
+  useEffect(() => {
+    setInvoicePage(1);
+  }, [detailTab, invoiceSearch, invoiceSort, selectedCustomerId]);
+
+  const totalInvoicePages = Math.max(1, Math.ceil(activeDetailInvoices.length / INV_PAGE_SIZE));
+  const pagedDetailInvoices = activeDetailInvoices.slice(
+    (invoicePage - 1) * INV_PAGE_SIZE,
+    invoicePage * INV_PAGE_SIZE
+  );
+
+  const totalOutstanding = useMemo(() => customers.reduce((sum, c) => sum + c.balance, 0), [customers]);
+  const activeCount = useMemo(() => customers.filter(c => c.customerStatus === 'active').length, [customers]);
+  const holdCount = useMemo(
+    () => customers.filter(c => c.customerStatus === 'blocked' || c.customerStatus === 'inactive').length,
+    [customers]
+  );
+
+  const billingBranch = useMemo(
+    () => customerBranches.find(b => b.isBillingDefault && b.isActive) || customerBranches.find(b => b.isActive) || null,
+    [customerBranches]
+  );
+  const shippingBranch = useMemo(
+    () => customerBranches.find(b => b.isShippingDefault && b.isActive) || null,
+    [customerBranches]
+  );
+
+  const handleRowHoverStart = (cust: ApiCustomer, el: HTMLElement) => {
+    if (hoverTimerRef.current) window.clearTimeout(hoverTimerRef.current);
+    const rect = el.getBoundingClientRect();
+    const cardW = 348;
+    const cardH = 264;
+    const left = Math.min(window.innerWidth - cardW - 16, Math.max(16, rect.left + 220));
+    const top = Math.min(window.innerHeight - cardH - 16, Math.max(16, rect.top - 10));
+    hoverTimerRef.current = window.setTimeout(() => {
+      setHoverPos({ top, left });
+      setHoveredCustomer(cust);
+    }, 110);
+  };
+
+  const handleRowHoverEnd = () => {
+    if (hoverTimerRef.current) window.clearTimeout(hoverTimerRef.current);
+    setHoveredCustomer(null);
+  };
+
+  const openCustomerProfile = (custId: number) => {
+    handleRowHoverEnd();
+    setSelectedCustomerId(custId);
+    setDetailTab('invoices');
+    setEditingCust(false);
+    setActionsMenuOpen(false);
+    setViewMode('detail');
+  };
 
   const handleOpenStatement = async (
     customerId: number,
@@ -243,7 +523,11 @@ export const CustomersView: React.FC = () => {
         creditLimit: value === '' ? null : Number(value),
         creditOverrideReason: 'Credit limit revised in Customer Center',
       } as any);
-      triggerShortcutNotice((updated as any)?.approvalRequired ? (updated as any).message || 'Credit limit change requires approval.' : 'Credit limit updated');
+      triggerShortcutNotice(
+        (updated as any)?.approvalRequired
+          ? (updated as any).message || 'Credit limit change requires approval.'
+          : 'Credit limit updated'
+      );
       await loadData();
       await loadCustomerDetail(selectedCustomer.id);
     } catch (err: any) {
@@ -281,9 +565,7 @@ export const CustomersView: React.FC = () => {
         invoiceId: Number(allocation.invoiceId),
         amount: allocation.amount || null,
       });
-      triggerShortcutNotice(
-        `Applied ${formatCurrency(result.amount, currency)} to ${result.invoiceNumber}`
-      );
+      triggerShortcutNotice(`Applied ${formatCurrency(result.amount, currency)} to ${result.invoiceNumber}`);
       await loadData();
       await loadCustomerDetail(selectedCustomer.id);
     } catch (err: any) {
@@ -337,7 +619,34 @@ export const CustomersView: React.FC = () => {
     }
   };
 
-  const buildCustomerInvoiceActionContext = (inv: ApiInvoice, pendingId?: string | null): ActionEligibilityContext<ApiInvoice> => ({
+  const handleExportCsv = () => {
+    if (!selectedCustomer) return;
+    const header = ['Doc #', 'Date', 'Due Date', 'Total', 'Paid', 'Balance Due', 'Status'].join(',');
+    const lines = activeDetailInvoices.map(i =>
+      [
+        `"${i.invoiceNumber}"`,
+        i.invoiceDate,
+        i.dueDate,
+        i.total.toFixed(2),
+        i.amountPaid.toFixed(2),
+        i.balanceDue.toFixed(2),
+        `"${i.status}"`,
+      ].join(',')
+    );
+    const blob = new Blob([[header, ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${selectedCustomer.customerCode || 'customer'}-invoices.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    triggerShortcutNotice(`Exported ${activeDetailInvoices.length} invoice records`);
+  };
+
+  const buildCustomerInvoiceActionContext = (
+    inv: ApiInvoice,
+    pendingId?: string | null
+  ): ActionEligibilityContext<ApiInvoice> => ({
     authenticated,
     permissions,
     role: activeCompany?.role || null,
@@ -349,17 +658,33 @@ export const CustomersView: React.FC = () => {
     pendingActionIds: pendingId ? [pendingId] : [],
   });
 
-  const buildCustomerInvoiceActionDefinitions = (inv: ApiInvoice): AdvancedActionDefinition<ApiInvoice>[] => {
+  const buildCustomerInvoiceActionDefinitions = (
+    inv: ApiInvoice
+  ): AdvancedActionDefinition<ApiInvoice>[] => {
     const previewKind: DocumentPreviewKind = inv.isSalesReceipt ? 'sales_receipt' : 'invoice';
     return [
       {
+        id: 'customer.invoice.workspace',
+        label: 'View Invoice Page',
+        icon: <Eye className="w-3.5 h-3.5 text-brand-600" />,
+        group: 'view',
+        groupLabel: 'Document',
+        requiredPermission: 'invoices:read',
+        execute: async () => {
+          openInvoiceRecord({ invoiceId: inv.id, invoiceNumber: inv.invoiceNumber, tab: 'invoices', mode: 'workspace' });
+          setCurrentView('invoices');
+        },
+      },
+      {
         id: 'customer.invoice.view',
-        label: 'View & Print',
+        label: 'Preview & Print PDF',
         icon: <FileText className="w-3.5 h-3.5 text-slate-600" />,
         group: 'view',
         groupLabel: 'Document',
         requiredPermission: 'invoices:read',
-        execute: async () => { await handleOpenPreview(previewKind, inv.id); },
+        execute: async () => {
+          await handleOpenPreview(previewKind, inv.id);
+        },
       },
       {
         id: 'customer.invoice.statement',
@@ -368,7 +693,9 @@ export const CustomersView: React.FC = () => {
         group: 'communication',
         groupLabel: 'Customer',
         requiredPermission: 'customers:read',
-        execute: async () => { if (selectedCustomer) await handleOpenStatement(selectedCustomer.id); },
+        execute: async () => {
+          if (selectedCustomer) await handleOpenStatement(selectedCustomer.id);
+        },
       },
       {
         id: 'customer.invoice.open-sales',
@@ -377,7 +704,9 @@ export const CustomersView: React.FC = () => {
         group: 'process',
         groupLabel: 'Navigation',
         requiredPermission: 'invoices:read',
-        execute: async () => { setCurrentView('invoices'); },
+        execute: async () => {
+          setCurrentView('invoices');
+        },
       },
       {
         id: 'customer.invoice.copy-number',
@@ -406,7 +735,7 @@ export const CustomersView: React.FC = () => {
         executionContext={ctx}
         idempotencyRecordKey={inv.id}
         notify={(msg, tone) => triggerShortcutNotice(msg, tone)}
-        onExecuteAction={async (action) => {
+        onExecuteAction={async action => {
           const def = action.definition;
           if (typeof def.execute === 'function') {
             await def.execute(ctx, { notify: (m, t) => triggerShortcutNotice(m, t) });
@@ -436,7 +765,8 @@ export const CustomersView: React.FC = () => {
     }
   };
 
-  async function saveCustomerEdit() {
+  async function saveCustomerEdit(e?: React.FormEvent) {
+    e?.preventDefault();
     if (!selectedCustomer) return;
     setBusy(true);
     setErrorMsg(null);
@@ -445,41 +775,419 @@ export const CustomersView: React.FC = () => {
         name: editForm.name || undefined,
         email: editForm.email || undefined,
         phone: editForm.phone || undefined,
+        billingAddress: editForm.billingAddress || undefined,
+        shippingAddress: editForm.shippingAddress || undefined,
         creditLimit: editForm.creditLimit ? Number(editForm.creditLimit) : undefined,
       });
       setEditingCust(false);
+      triggerShortcutNotice('Customer details updated');
       await loadData();
-      setSelectedCustomerId(selectedCustomer.id);
-    } catch (e: any) {
-      setErrorMsg(e?.message || 'Failed to update customer');
+      await loadCustomerDetail(selectedCustomer.id);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Failed to update customer');
     } finally {
       setBusy(false);
     }
   }
 
-  return (
-    <PageShell>
-      <PageHeader
-        title="Customer Center"
-        subtitle="Live AR sub-ledger, credit limits, tax-exemption reseller permits, and customer statements."
-        icon={loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Users className="h-4 w-4" />}
-        actions={
-          <>
-            {selectedCustomer && (
-              <Button variant="secondary" size="sm" onClick={() => handleOpenStatement(selectedCustomer.id)}>
-                <FileText className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" />
-                Customer Statement
-              </Button>
-            )}
-            {canWrite && (
+  const startEditingCustomer = () => {
+    if (!selectedCustomer) return;
+    setEditForm({
+      name: selectedCustomer.name || selectedCustomer.companyName,
+      email: selectedCustomer.email || '',
+      phone: selectedCustomer.phone || '',
+      billingAddress: selectedCustomer.billingAddress || '',
+      shippingAddress: selectedCustomer.shippingAddress || '',
+      creditLimit: selectedCustomer.creditLimit !== null ? String(selectedCustomer.creditLimit) : '',
+    });
+    setEditingCust(true);
+    setActionsMenuOpen(false);
+  };
+
+  const hoveredStats = hoveredCustomer
+    ? invoiceCountsByCustomer.get(hoveredCustomer.id) || { total: 0, open: 0, overdue: 0 }
+    : null;
+
+  /* =========================================================================
+     VIEW 1: CUSTOMER DIRECTORY LIST + HOVER CARD
+     ========================================================================= */
+  if (viewMode === 'list' || !selectedCustomer) {
+    return (
+      <PageShell>
+        <PageHeader
+          title="Customer Center"
+          subtitle="Select a customer row to view their full account profile, invoices, addresses, statements, and files."
+          icon={loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Users className="h-4 w-4" />}
+          actions={
+            canWrite && (
               <Button variant="primary" size="sm" onClick={() => setIsNewCustomerOpen(true)}>
                 <Plus className="h-3.5 w-3.5" />
                 Add Customer
               </Button>
-            )}
-          </>
-        }
-      />
+            )
+          }
+        />
+
+        {errorMsg && (
+          <InlineAlert tone="error" onDismiss={() => setErrorMsg(null)}>
+            {errorMsg}
+          </InlineAlert>
+        )}
+
+        <div className="kpi-strip grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <MetricTile
+            compact
+            tone="blue"
+            label="Total Customers"
+            value={customers.length}
+            hint="Active directory accounts"
+            icon={<Users className="h-4 w-4" />}
+          />
+          <MetricTile
+            compact
+            tone="emerald"
+            label="Active Accounts"
+            value={activeCount}
+            hint="Eligible for invoicing"
+            icon={<Building2 className="h-4 w-4" />}
+          />
+          <MetricTile
+            compact
+            tone={holdCount > 0 ? 'rose' : 'neutral'}
+            label="Credit Hold / Inactive"
+            value={holdCount}
+            hint="Restricted from new credit"
+            icon={<ShieldCheck className="h-4 w-4" />}
+          />
+          <MetricTile
+            compact
+            tone="amber"
+            label="Total A/R Exposure"
+            value={formatCurrency(totalOutstanding, currency)}
+            hint="Open receivables across company"
+            icon={<FileText className="h-4 w-4" />}
+          />
+        </div>
+
+        <div className="register-shell">
+          <div className="register-toolbar">
+            <Tabs<ListFilter>
+              ariaLabel="Filter customers"
+              value={listFilter}
+              onChange={setListFilter}
+              tabs={[
+                { id: 'all', label: 'All Customers', badge: customers.length },
+                { id: 'active', label: 'Active', badge: activeCount },
+                {
+                  id: 'balance',
+                  label: 'With Balance',
+                  badge: customers.filter(c => c.balance > 0).length,
+                },
+                { id: 'hold', label: 'Hold / Inactive', badge: holdCount },
+              ]}
+            />
+            <div className="relative w-full sm:w-72">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                placeholder="Search customer, code, email or phone..."
+                className="app-input pl-8"
+              />
+            </div>
+          </div>
+
+          {loading && customers.length === 0 ? (
+            <LoadingState label="Loading customer directory…" />
+          ) : filteredCustomers.length === 0 ? (
+            <EmptyState
+              title="No matching customers"
+              description={
+                customers.length === 0
+                  ? 'Add your first customer to begin tracking invoices, credit limits, and statements.'
+                  : 'Try adjusting your search or status filter.'
+              }
+              icon={<Users className="h-5 w-5" />}
+              action={
+                canWrite && customers.length === 0 ? (
+                  <Button variant="primary" size="sm" onClick={() => setIsNewCustomerOpen(true)}>
+                    <Plus className="h-3.5 w-3.5" />
+                    Add Customer
+                  </Button>
+                ) : undefined
+              }
+            />
+          ) : (
+            <>
+              <div className="overflow-x-auto">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Code</th>
+                      <th>Customer / Company</th>
+                      <th>Primary Contact</th>
+                      <th>Email &amp; Phone</th>
+                      <th>Terms</th>
+                      <th>Status</th>
+                      <th className="numeric-cell">Balance Due</th>
+                      <th className="text-right">Profile</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pagedCustomers.map(cust => {
+                      const stats = invoiceCountsByCustomer.get(cust.id);
+                      return (
+                        <tr
+                          key={cust.id}
+                          tabIndex={0}
+                          onClick={() => openCustomerProfile(cust.id)}
+                          onMouseEnter={e => handleRowHoverStart(cust, e.currentTarget)}
+                          onMouseLeave={handleRowHoverEnd}
+                          onFocus={e => handleRowHoverStart(cust, e.currentTarget)}
+                          onBlur={handleRowHoverEnd}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              openCustomerProfile(cust.id);
+                            }
+                          }}
+                          className="cursor-pointer focus:outline-none focus:bg-brand-50/70 dark:focus:bg-brand-500/10"
+                        >
+                          <td className="font-mono font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                            {cust.customerCode}
+                          </td>
+                          <td>
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-2xs font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
+                                {initialsFor(cust.companyName)}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="font-semibold text-slate-900 dark:text-white truncate">
+                                  {cust.companyName}
+                                </div>
+                                {stats && stats.total > 0 && (
+                                  <div className="text-2xs text-slate-500 dark:text-slate-400">
+                                    {stats.total} invoice{stats.total === 1 ? '' : 's'}
+                                    {stats.overdue > 0 ? ` · ${stats.overdue} overdue` : ''}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </td>
+                          <td className="text-slate-700 dark:text-slate-200">{cust.name || '—'}</td>
+                          <td>
+                            <div className="text-xs text-slate-700 dark:text-slate-300 truncate max-w-[210px]">
+                              {cust.email || '—'}
+                            </div>
+                            {cust.phone && (
+                              <div className="text-2xs font-mono text-slate-500 dark:text-slate-400">
+                                {cust.phone}
+                              </div>
+                            )}
+                          </td>
+                          <td className="font-mono text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                            {cust.terms || 'Net 30'}
+                          </td>
+                          <td>
+                            <StatusBadge tone={customerStatusTone(cust.customerStatus)}>
+                              {cust.customerStatus}
+                            </StatusBadge>
+                          </td>
+                          <td
+                            className={`numeric-cell font-mono font-bold ${
+                              cust.balance > 0
+                                ? 'text-brand-700 dark:text-brand-300'
+                                : 'text-slate-500 dark:text-slate-400'
+                            }`}
+                          >
+                            {formatCurrency(cust.balance, cust.currencyCode || currency)}
+                          </td>
+                          <td className="text-right">
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 dark:text-brand-300">
+                              Open <ChevronRight className="h-3.5 w-3.5" />
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {totalListPages > 1 && (
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-2.5 text-xs text-slate-500 dark:border-white/[0.08] dark:text-slate-400">
+                  <span>
+                    Page <strong className="text-slate-900 dark:text-white">{listPage}</strong> of{' '}
+                    {totalListPages} · {filteredCustomers.length} customers
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={listPage <= 1}
+                      onClick={() => setListPage(p => Math.max(1, p - 1))}
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" />
+                      Previous
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={listPage >= totalListPages}
+                      onClick={() => setListPage(p => Math.min(totalListPages, p + 1))}
+                    >
+                      Next
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        {/* Hover Quick-Detail Card */}
+        {hoveredCustomer && (
+          <div
+            role="tooltip"
+            style={{ top: hoverPos.top, left: hoverPos.left }}
+            className="pointer-events-none fixed z-40 w-[348px] surface shadow-xl p-4 space-y-3 border-slate-200 dark:border-white/15 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md"
+          >
+            <div className="flex items-start justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-xs font-bold text-white">
+                  {initialsFor(hoveredCustomer.companyName)}
+                </span>
+                <div className="min-w-0">
+                  <div className="font-bold text-sm text-slate-900 dark:text-white truncate">
+                    {hoveredCustomer.companyName}
+                  </div>
+                  <div className="text-2xs font-mono text-slate-500 dark:text-slate-400">
+                    {hoveredCustomer.customerCode} · {hoveredCustomer.name}
+                  </div>
+                </div>
+              </div>
+              <StatusBadge tone={customerStatusTone(hoveredCustomer.customerStatus)}>
+                {hoveredCustomer.customerStatus}
+              </StatusBadge>
+            </div>
+
+            <div className="grid grid-cols-2 gap-x-3 gap-y-2 border-y border-slate-100 py-2.5 text-2xs dark:border-white/[0.08]">
+              <div>
+                <div className="text-slate-400 font-semibold">Email</div>
+                <div className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                  {hoveredCustomer.email || 'None on file'}
+                </div>
+              </div>
+              <div>
+                <div className="text-slate-400 font-semibold">Phone</div>
+                <div className="font-mono font-medium text-slate-800 dark:text-slate-200 truncate">
+                  {hoveredCustomer.phone || 'None on file'}
+                </div>
+              </div>
+              <div>
+                <div className="text-slate-400 font-semibold">Terms &amp; Limit</div>
+                <div className="font-mono font-medium text-slate-800 dark:text-slate-200">
+                  {hoveredCustomer.terms}
+                  {hoveredCustomer.creditLimit !== null
+                    ? ` · ${formatCurrency(hoveredCustomer.creditLimit, hoveredCustomer.currencyCode || currency)}`
+                    : ''}
+                </div>
+              </div>
+              <div>
+                <div className="text-slate-400 font-semibold">Tax / Exemption</div>
+                <div className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                  {hoveredCustomer.isTaxExempt
+                    ? hoveredCustomer.taxExemptionValid
+                      ? 'Tax Exempt'
+                      : 'Permit Expired'
+                    : hoveredCustomer.taxRegistrationNumber || 'Standard'}
+                </div>
+              </div>
+              {hoveredCustomer.billingAddress && (
+                <div className="col-span-2">
+                  <div className="text-slate-400 font-semibold">Billing Address</div>
+                  <div className="text-slate-700 dark:text-slate-300 truncate">
+                    {hoveredCustomer.billingAddress}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between text-2xs">
+              <div className="text-slate-500 dark:text-slate-400">
+                <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                  {hoveredStats?.total ?? 0}
+                </span>{' '}
+                invoices ({hoveredStats?.open ?? 0} open)
+              </div>
+              <div className="font-mono font-bold text-brand-700 dark:text-brand-300 tabular-nums">
+                Bal: {formatCurrency(hoveredCustomer.balance, hoveredCustomer.currencyCode || currency)}
+              </div>
+            </div>
+          </div>
+        )}
+      </PageShell>
+    );
+  }
+
+  /* =========================================================================
+     VIEW 2: SELECTED CUSTOMER FULL PAGE (MATCHING REFERENCE SCREENSHOT)
+     ========================================================================= */
+  return (
+    <PageShell>
+      {/* Top Bar with Back, Breadcrumb & Page Actions */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-3.5 dark:border-white/[0.08]">
+        <div className="flex min-w-0 items-center gap-3">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setEditingCust(false);
+              setViewMode('list');
+            }}
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Customer List
+          </Button>
+          <div className="min-w-0">
+            <h1 className="page-title truncate">{selectedCustomer.companyName}</h1>
+            <nav aria-label="Breadcrumb" className="mt-0.5 flex items-center gap-1.5 text-2xs text-slate-500 dark:text-slate-400">
+              <span>Sales</span>
+              <span aria-hidden="true">›</span>
+              <button
+                type="button"
+                onClick={() => setViewMode('list')}
+                className="hover:text-brand-600 dark:hover:text-brand-300 transition-colors"
+              >
+                Customers
+              </button>
+              <span aria-hidden="true">›</span>
+              <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                {selectedCustomer.companyName}
+              </span>
+            </nav>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" size="sm" onClick={() => handleOpenStatement(selectedCustomer.id)}>
+            <FileText className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" />
+            Customer Statement
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => setCurrentView('invoices')}>
+            <ArrowUpRight className="h-3.5 w-3.5" />
+            New Invoice
+          </Button>
+          {canWrite && (
+            <Button variant="primary" size="sm" onClick={() => setIsNewCustomerOpen(true)}>
+              <Plus className="h-3.5 w-3.5" />
+              Add Customer
+            </Button>
+          )}
+        </div>
+      </div>
 
       {errorMsg && (
         <InlineAlert tone="error" onDismiss={() => setErrorMsg(null)}>
@@ -487,408 +1195,811 @@ export const CustomersView: React.FC = () => {
         </InlineAlert>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-4 surface overflow-hidden flex flex-col">
-          <div className="p-3 border-b border-slate-200 dark:border-white/[0.08] space-y-2">
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                placeholder="Filter customers..."
-                className="app-input pl-8"
-              />
-            </div>
-            <div className="flex justify-between text-2xs font-mono text-slate-500 pt-1">
-              <span>{customers.length} Customers</span>
-              <span>
-                Total A/R:{' '}
-                <strong className="text-brand-600 dark:text-brand-400 tabular-nums">
-                  {formatCurrency(totalOutstanding, currency)}
-                </strong>
-              </span>
-            </div>
-          </div>
-
-          <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-[600px] overflow-y-auto">
-            {filteredCustomers.map(cust => {
-              const isSelected = cust.id === selectedCustomer?.id;
-              return (
+      {/* Main 2-Column Layout matching Reference Design */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* LEFT COLUMN: Customer Information + Addresses + Files */}
+        <aside className="lg:col-span-4 space-y-4">
+          <div className="surface overflow-visible">
+            <div className="surface-header">
+              <div className="flex items-center gap-2">
+                <Building2 className="h-4 w-4 text-brand-600 dark:text-brand-400" />
+                <h2 className="section-title">Customer Information</h2>
+              </div>
+              {canWrite && (
                 <button
-                  key={cust.id}
-                  onClick={() => setSelectedCustomerId(cust.id)}
-                  className={`w-full p-3 text-left transition-colors flex items-center justify-between ${
-                    isSelected
-                      ? 'bg-blue-50 dark:bg-blue-950/50 ring-1 ring-inset ring-blue-500/40'
-                      : 'hover:bg-slate-50 dark:hover:bg-slate-850'
-                  }`}
+                  type="button"
+                  onClick={() => (editingCust ? setEditingCust(false) : startEditingCustomer())}
+                  aria-label="Edit customer information"
+                  title="Edit customer details"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"
                 >
-                  <div className="truncate pr-2">
-                    <div className="font-bold text-xs text-slate-900 dark:text-white truncate">
-                      {cust.companyName}
-                    </div>
-                    <div className="text-2xs text-slate-500 truncate">
-                      {cust.customerCode} · {cust.name}
-                    </div>
-                  </div>
-                  <div className="text-right shrink-0 font-mono">
-                    <div
-                      className={`text-xs font-bold tabular-nums ${
-                        cust.balance > 0 ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400'
-                      }`}
-                    >
-                      {formatCurrency(cust.balance, currency)}
-                    </div>
-                    <div className="text-2xs text-slate-400">{cust.terms}</div>
-                  </div>
+                  <Pencil className="h-3.5 w-3.5" />
                 </button>
-              );
-            })}
-          </div>
-        </div>
+              )}
+            </div>
 
-        <div className="lg:col-span-8 space-y-6">
-          {selectedCustomer ? (
-            <>
-              <div className="p-6 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
-                  <div>
-                    <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                      <span>{selectedCustomer.companyName}</span>
-                      {selectedCustomer.isTaxExempt && selectedCustomer.taxExemptionValid && (
-                        <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 text-2xs font-bold">
-                          Tax Exempt
-                          {selectedCustomer.taxExemptionExpiry
-                            ? ` · exp ${selectedCustomer.taxExemptionExpiry}`
-                            : ''}
-                        </span>
-                      )}
-                      {selectedCustomer.isTaxExempt && !selectedCustomer.taxExemptionValid && (
-                        <span
-                          className="px-2 py-0.5 rounded bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 text-2xs font-bold"
-                          title="No active, unexpired reseller permit — tax will be charged"
-                        >
-                          Exemption Invalid
-                        </span>
-                      )}
-                      <span
-                        className={`px-2 py-0.5 rounded text-2xs font-bold uppercase ${
-                          selectedCustomer.customerStatus === 'blocked'
-                            ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
-                            : selectedCustomer.customerStatus === 'inactive'
-                            ? 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                            : 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300'
-                        }`}
-                      >
-                        {selectedCustomer.customerStatus}
-                      </span>
-                    </h2>
-                    <div className="text-xs text-slate-500">
-                      {selectedCustomer.customerCode} · Primary Contact:{' '}
-                      <span className="font-semibold text-slate-700 dark:text-slate-300">
-                        {selectedCustomer.name}
-                      </span>
-                    </div>
-                  </div>
+            <div className="p-4 space-y-4">
+              {/* Actions Dropdown Trigger */}
+              <div ref={actionsMenuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setActionsMenuOpen(v => !v)}
+                  aria-expanded={actionsMenuOpen}
+                  className="app-input flex w-full items-center justify-between text-xs font-semibold text-slate-700 hover:border-slate-300 dark:text-slate-200"
+                >
+                  <span>Actions</span>
+                  <ChevronDown
+                    className={`h-4 w-4 text-slate-400 transition-transform ${actionsMenuOpen ? 'rotate-180' : ''}`}
+                  />
+                </button>
 
-                  {editingCust && (
-                    <div className="grid w-full grid-cols-1 gap-2 rounded-lg border border-slate-200 p-3 dark:border-white/10 sm:grid-cols-2">
-                      <input className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm dark:border-white/10 dark:bg-slate-900" placeholder="Name" value={editForm.name} onChange={e => setEditForm(f => ({ ...f, name: e.target.value }))} />
-                      <input className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm dark:border-white/10 dark:bg-slate-900" placeholder="Email" value={editForm.email} onChange={e => setEditForm(f => ({ ...f, email: e.target.value }))} />
-                      <input className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm dark:border-white/10 dark:bg-slate-900" placeholder="Phone" value={editForm.phone} onChange={e => setEditForm(f => ({ ...f, phone: e.target.value }))} />
-                      <input className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm dark:border-white/10 dark:bg-slate-900" placeholder="Credit limit" value={editForm.creditLimit} onChange={e => setEditForm(f => ({ ...f, creditLimit: e.target.value }))} />
-                      <div className="flex justify-end gap-2 sm:col-span-2">
-                        <button type="button" onClick={() => setEditingCust(false)} className="btn btn-secondary btn-sm">Cancel</button>
-                        <button type="button" onClick={saveCustomerEdit} disabled={busy} className="btn btn-primary btn-sm">Save</button>
-                      </div>
-                    </div>
-                  )}
-                  <div className="flex flex-wrap items-center gap-2">
+                {actionsMenuOpen && (
+                  <div className="absolute left-0 right-0 z-30 mt-1.5 rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg dark:border-white/10 dark:bg-slate-900 text-xs">
                     {canWrite && (
                       <button
-                        onClick={() => {
-                          setEditForm({ name: selectedCustomer.companyName || selectedCustomer.name, email: selectedCustomer.email || '', phone: selectedCustomer.phone || '', creditLimit: selectedCustomer.creditLimit ? String(selectedCustomer.creditLimit) : '' });
-                          setEditingCust(v => !v);
-                        }}
-                        className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold text-xs"
+                        type="button"
+                        onClick={startEditingCustomer}
+                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/[0.06]"
                       >
-                        Edit
+                        <Pencil className="h-3.5 w-3.5 text-slate-400" />
+                        Edit Customer Details
                       </button>
                     )}
-                    <button onClick={() => setCurrentView('invoices')} className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold text-xs">New Invoice</button>
                     <button
-                      onClick={() => handleOpenStatement(selectedCustomer.id)}
-                      className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold text-xs"
+                      type="button"
+                      onClick={() => {
+                        setActionsMenuOpen(false);
+                        setCurrentView('invoices');
+                      }}
+                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/[0.06]"
                     >
-                      Statement
+                      <Plus className="h-3.5 w-3.5 text-brand-600" />
+                      Create New Invoice
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActionsMenuOpen(false);
+                        void handleOpenStatement(selectedCustomer.id);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/[0.06]"
+                    >
+                      <FileText className="h-3.5 w-3.5 text-slate-400" />
+                      Generate Statement
                     </button>
                     {canSendStatements && selectedCustomer.email && (
                       <button
+                        type="button"
                         disabled={busy}
-                        onClick={() => handleEmailStatement(selectedCustomer.id)}
-                        className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold text-xs flex items-center gap-1 disabled:opacity-50"
+                        onClick={() => {
+                          setActionsMenuOpen(false);
+                          void handleEmailStatement(selectedCustomer.id);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-white/[0.06]"
                       >
-                        <Mail className="w-3.5 h-3.5 text-blue-600" />
-                        <span>Email Statement</span>
+                        <Mail className="h-3.5 w-3.5 text-brand-600" />
+                        Email Statement
                       </button>
                     )}
                     {canWrite && (
                       <button
-                        onClick={() => setShowAddPermit(true)}
-                        className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold text-xs flex items-center gap-1"
+                        type="button"
+                        onClick={() => {
+                          setActionsMenuOpen(false);
+                          setShowAddPermit(true);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/[0.06]"
                       >
-                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>Add Permit</span>
+                        <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                        Add Tax Exemption Permit
                       </button>
                     )}
                     {canChangeCredit && (
                       <button
+                        type="button"
                         disabled={busy}
-                        onClick={handleChangeLimit}
-                        className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold text-xs disabled:opacity-50"
+                        onClick={() => {
+                          setActionsMenuOpen(false);
+                          void handleChangeLimit();
+                        }}
+                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-white/[0.06]"
                       >
-                        Change Limit
+                        <Clock className="h-3.5 w-3.5 text-amber-600" />
+                        Change Credit Limit
                       </button>
                     )}
                     {canWrite && selectedCustomer.customerStatus !== 'inactive' && (
                       <button
+                        type="button"
                         disabled={busy}
-                        onClick={() =>
-                          handleStatusChange(
+                        onClick={() => {
+                          setActionsMenuOpen(false);
+                          void handleStatusChange(
                             selectedCustomer.customerStatus === 'blocked' ? 'active' : 'blocked'
-                          )
-                        }
-                        className={`px-3 py-1.5 rounded-lg border font-semibold text-xs disabled:opacity-50 ${
+                          );
+                        }}
+                        className={`flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left font-semibold disabled:opacity-50 ${
                           selectedCustomer.customerStatus === 'blocked'
-                            ? 'border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-950/40'
-                            : 'border-rose-300 text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-300 dark:hover:bg-rose-950/40'
+                            ? 'text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-500/10'
+                            : 'text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-500/10'
                         }`}
                       >
-                        {selectedCustomer.customerStatus === 'blocked' ? 'Release Hold' : 'Credit Hold'}
+                        <ShieldCheck className="h-3.5 w-3.5" />
+                        {selectedCustomer.customerStatus === 'blocked'
+                          ? 'Release Credit Hold'
+                          : 'Place on Credit Hold'}
                       </button>
                     )}
-                    <button
-                      onClick={() => setCurrentView('invoices')}
-                      className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs"
-                    >
-                      Sales &amp; Invoices →
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-                  <div className="space-y-1">
-                    <span className="text-slate-400 font-semibold flex items-center gap-1">
-                      <Mail className="w-3.5 h-3.5" /> Email
-                    </span>
-                    <div className="font-medium text-slate-800 dark:text-slate-200 truncate">
-                      {selectedCustomer.email || 'None on file'}
-                    </div>
-                  </div>
-                  <div className="space-y-1">
-                    <span className="text-slate-400 font-semibold flex items-center gap-1">
-                      <Phone className="w-3.5 h-3.5" /> Phone
-                    </span>
-                    <div className="font-medium text-slate-800 dark:text-slate-200">
-                      {selectedCustomer.phone || 'None on file'}
-                    </div>
-                  </div>
-                  <div className="space-y-1">
-                    <span className="text-slate-400 font-semibold flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5" /> Terms &amp; Credit Limit
-                    </span>
-                    <div className="font-semibold text-slate-800 dark:text-slate-200 font-mono">
-                      {selectedCustomer.terms}{' '}
-                      {selectedCustomer.creditLimit !== null &&
-                        `· Limit ${formatCurrency(selectedCustomer.creditLimit, currency)}`}
-                    </div>
-                  </div>
-                </div>
-
-                {creditProfile && (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                    <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-850/60 border border-slate-200 dark:border-slate-800">
-                      <div className="text-2xs uppercase font-bold text-slate-400">Net Exposure</div>
-                      <div className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">
-                        {formatCurrency(creditProfile.exposure, selectedCustomer.currencyCode || currency)}
-                      </div>
-                      <div className="text-2xs text-slate-500">
-                        Invoices {formatCurrency(creditProfile.openInvoiceBalance, selectedCustomer.currencyCode || currency)}
-                      </div>
-                    </div>
-                    <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-850/60 border border-slate-200 dark:border-slate-800">
-                      <div className="text-2xs uppercase font-bold text-slate-400">Available Credit</div>
-                      <div
-                        className={`font-mono font-bold tabular-nums ${
-                          creditProfile.availableCredit !== null && creditProfile.availableCredit < 0
-                            ? 'text-rose-600 dark:text-rose-400'
-                            : 'text-emerald-600 dark:text-emerald-400'
-                        }`}
-                      >
-                        {creditProfile.availableCredit === null
-                          ? 'No limit'
-                          : formatCurrency(creditProfile.availableCredit, selectedCustomer.currencyCode || currency)}
-                      </div>
-                      <div className="text-2xs text-slate-500">
-                        Limit{' '}
-                        {creditProfile.creditLimit === null
-                          ? '—'
-                          : formatCurrency(creditProfile.creditLimit, selectedCustomer.currencyCode || currency)}
-                      </div>
-                    </div>
-                    <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-850/60 border border-slate-200 dark:border-slate-800">
-                      <div className="text-2xs uppercase font-bold text-slate-400">Unapplied Cash</div>
-                      <div className="font-mono font-bold text-amber-600 dark:text-amber-400 tabular-nums">
-                        {formatCurrency(creditProfile.unappliedReceipts, selectedCustomer.currencyCode || currency)}
-                      </div>
-                      <div className="text-2xs text-slate-500">
-                        Credit memos {formatCurrency(creditProfile.unappliedCreditMemos, selectedCustomer.currencyCode || currency)}
-                      </div>
-                    </div>
-                    <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-850/60 border border-slate-200 dark:border-slate-800">
-                      <div className="text-2xs uppercase font-bold text-slate-400">Currency / Terms</div>
-                      <div className="font-mono font-bold text-slate-900 dark:text-white">
-                        {selectedCustomer.currencyCode || currency}
-                      </div>
-                      <div className="text-2xs text-slate-500">{selectedCustomer.terms}</div>
-                    </div>
                   </div>
                 )}
+              </div>
 
-                <div className="space-y-1 text-xs">
-                  <span className="text-slate-400 font-semibold flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5" /> Billing Address
+              {/* Customer Identity Header */}
+              <div className="flex items-start justify-between gap-2.5 pt-1">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-sm font-bold text-white">
+                    {initialsFor(selectedCustomer.companyName)}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="font-bold text-sm text-slate-900 dark:text-white truncate">
+                      {selectedCustomer.companyName}
+                    </div>
+                    <div className="text-2xs text-slate-500 dark:text-slate-400 truncate">
+                      {selectedCustomer.customerCode} · {selectedCustomer.name || 'Company'}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex flex-col items-end gap-1 shrink-0">
+                  <StatusBadge tone={customerStatusTone(selectedCustomer.customerStatus)}>
+                    {selectedCustomer.customerStatus}
+                  </StatusBadge>
+                  {selectedCustomer.isTaxExempt && (
+                    <StatusBadge tone={selectedCustomer.taxExemptionValid ? 'success' : 'danger'}>
+                      {selectedCustomer.taxExemptionValid ? 'Tax Exempt' : 'Permit Expired'}
+                    </StatusBadge>
+                  )}
+                </div>
+              </div>
+
+              {/* Inline Edit Drawer */}
+              {editingCust && (
+                <form
+                  onSubmit={saveCustomerEdit}
+                  className="space-y-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/[0.03]"
+                >
+                  <FormField label="Primary Contact Name">
+                    <input
+                      className="app-input"
+                      value={editForm.name}
+                      onChange={e => setEditForm(f => ({ ...f, name: e.target.value }))}
+                    />
+                  </FormField>
+                  <FormField label="Email">
+                    <input
+                      type="email"
+                      className="app-input"
+                      value={editForm.email}
+                      onChange={e => setEditForm(f => ({ ...f, email: e.target.value }))}
+                    />
+                  </FormField>
+                  <div className="grid grid-cols-2 gap-2">
+                    <FormField label="Phone">
+                      <input
+                        className="app-input font-mono"
+                        value={editForm.phone}
+                        onChange={e => setEditForm(f => ({ ...f, phone: e.target.value }))}
+                      />
+                    </FormField>
+                    <FormField label="Credit Limit">
+                      <input
+                        type="number"
+                        className="app-input font-mono"
+                        value={editForm.creditLimit}
+                        onChange={e => setEditForm(f => ({ ...f, creditLimit: e.target.value }))}
+                      />
+                    </FormField>
+                  </div>
+                  <FormField label="Billing Address">
+                    <input
+                      className="app-input"
+                      value={editForm.billingAddress}
+                      onChange={e => setEditForm(f => ({ ...f, billingAddress: e.target.value }))}
+                    />
+                  </FormField>
+                  <FormField label="Shipping Address">
+                    <input
+                      className="app-input"
+                      value={editForm.shippingAddress}
+                      onChange={e => setEditForm(f => ({ ...f, shippingAddress: e.target.value }))}
+                    />
+                  </FormField>
+                  <div className="flex justify-end gap-2 pt-1">
+                    <Button variant="secondary" size="sm" onClick={() => setEditingCust(false)}>
+                      Cancel
+                    </Button>
+                    <Button type="submit" variant="primary" size="sm" loading={busy}>
+                      Save
+                    </Button>
+                  </div>
+                </form>
+              )}
+
+              {/* Structured Key-Value Grid matching screenshot */}
+              <div className="grid grid-cols-2 gap-x-3 gap-y-3 border-t border-slate-200 pt-3.5 text-xs dark:border-white/[0.08]">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1 text-2xs font-medium text-slate-400">
+                    <User className="h-3 w-3 shrink-0" /> Primary Contact
+                  </div>
+                  <div className="mt-0.5 font-semibold text-slate-800 dark:text-slate-200 truncate">
+                    {selectedCustomer.name || '—'}
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1 text-2xs font-medium text-slate-400">
+                    <Mail className="h-3 w-3 shrink-0" /> Email
+                  </div>
+                  <div className="mt-0.5 font-semibold text-slate-800 dark:text-slate-200 truncate" title={selectedCustomer.email}>
+                    {selectedCustomer.email || 'None on file'}
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1 text-2xs font-medium text-slate-400">
+                    <Hash className="h-3 w-3 shrink-0" /> Tax Number
+                  </div>
+                  <div className="mt-0.5 font-mono font-semibold text-slate-800 dark:text-slate-200 truncate">
+                    {selectedCustomer.taxRegistrationNumber || 'None on file'}
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1 text-2xs font-medium text-slate-400">
+                    <Clock className="h-3 w-3 shrink-0" /> Payment Terms
+                  </div>
+                  <div className="mt-0.5 font-semibold text-slate-800 dark:text-slate-200">
+                    {selectedCustomer.terms || 'Net 30'}
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1 text-2xs font-medium text-slate-400">
+                    <ShieldCheck className="h-3 w-3 shrink-0" /> Credit Limit
+                  </div>
+                  <div className="mt-0.5 font-mono font-semibold text-slate-800 dark:text-slate-200 tabular-nums">
+                    {selectedCustomer.creditLimit !== null
+                      ? formatCurrency(selectedCustomer.creditLimit, custCurrency)
+                      : 'No limit'}
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1 text-2xs font-medium text-slate-400">
+                    <Phone className="h-3 w-3 shrink-0" /> Phone Number
+                  </div>
+                  <div className="mt-0.5 font-mono font-semibold text-slate-800 dark:text-slate-200 truncate">
+                    {selectedCustomer.phone || 'None on file'}
+                  </div>
+                </div>
+              </div>
+
+              {/* Address Section (Billing + Shipping Highlight Cards) */}
+              <div className="space-y-2.5 border-t border-slate-200 pt-3.5 dark:border-white/[0.08]">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
+                    <MapPin className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" />
+                    Address
                   </span>
-                  <div className="text-slate-700 dark:text-slate-300">
-                    {selectedCustomer.billingAddress || 'No address specified'}
+                  <button
+                    type="button"
+                    onClick={() => setDetailTab('contacts_branches')}
+                    title="Manage addresses & branches"
+                    className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-slate-200 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-white/10 dark:text-slate-400 dark:hover:bg-white/10"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 dark:border-white/[0.08] dark:bg-white/[0.02]">
+                  <div className="flex items-start gap-2.5">
+                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-slate-500 border border-slate-200 dark:bg-slate-800 dark:border-white/10 dark:text-slate-300">
+                      <MapPin className="h-3.5 w-3.5" />
+                    </span>
+                    <div className="min-w-0 text-xs">
+                      <div className="font-semibold text-slate-900 dark:text-white">Billing Address</div>
+                      <p className="mt-0.5 text-2xs leading-relaxed text-slate-600 dark:text-slate-400">
+                        {billingBranch?.address || selectedCustomer.billingAddress || 'No billing address on file'}
+                      </p>
+                      {(billingBranch?.phone || selectedCustomer.phone) && (
+                        <div className="mt-1 font-mono text-2xs text-slate-500 dark:text-slate-400">
+                          {billingBranch?.phone || selectedCustomer.phone}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
 
-                {customerPermits.length > 0 && (
-                  <div className="p-3 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-xs">
-                    <div className="font-bold text-emerald-800 dark:text-emerald-300 mb-1">
-                      Reseller / Tax Exemption Permits ({customerPermits.length})
+                <div className="rounded-lg border border-brand-300 bg-brand-50/50 p-3 dark:border-brand-500/35 dark:bg-brand-500/10">
+                  <div className="flex items-start gap-2.5">
+                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-brand-700 border border-brand-200 dark:bg-slate-800 dark:border-brand-500/30 dark:text-brand-300">
+                      <Truck className="h-3.5 w-3.5" />
+                    </span>
+                    <div className="min-w-0 text-xs">
+                      <div className="font-semibold text-slate-900 dark:text-white">Shipping Address</div>
+                      <p className="mt-0.5 text-2xs leading-relaxed text-slate-600 dark:text-slate-300">
+                        {shippingBranch?.address ||
+                          selectedCustomer.shippingAddress ||
+                          selectedCustomer.billingAddress ||
+                          'Same as billing address'}
+                      </p>
+                      {(shippingBranch?.phone || selectedCustomer.phone) && (
+                        <div className="mt-1 font-mono text-2xs text-slate-500 dark:text-slate-400">
+                          {shippingBranch?.phone || selectedCustomer.phone}
+                        </div>
+                      )}
                     </div>
-                    <div className="flex flex-wrap gap-3 font-mono text-2xs">
-                      {customerPermits.map(p => (
-                        <span key={p.id}>
-                          #{p.permitNumber} ({p.jurisdiction || p.state || 'N/A'}) {p.expiresAt ? `exp ${p.expiresAt}` : ''}
-                        </span>
-                      ))}
-                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Files Section */}
+              <div className="space-y-2.5 border-t border-slate-200 pt-3.5 dark:border-white/[0.08]">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
+                    <FolderOpen className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" />
+                    Files
+                  </span>
+                  {canUpload && (
+                    <button
+                      type="button"
+                      onClick={() => setUploadOpen(true)}
+                      title="Attach file to customer"
+                      className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-slate-200 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-white/10 dark:text-slate-400 dark:hover:bg-white/10"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {customerAttachments.length === 0 ? (
+                  <div className="rounded-lg border border-dashed border-slate-200 p-3 text-center text-2xs text-slate-500 dark:border-white/10 dark:text-slate-400">
+                    No files attached to this customer yet.
+                    {canUpload && (
+                      <button
+                        type="button"
+                        onClick={() => setUploadOpen(true)}
+                        className="ml-1.5 font-semibold text-brand-600 hover:underline dark:text-brand-300"
+                      >
+                        Upload file
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    {customerAttachments.map(att => (
+                      <div
+                        key={att.attachmentId}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-2.5 py-2 text-xs dark:border-white/[0.08]"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => void handleOpenPreview('attachment', att.attachmentId)}
+                          className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                        >
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300">
+                            <FileText className="h-3.5 w-3.5" />
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block truncate font-semibold text-slate-800 dark:text-slate-200">
+                              {att.originalName}
+                            </span>
+                            <span className="block text-2xs text-slate-400 font-mono">
+                              {formatFileSize(att.sizeBytes)}
+                            </span>
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void documentsApi.downloadAttachment(att.attachmentId, att.originalName)}
+                          title="Download file"
+                          aria-label={`Download ${att.originalName}`}
+                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
+            </div>
+          </div>
+        </aside>
 
-              {/* Contacts */}
-              <div className="p-6 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
-                <CustomerContactsTab customerId={selectedCustomer.id} />
+        {/* RIGHT COLUMN: Invoices Segmented Summary + Ledger Tabs & Table */}
+        <div className="lg:col-span-8 space-y-4">
+          {/* Top Invoices Summary Card with Segmented Bar */}
+          <div className="surface p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="section-title">Invoices</h2>
+                {activeFinancialYear && (
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 dark:border-white/[0.1] bg-slate-50 dark:bg-white/[0.04] px-2 py-0.5 text-2xs text-slate-600 dark:text-slate-300">
+                    <span className="font-mono font-semibold">{activeFinancialYear.code}</span>
+                    <button
+                      type="button"
+                      onClick={() => setActiveFinancialYearId?.('all')}
+                      className="text-brand-600 dark:text-brand-400 hover:underline font-medium"
+                    >
+                      All years
+                    </button>
+                  </span>
+                )}
               </div>
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                Available Credit:{' '}
+                <strong className="font-mono text-slate-900 dark:text-white tabular-nums">
+                  {creditProfile
+                    ? creditProfile.availableCredit === null
+                      ? 'No limit'
+                      : formatCurrency(creditProfile.availableCredit, custCurrency)
+                    : '—'}
+                </strong>
+              </span>
+            </div>
 
-              {/* Branches & addresses */}
-              <div className="p-6 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
-                <CustomerBranchesTab customerId={selectedCustomer.id} />
+            <div className="flex flex-wrap items-baseline justify-between gap-3 text-xs">
+              <div className="text-slate-600 dark:text-slate-300">
+                Total invoice value:{' '}
+                <strong className="font-mono text-sm font-bold text-slate-900 dark:text-white tabular-nums">
+                  {formatCurrency(invoiceBreakdown.totalValue, custCurrency)}
+                </strong>
+                <span className="ml-2 text-2xs text-slate-500">
+                  {customerInvoices.length} Invoice{customerInvoices.length === 1 ? '' : 's'}
+                </span>
               </div>
+              <div className="text-slate-600 dark:text-slate-300">
+                Total net exposure:{' '}
+                <strong className="font-mono text-sm font-bold text-slate-900 dark:text-white tabular-nums">
+                  {formatCurrency(creditProfile?.exposure ?? selectedCustomer.balance, custCurrency)}
+                </strong>
+              </div>
+            </div>
 
-              {/* Invoices Ledger */}
-              <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
-                <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                  <h3 className="font-bold text-xs text-slate-900 dark:text-white uppercase tracking-wider">
-                    Customer Invoices &amp; Sales Receipts
-                  </h3>
-                  <span className="text-xs font-mono text-slate-500">{customerInvoices.length} Records</span>
+            {/* Segmented Bar (Paid / Due / Overdue) */}
+            <div
+              className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/[0.06] gap-0.5"
+              role="img"
+              aria-label={`Paid ${invoiceBreakdown.paidPct.toFixed(0)}%, Due ${invoiceBreakdown.duePct.toFixed(0)}%, Overdue ${invoiceBreakdown.overduePct.toFixed(0)}%`}
+            >
+              {invoiceBreakdown.paidValue > 0 && (
+                <div
+                  className="h-full bg-emerald-500 rounded-l-full transition-all"
+                  style={{ width: `${Math.max(3, invoiceBreakdown.paidPct)}%` }}
+                />
+              )}
+              {invoiceBreakdown.dueValue > 0 && (
+                <div
+                  className="h-full bg-amber-400 transition-all"
+                  style={{ width: `${Math.max(3, invoiceBreakdown.duePct)}%` }}
+                />
+              )}
+              {invoiceBreakdown.overdueValue > 0 && (
+                <div
+                  className="h-full bg-rose-500 rounded-r-full transition-all"
+                  style={{ width: `${Math.max(3, invoiceBreakdown.overduePct)}%` }}
+                />
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
+              <div className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
+                <span className="font-semibold text-slate-800 dark:text-slate-200">Paid</span>
+                <span className="text-2xs text-slate-500">{invoiceBreakdown.paidCount} Invoices</span>
+                <span className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">
+                  {formatCurrency(invoiceBreakdown.paidValue, custCurrency)}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
+                <span className="font-semibold text-slate-800 dark:text-slate-200">Due</span>
+                <span className="text-2xs text-slate-500">{invoiceBreakdown.dueCount} Invoices</span>
+                <span className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">
+                  {formatCurrency(invoiceBreakdown.dueValue, custCurrency)}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-full bg-rose-500 shrink-0" aria-hidden="true" />
+                <span className="font-semibold text-slate-800 dark:text-slate-200">Overdue</span>
+                <span className="text-2xs text-slate-500">{invoiceBreakdown.overdueCount} Invoices</span>
+                <span className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">
+                  {formatCurrency(invoiceBreakdown.overdueValue, custCurrency)}
+                </span>
+              </div>
+            </div>
+
+            {creditProfile && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 border-t border-slate-200 pt-3.5 text-xs dark:border-white/[0.08]">
+                <div>
+                  <div className="text-2xs font-semibold text-slate-400">Open Invoice Balance</div>
+                  <div className="mt-0.5 font-mono font-bold text-slate-900 dark:text-white tabular-nums">
+                    {formatCurrency(creditProfile.openInvoiceBalance, custCurrency)}
+                  </div>
                 </div>
+                <div>
+                  <div className="text-2xs font-semibold text-slate-400">Unapplied Cash</div>
+                  <div className="mt-0.5 font-mono font-bold text-amber-600 dark:text-amber-400 tabular-nums">
+                    {formatCurrency(creditProfile.unappliedReceipts, custCurrency)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-2xs font-semibold text-slate-400">Credit Memos</div>
+                  <div className="mt-0.5 font-mono font-bold text-slate-900 dark:text-white tabular-nums">
+                    {formatCurrency(creditProfile.unappliedCreditMemos, custCurrency)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-2xs font-semibold text-slate-400">Currency &amp; Terms</div>
+                  <div className="mt-0.5 font-mono font-bold text-slate-900 dark:text-white">
+                    {custCurrency} · {selectedCustomer.terms}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Main Ledger Card */}
+          <div className="surface overflow-hidden">
+            <div className="p-4 pb-3 border-b border-slate-200 dark:border-white/[0.08] space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-brand-600 dark:text-brand-400" />
+                  <h2 className="section-title">Invoices &amp; Account Activity</h2>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button variant="secondary" size="sm" onClick={handleExportCsv}>
+                    <Download className="h-3.5 w-3.5" />
+                    Export CSV
+                  </Button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-2xs text-slate-500 dark:text-slate-400">
+                <span>
+                  Payment Term:{' '}
+                  <strong className="text-slate-800 dark:text-slate-200">{selectedCustomer.terms}</strong>
+                </span>
+                <span>
+                  Account Receivable:{' '}
+                  <strong className="text-slate-800 dark:text-slate-200">
+                    {selectedCustomer.customerCode} - {selectedCustomer.companyName}
+                  </strong>
+                </span>
+                <span>
+                  Primary Contact:{' '}
+                  <strong className="text-slate-800 dark:text-slate-200">{selectedCustomer.name || '—'}</strong>
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <Tabs<DetailTab>
+                  ariaLabel="Customer detail sections"
+                  value={detailTab}
+                  onChange={setDetailTab}
+                  tabs={[
+                    { id: 'invoices', label: 'Invoices', badge: customerInvoices.length },
+                    { id: 'statements', label: 'Statement of Account', badge: statements.length },
+                    { id: 'open', label: 'Open Invoices', badge: openInvoices.length },
+                    { id: 'contacts_branches', label: 'Contacts & Addresses', badge: customerBranches.length },
+                    { id: 'permits_fx', label: 'Permits & FX', badge: customerPermits.length },
+                  ]}
+                />
+              </div>
+            </div>
+
+            {(detailTab === 'invoices' || detailTab === 'open') && (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 dark:border-white/[0.06] bg-slate-50/60 dark:bg-white/[0.01]">
+                  <div className="relative w-full sm:w-64">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="text"
+                      value={invoiceSearch}
+                      onChange={e => setInvoiceSearch(e.target.value)}
+                      placeholder="Search invoice # or notes..."
+                      className="app-input pl-8"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <label className="text-2xs font-semibold text-slate-500">Sort by</label>
+                    <select
+                      value={invoiceSort}
+                      onChange={e => setInvoiceSort(e.target.value as any)}
+                      className="app-input w-44"
+                    >
+                      <option value="date_desc">Date (Newest)</option>
+                      <option value="date_asc">Date (Oldest)</option>
+                      <option value="total_desc">Total (High–Low)</option>
+                      <option value="balance_desc">Balance Due</option>
+                    </select>
+                  </div>
+                </div>
+
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase tracking-wider font-bold text-2xs border-b border-slate-200 dark:border-slate-800">
+                  <table className="data-table">
+                    <thead>
                       <tr>
-                        <th className="px-4 py-2.5">DOC #</th>
-                        <th className="px-4 py-2.5">DATE</th>
-                        <th className="px-4 py-2.5">DUE DATE</th>
-                        <th className="px-4 py-2.5 text-right">TOTAL</th>
-                        <th className="px-4 py-2.5 text-right">PAID</th>
-                        <th className="px-4 py-2.5 text-right">BALANCE DUE</th>
-                        <th className="px-4 py-2.5 text-center">STATUS</th>
-                        <th className="px-4 py-2.5 text-right">ACTIONS</th>
+                        <th>Reference</th>
+                        <th className="numeric-cell">Total</th>
+                        <th className="numeric-cell">Paid</th>
+                        <th className="numeric-cell">Balance Due</th>
+                        <th>Date</th>
+                        <th>Invoice PDF</th>
+                        <th className="text-center">Payment Status</th>
+                        <th className="text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono">
-                      {customerInvoices.length === 0 ? (
+                    <tbody>
+                      {pagedDetailInvoices.length === 0 ? (
                         <tr>
-                          <td colSpan={8} className="px-4 py-8 text-center text-slate-400 font-sans">
-                            No active invoices posted for this customer.
+                          <td colSpan={8} className="px-4 py-10 text-center text-slate-400">
+                            {detailTab === 'open'
+                              ? 'No open invoices outstanding for this customer.'
+                              : 'No active invoices posted for this customer.'}
                           </td>
                         </tr>
                       ) : (
-                        customerInvoices.map(inv => (
-                          <tr key={inv.id} className="hover:bg-slate-50 dark:hover:bg-slate-850/50">
-                            <td className="px-4 py-2.5 font-bold text-blue-600 dark:text-blue-400">
-                              {inv.invoiceNumber}
-                            </td>
-                            <td className="px-4 py-2.5 text-slate-500">{inv.invoiceDate}</td>
-                            <td className="px-4 py-2.5 text-slate-500">{inv.dueDate}</td>
-                            <td className="px-4 py-2.5 text-right font-bold tabular-nums">
-                              {formatCurrency(inv.total, currency)}
-                            </td>
-                            <td className="px-4 py-2.5 text-right text-emerald-600 tabular-nums">
-                              {formatCurrency(inv.amountPaid, currency)}
-                            </td>
-                            <td className="px-4 py-2.5 text-right font-bold text-blue-600 tabular-nums">
-                              {formatCurrency(inv.balanceDue, currency)}
-                            </td>
-                            <td className="px-4 py-2.5 text-center font-sans">
-                              <span
-                                className={`px-2 py-0.5 rounded text-2xs font-bold uppercase ${
-                                  inv.balanceDue === 0
-                                    ? 'bg-emerald-100 text-emerald-800'
-                                    : 'bg-blue-100 text-blue-800'
-                                }`}
-                              >
-                                {inv.isSalesReceipt ? 'Receipt' : inv.status}
-                              </span>
-                            </td>
-                            <td className="px-4 py-2.5 text-right font-sans">
-                              {renderCustomerInvoiceActions(inv)}
-                            </td>
-                          </tr>
-                        ))
+                        pagedDetailInvoices.map(inv => {
+                          const pStatus = invoicePaymentTone(inv, todayStr);
+                          const previewKind: DocumentPreviewKind = inv.isSalesReceipt ? 'sales_receipt' : 'invoice';
+                          return (
+                            <tr key={inv.id}>
+                              <td>
+                                <RecordNumberLink
+                                  number={inv.invoiceNumber}
+                                  title={`Open & highlight ${inv.invoiceNumber} in Invoices`}
+                                  onClick={() => {
+                                    openInvoiceRecord({
+                                      invoiceId: inv.id,
+                                      invoiceNumber: inv.invoiceNumber,
+                                      tab: 'invoices',
+                                      mode: 'highlight',
+                                    });
+                                    setCurrentView('invoices');
+                                  }}
+                                />
+                              </td>
+                              <td className="numeric-cell font-mono font-bold tabular-nums">
+                                {formatCurrency(inv.total, custCurrency)}
+                              </td>
+                              <td className="numeric-cell font-mono text-emerald-600 dark:text-emerald-400 tabular-nums">
+                                {formatCurrency(inv.amountPaid, custCurrency)}
+                              </td>
+                              <td className="numeric-cell font-mono font-bold text-brand-700 dark:text-brand-300 tabular-nums">
+                                {formatCurrency(inv.balanceDue, custCurrency)}
+                              </td>
+                              <td className="font-mono text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                                {inv.invoiceDate}
+                              </td>
+                              <td>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleOpenPreview(previewKind, inv.id)}
+                                  className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-slate-700 hover:text-brand-700 dark:text-slate-300 dark:hover:text-brand-300"
+                                >
+                                  <FileText className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
+                                  <span>{inv.invoiceNumber}</span>
+                                </button>
+                              </td>
+                              <td className="text-center">
+                                <StatusBadge tone={pStatus.tone}>{pStatus.label}</StatusBadge>
+                              </td>
+                              <td className="text-right">{renderCustomerInvoiceActions(inv)}</td>
+                            </tr>
+                          );
+                        })
                       )}
                     </tbody>
                   </table>
                 </div>
-              </div>
 
-              {/* Unapplied cash allocation workbench (D-3 / D-5) */}
-              <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
-                <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                  <h3 className="font-bold text-xs text-slate-900 dark:text-white uppercase tracking-wider">
-                    Unapplied Receipts
-                  </h3>
-                  <span className="text-xs font-mono text-slate-500">{unappliedPayments.length} Available</span>
+                {activeDetailInvoices.length > INV_PAGE_SIZE && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-2.5 text-xs text-slate-500 dark:border-white/[0.08] dark:text-slate-400">
+                    <span>
+                      Page <strong className="text-slate-900 dark:text-white">{invoicePage}</strong> of{' '}
+                      {totalInvoicePages}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={invoicePage <= 1}
+                        onClick={() => setInvoicePage(p => Math.max(1, p - 1))}
+                      >
+                        Previous
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={invoicePage >= totalInvoicePages}
+                        onClick={() => setInvoicePage(p => Math.min(totalInvoicePages, p + 1))}
+                      >
+                        Next
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+
+            {detailTab === 'statements' && (
+              <div className="p-4 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50/80 p-3 dark:border-white/[0.08] dark:bg-white/[0.02]">
+                  <div className="text-xs text-slate-600 dark:text-slate-300">
+                    Generate an up-to-date Account Statement or review archived snapshots.
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button variant="secondary" size="sm" onClick={() => handleOpenStatement(selectedCustomer.id)}>
+                      <FileText className="h-3.5 w-3.5" />
+                      Generate Statement
+                    </Button>
+                    {canSendStatements && selectedCustomer.email && (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => handleEmailStatement(selectedCustomer.id)}
+                      >
+                        <Mail className="h-3.5 w-3.5" />
+                        Email Statement
+                      </Button>
+                    )}
+                  </div>
                 </div>
-                <div className="p-4 space-y-3 text-xs">
-                  {unappliedPayments.length === 0 ? (
-                    <div className="text-slate-400">No unapplied customer receipts.</div>
+
+                {/* Statement Archive */}
+                <div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                      Statement History
+                    </h3>
+                    <span className="text-2xs font-mono text-slate-500">{statements.length} Saved</span>
+                  </div>
+                  {statements.length === 0 ? (
+                    <div className="rounded-lg border border-dashed border-slate-200 p-6 text-center text-xs text-slate-400 dark:border-white/10">
+                      No statements archived yet.
+                    </div>
                   ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs font-mono">
-                        <thead className="text-2xs uppercase text-slate-500 border-b dark:border-slate-800">
+                    <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-white/[0.08]">
+                      <table className="data-table">
+                        <thead>
                           <tr>
-                            <th className="py-2">Payment #</th>
-                            <th className="py-2">Date</th>
-                            <th className="py-2">Method</th>
-                            <th className="py-2 text-right">Unapplied</th>
+                            <th>Statement Date</th>
+                            <th>Period</th>
+                            <th className="numeric-cell">Closing Balance</th>
+                            <th>Status</th>
+                            <th className="text-right">Action</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                          {unappliedPayments.map(p => (
-                            <tr key={p.paymentId}>
-                              <td className="py-2 font-bold text-blue-600 dark:text-blue-400">{p.paymentNumber}</td>
-                              <td className="py-2 text-slate-500">{p.paymentDate}</td>
-                              <td className="py-2 text-slate-500">{p.paymentMethod}</td>
-                              <td className="py-2 text-right font-bold text-amber-600 dark:text-amber-400">
-                                {formatCurrency(p.unapplied, p.currencyCode || currency)}
+                        <tbody>
+                          {statements.map(s => (
+                            <tr key={s.statementId}>
+                              <td className="font-mono font-bold">{s.statementDate}</td>
+                              <td className="font-mono text-slate-500">
+                                {s.periodStart} → {s.periodEnd}
+                              </td>
+                              <td className="numeric-cell font-mono font-bold">
+                                {formatCurrency(s.closingBalance, custCurrency)}
+                              </td>
+                              <td>
+                                <StatusBadge tone={s.emailedAt ? 'success' : 'neutral'}>
+                                  {s.emailedAt ? 'Emailed' : 'Archived'}
+                                </StatusBadge>
+                              </td>
+                              <td className="text-right">
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
+                                  onClick={() => handleOpenStatement(selectedCustomer.id, s.periodStart, s.periodEnd)}
+                                >
+                                  View
+                                </Button>
                               </td>
                             </tr>
                           ))}
@@ -896,212 +2007,303 @@ export const CustomersView: React.FC = () => {
                       </table>
                     </div>
                   )}
-
-                  {canAllocate && unappliedPayments.length > 0 && customerInvoices.some(i => i.balanceDue > 0) && (
-                    <form onSubmit={handleAllocate} className="flex flex-wrap items-end gap-2 pt-2 border-t dark:border-slate-800">
-                      <div>
-                        <label className="font-semibold block mb-1 text-2xs uppercase text-slate-400">Receipt</label>
-                        <select
-                          value={allocation.paymentId}
-                          onChange={e => setAllocation(p => ({ ...p, paymentId: e.target.value }))}
-                          className="border rounded px-2 py-1.5 dark:bg-slate-850 dark:border-slate-700 min-w-[140px]"
-                        >
-                          <option value="">Select receipt…</option>
-                          {unappliedPayments.map(p => (
-                            <option key={p.paymentId} value={p.paymentId}>
-                              {p.paymentNumber} · {formatCurrency(p.unapplied, p.currencyCode || currency)}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div>
-                        <label className="font-semibold block mb-1 text-2xs uppercase text-slate-400">Invoice</label>
-                        <select
-                          value={allocation.invoiceId}
-                          onChange={e => setAllocation(p => ({ ...p, invoiceId: e.target.value }))}
-                          className="border rounded px-2 py-1.5 dark:bg-slate-850 dark:border-slate-700 min-w-[160px]"
-                        >
-                          <option value="">Select invoice…</option>
-                          {customerInvoices
-                            .filter(i => i.balanceDue > 0)
-                            .map(i => (
-                              <option key={i.id} value={i.id}>
-                                {i.invoiceNumber} · {formatCurrency(i.balanceDue, currency)} due
-                              </option>
-                            ))}
-                        </select>
-                      </div>
-                      <div>
-                        <label className="font-semibold block mb-1 text-2xs uppercase text-slate-400">Amount (optional)</label>
-                        <input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          value={allocation.amount}
-                          onChange={e => setAllocation(p => ({ ...p, amount: e.target.value }))}
-                          placeholder="Full remaining"
-                          className="border rounded px-2 py-1.5 w-32 font-mono dark:bg-slate-850 dark:border-slate-700"
-                        />
-                      </div>
-                      <button
-                        type="submit"
-                        disabled={busy || !allocation.paymentId || !allocation.invoiceId}
-                        className="px-3 py-1.5 rounded bg-blue-600 text-white font-bold disabled:opacity-50"
-                      >
-                        Apply Receipt
-                      </button>
-                    </form>
-                  )}
                 </div>
-              </div>
 
-              {/* Statement archive */}
-              <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
-                <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                  <h3 className="font-bold text-xs text-slate-900 dark:text-white uppercase tracking-wider">
-                    Statement History
-                  </h3>
-                  <span className="text-xs font-mono text-slate-500">{statements.length} Saved</span>
-                </div>
-                <div className="p-4 text-xs">
-                  {statements.length === 0 ? (
-                    <div className="text-slate-400">No statements archived yet.</div>
+                {/* Unapplied Receipts */}
+                <div className="border-t border-slate-200 pt-4 dark:border-white/[0.08]">
+                  <div className="mb-2 flex items-center justify-between">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                      Unapplied Receipts
+                    </h3>
+                    <span className="text-2xs font-mono text-slate-500">{unappliedPayments.length} Available</span>
+                  </div>
+                  {unappliedPayments.length === 0 ? (
+                    <div className="text-xs text-slate-400">No unapplied customer receipts.</div>
                   ) : (
-                    <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {statements.map(s => (
-                        <div key={s.statementId} className="py-2 flex items-center justify-between font-mono">
+                    <div className="space-y-3">
+                      <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-white/[0.08]">
+                        <table className="data-table font-mono">
+                          <thead>
+                            <tr>
+                              <th>Payment #</th>
+                              <th>Date</th>
+                              <th>Method</th>
+                              <th className="numeric-cell">Unapplied</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {unappliedPayments.map(p => (
+                              <tr key={p.paymentId}>
+                                <td>
+                                  <RecordNumberLink
+                                    number={p.paymentNumber}
+                                    title={`Open & highlight ${p.paymentNumber} in Payments`}
+                                    onClick={() => {
+                                      openInvoiceRecord({
+                                        paymentId: p.paymentId,
+                                        paymentNumber: p.paymentNumber,
+                                        tab: 'payments',
+                                        mode: 'highlight',
+                                      });
+                                      setCurrentView('invoices');
+                                    }}
+                                  />
+                                </td>
+                                <td className="text-slate-500">{p.paymentDate}</td>
+                                <td className="font-sans text-slate-500">{p.paymentMethod}</td>
+                                <td className="numeric-cell font-bold text-amber-600 dark:text-amber-400">
+                                  {formatCurrency(p.unapplied, p.currencyCode || currency)}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {canAllocate && customerInvoices.some(i => i.balanceDue > 0) && (
+                        <form onSubmit={handleAllocate} className="flex flex-wrap items-end gap-2 pt-2">
                           <div>
-                            <span className="font-bold">{s.statementDate}</span>{' '}
-                            <span className="text-slate-500">
-                              ({s.periodStart} → {s.periodEnd})
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-4">
-                            <span className="text-slate-500">
-                              Close {formatCurrency(s.closingBalance, selectedCustomer.currencyCode || currency)}
-                            </span>
-                            <span className={`px-2 py-0.5 rounded text-2xs font-bold uppercase ${s.emailedAt ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>
-                              {s.emailedAt ? 'Emailed' : 'Archived'}
-                            </span>
-                            <button
-                              onClick={() => handleOpenStatement(selectedCustomer.id, s.periodStart, s.periodEnd)}
-                              className="text-blue-600 dark:text-blue-400 font-bold"
+                            <label className="app-label">Receipt</label>
+                            <select
+                              value={allocation.paymentId}
+                              onChange={e => setAllocation(p => ({ ...p, paymentId: e.target.value }))}
+                              className="app-input min-w-[160px]"
                             >
-                              View
-                            </button>
+                              <option value="">Select receipt…</option>
+                              {unappliedPayments.map(p => (
+                                <option key={p.paymentId} value={p.paymentId}>
+                                  {p.paymentNumber} · {formatCurrency(p.unapplied, p.currencyCode || currency)}
+                                </option>
+                              ))}
+                            </select>
                           </div>
-                        </div>
-                      ))}
+                          <div>
+                            <label className="app-label">Invoice</label>
+                            <select
+                              value={allocation.invoiceId}
+                              onChange={e => setAllocation(p => ({ ...p, invoiceId: e.target.value }))}
+                              className="app-input min-w-[180px]"
+                            >
+                              <option value="">Select invoice…</option>
+                              {customerInvoices
+                                .filter(i => i.balanceDue > 0)
+                                .map(i => (
+                                  <option key={i.id} value={i.id}>
+                                    {i.invoiceNumber} · {formatCurrency(i.balanceDue, currency)} due
+                                  </option>
+                                ))}
+                            </select>
+                          </div>
+                          <div>
+                            <label className="app-label">Amount (optional)</label>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={allocation.amount}
+                              onChange={e => setAllocation(p => ({ ...p, amount: e.target.value }))}
+                              placeholder="Full remaining"
+                              className="app-input w-36 font-mono"
+                            />
+                          </div>
+                          <Button
+                            type="submit"
+                            variant="primary"
+                            size="sm"
+                            disabled={busy || !allocation.paymentId || !allocation.invoiceId}
+                          >
+                            Apply Receipt
+                          </Button>
+                        </form>
+                      )}
                     </div>
                   )}
                 </div>
               </div>
+            )}
 
-              {/* FX revaluation (D-8) */}
-              {canRevalueFx && (
-                <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
-                  <button
-                    onClick={() => setShowFxPanel(v => !v)}
-                    className="w-full px-5 py-3 flex items-center justify-between text-left"
-                  >
-                    <span className="font-bold text-xs text-slate-900 dark:text-white uppercase tracking-wider">
-                      Period-End FX Revaluation
-                    </span>
-                    <span className="text-xs text-slate-500">{showFxPanel ? 'Hide' : 'Open'}</span>
-                  </button>
-                  {showFxPanel && (
-                    <div className="p-4 border-t dark:border-slate-800 space-y-3 text-xs">
-                      <div className="flex flex-wrap items-end gap-2">
-                        <div>
-                          <label className="font-semibold block mb-1 text-2xs uppercase text-slate-400">As of</label>
-                          <input
-                            type="date"
-                            value={fx.asOfDate}
-                            onChange={e => setFx(p => ({ ...p, asOfDate: e.target.value }))}
-                            className="border rounded px-2 py-1.5 dark:bg-slate-850 dark:border-slate-700"
-                          />
-                        </div>
-                        <div>
-                          <label className="font-semibold block mb-1 text-2xs uppercase text-slate-400">Currency (optional)</label>
-                          <input
-                            value={fx.currencyCode}
-                            maxLength={3}
-                            onChange={e => setFx(p => ({ ...p, currencyCode: e.target.value.toUpperCase() }))}
-                            placeholder="ALL"
-                            className="border rounded px-2 py-1.5 w-24 font-mono dark:bg-slate-850 dark:border-slate-700"
-                          />
-                        </div>
-                        <button
-                          onClick={handlePreviewFx}
-                          disabled={busy}
-                          className="px-3 py-1.5 rounded border font-bold disabled:opacity-50"
-                        >
-                          Preview
-                        </button>
-                        <button
-                          onClick={handlePostFx}
-                          disabled={busy || !fx.preview || fx.preview.posted}
-                          className="px-3 py-1.5 rounded bg-indigo-600 text-white font-bold disabled:opacity-50"
-                        >
-                          Post Revaluation
-                        </button>
-                      </div>
+            {detailTab === 'contacts_branches' && (
+              <div className="p-4 space-y-5">
+                <CustomerContactsTab customerId={selectedCustomer.id} />
+                <CustomerBranchesTab customerId={selectedCustomer.id} />
+              </div>
+            )}
 
-                      {fx.preview && (
-                        <div className="space-y-2">
-                          <div className="font-mono text-2xs text-slate-600 dark:text-slate-300">
-                            {fx.preview.invoiceCount} invoices · gain {formatCurrency(fx.preview.totalGain, currency)} · loss{' '}
-                            {formatCurrency(fx.preview.totalLoss, currency)} · net {formatCurrency(fx.preview.netAdjustment, currency)}
-                          </div>
-                          <div className="overflow-x-auto">
-                            <table className="w-full text-left text-2xs font-mono">
-                              <thead className="text-2xs uppercase text-slate-500 border-b dark:border-slate-800">
-                                <tr>
-                                  <th className="py-1.5">Invoice</th>
-                                  <th className="py-1.5">Ccy</th>
-                                  <th className="py-1.5 text-right">Foreign</th>
-                                  <th className="py-1.5 text-right">Closing Rate</th>
-                                  <th className="py-1.5 text-right">Revalued</th>
-                                  <th className="py-1.5 text-right">Gain/Loss</th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                                {fx.preview.lines.map((l: any) => (
-                                  <tr key={l.invoiceId}>
-                                    <td className="py-1.5 font-bold">{l.invoiceNumber}</td>
-                                    <td className="py-1.5">{l.currencyCode}</td>
-                                    <td className="py-1.5 text-right">{l.foreignBalance.toFixed(2)}</td>
-                                    <td className="py-1.5 text-right">{l.closingRate}</td>
-                                    <td className="py-1.5 text-right">{formatCurrency(l.revaluedBaseBalance, currency)}</td>
-                                    <td className={`py-1.5 text-right font-bold ${l.gainLoss < 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
-                                      {formatCurrency(l.gainLoss, currency)}
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        </div>
-                      )}
-
-                      {fx.runs.length > 0 && (
-                        <div className="text-2xs font-mono text-slate-500">
-                          Last posted: {fx.runs[0].asOfDate} · gain {formatCurrency(fx.runs[0].totalGain, currency)} · loss{' '}
-                          {formatCurrency(fx.runs[0].totalLoss, currency)}
-                        </div>
-                      )}
-                    </div>
+            {detailTab === 'permits_fx' && (
+              <div className="p-4 space-y-5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                      Reseller &amp; Tax Exemption Permits
+                    </h3>
+                    <p className="text-2xs text-slate-500">Active certificates override tax calculation on customer invoices.</p>
+                  </div>
+                  {canWrite && (
+                    <Button variant="secondary" size="sm" onClick={() => setShowAddPermit(true)}>
+                      <Plus className="h-3.5 w-3.5 text-emerald-600" />
+                      Add Permit
+                    </Button>
                   )}
                 </div>
-              )}
-            </>
-          ) : (
-            <div className="p-12 text-center text-slate-500 bg-white dark:bg-slate-900 rounded-xl border">
-              No customers found in active company.
-            </div>
-          )}
+
+                {customerPermits.length === 0 ? (
+                  <div className="rounded-lg border border-dashed border-slate-200 p-6 text-center text-xs text-slate-400 dark:border-white/10">
+                    No reseller or tax exemption permits recorded for this customer.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-white/[0.08]">
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>Permit #</th>
+                          <th>Jurisdiction</th>
+                          <th>Expires</th>
+                          <th>Notes</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {customerPermits.map(p => (
+                          <tr key={p.id}>
+                            <td className="font-mono font-bold">#{p.permitNumber}</td>
+                            <td>{p.jurisdiction || p.state || 'N/A'}</td>
+                            <td className="font-mono">{p.expiresAt || 'No expiry'}</td>
+                            <td className="text-slate-500">{p.notes || '—'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {canRevalueFx && (
+                  <div className="border-t border-slate-200 pt-4 dark:border-white/[0.08] space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                        Period-End FX Revaluation
+                      </h3>
+                      <Button variant="secondary" size="sm" onClick={() => setShowFxPanel(v => !v)}>
+                        {showFxPanel ? 'Hide' : 'Open Tool'}
+                      </Button>
+                    </div>
+                    {showFxPanel && (
+                      <div className="space-y-3 rounded-lg border border-slate-200 p-3 dark:border-white/[0.08] text-xs">
+                        <div className="flex flex-wrap items-end gap-2">
+                          <div>
+                            <label className="app-label">As of</label>
+                            <input
+                              type="date"
+                              value={fx.asOfDate}
+                              onChange={e => setFx(p => ({ ...p, asOfDate: e.target.value }))}
+                              className="app-input w-40"
+                            />
+                          </div>
+                          <div>
+                            <label className="app-label">Currency (optional)</label>
+                            <input
+                              value={fx.currencyCode}
+                              maxLength={3}
+                              onChange={e => setFx(p => ({ ...p, currencyCode: e.target.value.toUpperCase() }))}
+                              placeholder="ALL"
+                              className="app-input w-24 font-mono"
+                            />
+                          </div>
+                          <Button variant="secondary" size="sm" onClick={handlePreviewFx} disabled={busy}>
+                            Preview
+                          </Button>
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={handlePostFx}
+                            disabled={busy || !fx.preview || fx.preview.posted}
+                          >
+                            Post Revaluation
+                          </Button>
+                        </div>
+
+                        {fx.preview && (
+                          <div className="space-y-2">
+                            <div className="font-mono text-2xs text-slate-600 dark:text-slate-300">
+                              {fx.preview.invoiceCount} invoices · gain {formatCurrency(fx.preview.totalGain, currency)} ·
+                              loss {formatCurrency(fx.preview.totalLoss, currency)} · net{' '}
+                              {formatCurrency(fx.preview.netAdjustment, currency)}
+                            </div>
+                            <div className="overflow-x-auto">
+                              <table className="data-table font-mono">
+                                <thead>
+                                  <tr>
+                                    <th>Invoice</th>
+                                    <th>Ccy</th>
+                                    <th className="numeric-cell">Foreign</th>
+                                    <th className="numeric-cell">Closing Rate</th>
+                                    <th className="numeric-cell">Revalued</th>
+                                    <th className="numeric-cell">Gain/Loss</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {fx.preview.lines.map((l: any) => (
+                                    <tr key={l.invoiceId}>
+                                      <td>
+                                        <RecordNumberLink
+                                          number={l.invoiceNumber}
+                                          onClick={() => {
+                                            openInvoiceRecord({
+                                              invoiceId: l.invoiceId,
+                                              invoiceNumber: l.invoiceNumber,
+                                              tab: 'invoices',
+                                              mode: 'highlight',
+                                            });
+                                            setCurrentView('invoices');
+                                          }}
+                                        />
+                                      </td>
+                                      <td>{l.currencyCode}</td>
+                                      <td className="numeric-cell">{l.foreignBalance.toFixed(2)}</td>
+                                      <td className="numeric-cell">{l.closingRate}</td>
+                                      <td className="numeric-cell">
+                                        {formatCurrency(l.revaluedBaseBalance, currency)}
+                                      </td>
+                                      <td
+                                        className={`numeric-cell font-bold ${
+                                          l.gainLoss < 0 ? 'text-rose-600' : 'text-emerald-600'
+                                        }`}
+                                      >
+                                        {formatCurrency(l.gainLoss, currency)}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          </div>
+                        )}
+
+                        {fx.runs.length > 0 && (
+                          <div className="text-2xs font-mono text-slate-500">
+                            Last posted: {fx.runs[0].asOfDate} · gain {formatCurrency(fx.runs[0].totalGain, currency)} ·
+                            loss {formatCurrency(fx.runs[0].totalLoss, currency)}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
+
+      {/* Secure File Upload Modal linked to Customer */}
+      <SecureUploadModal
+        open={uploadOpen}
+        onClose={() => setUploadOpen(false)}
+        defaultEntityType="customer"
+        defaultEntityId={selectedCustomer.id}
+        onUploaded={async () => {
+          triggerShortcutNotice('File uploaded to customer profile');
+          await loadCustomerDetail(selectedCustomer.id);
+        }}
+      />
 
       {/* Add Permit Modal */}
       <ModalShell open={Boolean(showAddPermit && selectedCustomer)} onClose={() => setShowAddPermit(false)} size="md">
@@ -1141,8 +2343,12 @@ export const CustomersView: React.FC = () => {
           <ModalFooter
             right={
               <>
-                <Button variant="secondary" onClick={() => setShowAddPermit(false)}>Cancel</Button>
-                <Button type="submit" variant="emerald">Save Permit</Button>
+                <Button variant="secondary" onClick={() => setShowAddPermit(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" variant="emerald">
+                  Save Permit
+                </Button>
               </>
             }
           />
@@ -1161,7 +2367,7 @@ export const CustomersView: React.FC = () => {
             <ModalBody className="space-y-4">
               <div className="flex flex-wrap items-end gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-white/[0.08] dark:bg-white/[0.03]">
                 <div>
-                  <label className="mb-1 block text-2xs font-semibold uppercase text-slate-500">From</label>
+                  <label className="app-label">From</label>
                   <input
                     type="date"
                     value={statementPeriod.start}
@@ -1170,7 +2376,7 @@ export const CustomersView: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-2xs font-semibold uppercase text-slate-500">To</label>
+                  <label className="app-label">To</label>
                   <input
                     type="date"
                     value={statementPeriod.end}
@@ -1201,13 +2407,17 @@ export const CustomersView: React.FC = () => {
               </div>
               <div className="flex justify-between font-mono border-b border-slate-200 dark:border-white/[0.08] pb-3 text-xs">
                 <div>
-                  <div className="font-bold text-sm font-sans text-slate-900 dark:text-white">{statementData.customerName}</div>
+                  <div className="font-bold text-sm font-sans text-slate-900 dark:text-white">
+                    {statementData.customerName}
+                  </div>
                   <div className="text-slate-500">
                     Period: {statementData.periodStart} to {statementData.periodEnd}
                   </div>
                 </div>
                 <div className="text-right">
-                  <div className="text-slate-600 dark:text-slate-300">Opening Balance: {formatCurrency(statementData.openingBalance, currency)}</div>
+                  <div className="text-slate-600 dark:text-slate-300">
+                    Opening Balance: {formatCurrency(statementData.openingBalance, currency)}
+                  </div>
                   <div className="font-bold text-sm text-brand-600 dark:text-brand-400">
                     Closing Balance: {formatCurrency(statementData.closingBalance, currency)}
                   </div>
@@ -1224,7 +2434,9 @@ export const CustomersView: React.FC = () => {
                   ].map(([label, value]) => (
                     <div key={String(label)} className="surface p-2">
                       <div className="text-2xs uppercase text-slate-500 font-bold">{label}</div>
-                      <div className="font-bold text-slate-900 dark:text-white">{formatCurrency(Number(value), statementData.currencyCode || currency)}</div>
+                      <div className="font-bold text-slate-900 dark:text-white">
+                        {formatCurrency(Number(value), statementData.currencyCode || currency)}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -1236,9 +2448,9 @@ export const CustomersView: React.FC = () => {
                       <th>Date</th>
                       <th>Type</th>
                       <th>Doc #</th>
-                      <th className="text-right">Charges</th>
-                      <th className="text-right">Credits/Pmts</th>
-                      <th className="text-right">Balance</th>
+                      <th className="numeric-cell">Charges</th>
+                      <th className="numeric-cell">Credits/Pmts</th>
+                      <th className="numeric-cell">Balance</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1246,19 +2458,40 @@ export const CustomersView: React.FC = () => {
                       <tr key={idx}>
                         <td>{l.date}</td>
                         <td className="font-sans">{l.type}</td>
-                        <td className="font-bold">{l.number}</td>
-                        <td className="text-right">{l.charge > 0 ? formatCurrency(l.charge, currency) : '—'}</td>
-                        <td className="text-right text-emerald-600 dark:text-emerald-400">
+                        <td>
+                          <RecordNumberLink
+                            number={l.number}
+                            showIcon
+                            title={`Open & highlight ${l.number}`}
+                            onClick={() => {
+                              setStatementData(null);
+                              navigateByRecordReference({
+                                number: l.number,
+                                recordId: l.recordId,
+                                recordType: l.recordType || l.type,
+                                setCurrentView,
+                              });
+                            }}
+                          />
+                        </td>
+                        <td className="numeric-cell">{l.charge > 0 ? formatCurrency(l.charge, currency) : '—'}</td>
+                        <td className="numeric-cell text-emerald-600 dark:text-emerald-400">
                           {l.credit > 0 ? `-${formatCurrency(l.credit, currency)}` : '—'}
                         </td>
-                        <td className="text-right font-bold">{formatCurrency(l.runningBalance, currency)}</td>
+                        <td className="numeric-cell font-bold">{formatCurrency(l.runningBalance, currency)}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             </ModalBody>
-            <ModalFooter right={<Button variant="secondary" onClick={() => setStatementData(null)}>Close</Button>} />
+            <ModalFooter
+              right={
+                <Button variant="secondary" onClick={() => setStatementData(null)}>
+                  Close
+                </Button>
+              }
+            />
           </>
         )}
       </ModalShell>
